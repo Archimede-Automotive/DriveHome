@@ -24,7 +24,7 @@ data class RadioState(
  val canStop:Boolean=false,val canPrevious:Boolean=false,val canNext:Boolean=false
 )
 class DriveWaveSession(private val context:Context) {
- private val manager=context.getSystemService(MediaSessionManager::class.java)
+ private val manager=context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
  private val component=ComponentName(context,MediaAccessService::class.java)
  private val handler=Handler(Looper.getMainLooper())
  private var controller:MediaController?=null
@@ -101,7 +101,7 @@ class DriveWaveSession(private val context:Context) {
    canNext=hasAction(actions,PlaybackState.ACTION_SKIP_TO_NEXT))
  }
  fun toggle() { val c=controller ?: return; if(state.playing && state.canPause) c.transportControls.pause() else if(!state.playing && state.canPlay) c.transportControls.play() }
- fun stop() { if(state.canStop) controller?.transportControls?.stop() }
+ fun stop() { val c=controller ?: return; if(state.canStop) { if(state.canPause) c.transportControls.pause(); c.transportControls.stop() } }
  fun previous() { if(state.canPrevious) controller?.transportControls?.skipToPrevious() }
  fun next() { if(state.canNext) controller?.transportControls?.skipToNext() }
 }
