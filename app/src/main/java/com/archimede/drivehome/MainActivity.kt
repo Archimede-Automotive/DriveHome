@@ -3,100 +3,260 @@ package com.archimede.drivehome
 import android.os.Bundle
 import android.content.Intent
 import android.content.ComponentName
+import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
+import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.delay
 
-data class LaunchApp(val label: String, val component: ComponentName) { val id get() = component.flattenToString() }
+data class LaunchApp(val label: String, val component: ComponentName) {
+ val id get() = component.flattenToString()
+ val pkg get() = component.packageName
+}
+
 class MainActivity : ComponentActivity() {
  private val prefs by lazy { getSharedPreferences("drivehome", MODE_PRIVATE) }
  private var apps by mutableStateOf(emptyList<LaunchApp>())
  private var page by mutableStateOf(0)
- override fun onResume() { super.onResume(); apps = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0).map { LaunchApp(it.loadLabel(packageManager).toString(), ComponentName(it.activityInfo.packageName,it.activityInfo.name)) }.filter { it.component.packageName != packageName }.distinctBy { it.id }.sortedBy { it.label.lowercase() } }
- override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); page = 0 }
- private fun open(intent: Intent, error: Int = R.string.not_installed) { try { startActivity(intent) } catch (_: Exception) { Toast.makeText(this,error,Toast.LENGTH_SHORT).show() } }
+ override fun onResume() {
+  super.onResume()
+  apps = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)
+   .map { LaunchApp(it.loadLabel(packageManager).toString(),ComponentName(it.activityInfo.packageName,it.activityInfo.name)) }
+   .filter { it.pkg != packageName }.distinctBy { it.id }.sortedBy { it.label.lowercase(Locale.getDefault()) }
+ }
+ override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); page=0 }
+ private fun open(intent: Intent, error: Int = R.string.not_installed) {
+  try { startActivity(intent) } catch (_: ActivityNotFoundException) { Toast.makeText(this,error,Toast.LENGTH_SHORT).show() }
+  catch (_: SecurityException) { Toast.makeText(this,error,Toast.LENGTH_SHORT).show() }
+ }
  private fun launch(app: LaunchApp) = open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.component))
- override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent { Dashboard() } }
+ private fun navigate(pkg: String) {
+  if(pkg.isEmpty()) open(Intent(Intent.ACTION_VIEW,Uri.parse("geo:0,0?q=")),R.string.no_nav)
+  else apps.firstOrNull{it.pkg==pkg}?.let { launch(it) } ?: Toast.makeText(this,R.string.no_nav,Toast.LENGTH_SHORT).show()
+ }
+ override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); enableEdgeToEdge(); setContent { Dashboard() } }
+
  @Composable private fun Dashboard() {
- var mode by remember { mutableStateOf(runCatching { ThemeMode.valueOf(prefs.getString("theme","AUTOMATIC")!!) }.getOrDefault(ThemeMode.AUTOMATIC)) }
- var favorites by remember { mutableStateOf(prefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
- var now by remember { mutableStateOf(LocalDateTime.now()) }
- LaunchedEffect(Unit) { while(true) { now=LocalDateTime.now(); delay(1000) } }
- val dark = darkAt(mode,now.hour)
- val accent = if(dark) Color(0xFFFF6473) else Color(0xFFB91C30)
- val colors = if(dark) darkColorScheme(primary=accent, background=Color(0xFF0E0E10), surface=Color(0xFF1B1C20), onSurface=Color(0xFFF1F1F4)) else lightColorScheme(primary=accent, background=Color(0xFFECEEF0),surface=Color.White,onSurface=Color(0xFF202126))
- BackHandler(page != 0) { page=0 }
- MaterialTheme(colorScheme=colors) {
- Surface(modifier=Modifier.fillMaxSize()) {
- Column(Modifier.fillMaxSize().systemBarsPadding().background(colors.background).padding(16.dp)) {
- Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
- Text("DriveHome",style=MaterialTheme.typography.titleLarge)
- Text(now.format(DateTimeFormatter.ofPattern("HH:mm")),style=MaterialTheme.typography.titleMedium)
+  var mode by remember { mutableStateOf(runCatching{ThemeMode.valueOf(prefs.getString("theme","AUTOMATIC")!!)}.getOrDefault(ThemeMode.AUTOMATIC)) }
+  var favorites by remember { mutableStateOf(prefs.getStringSet("favorites",emptySet())?.toSet() ?: emptySet()) }
+  var hidden by remember { mutableStateOf(prefs.getStringSet("hidden",emptySet())?.toSet() ?: emptySet()) }
+  var navigator by remember { mutableStateOf(prefs.getString("navigator","").orEmpty()) }
+  var now by remember { mutableStateOf(LocalDateTime.now()) }
+  LaunchedEffect(Unit) { while(true) { now=LocalDateTime.now(); delay(1000) } }
+  val dark=darkAt(mode,now.hour)
+  val accent=if(dark) Color(0xFFF06470) else Color(0xFFB91C30)
+  val ink=if(dark) Color(0xFFF1F1F4) else Color(0xFF202126)
+  val muted=if(dark) Color(0xFFB7B9BE) else Color(0xFF555961)
+  val panel=if(dark) Color(0xFF1B1C20) else Color.White
+  val bg=if(dark) Color(0xFF0E0E10) else Color(0xFFECEEF0)
+  val tint=if(dark) Color(0xFF49232A) else Color(0xFFF8DDE1)
+  val colors=if(dark) darkColorScheme(primary=accent,onPrimary=Color(0xFF161014),secondary=muted,secondaryContainer=tint,onSecondaryContainer=accent,background=bg,onBackground=ink,surface=panel,onSurface=ink,onSurfaceVariant=muted,outline=Color(0xFF777981)) else lightColorScheme(primary=accent,onPrimary=Color.White,secondary=muted,secondaryContainer=tint,onSecondaryContainer=accent,background=bg,onBackground=ink,surface=panel,onSurface=ink,onSurfaceVariant=muted,outline=Color(0xFF777981))
+  SideEffect {
+   WindowCompat.getInsetsController(window,window.decorView).apply {
+    isAppearanceLightStatusBars=!dark
+    isAppearanceLightNavigationBars=!dark
+   }
+  }
+  val available=apps.filter{isNavigator(it.pkg)}.distinctBy{it.pkg}
+  val chosen=available.firstOrNull{it.pkg==navigator}
+  val navLabel=chosen?.label ?: stringResource(if(navigator.isEmpty()) R.string.android_default else R.string.not_installed)
+  val toggleFavorite: (LaunchApp)->Unit = { app ->
+   favorites=if(app.id in favorites) favorites-app.id else favorites+app.id
+   prefs.edit().putStringSet("favorites",favorites).apply()
+  }
+  val toggleHidden: (LaunchApp)->Unit = { app ->
+   hidden=if(app.id in hidden) hidden-app.id else hidden+app.id
+   prefs.edit().putStringSet("hidden",hidden).apply()
+  }
+  BackHandler(page!=0) { page=0 }
+  MaterialTheme(colorScheme=colors) {
+   Surface(Modifier.fillMaxSize(),color=bg) {
+    Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal=14.dp)) {
+     Row(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+      Text("D",color=accent,fontSize=28.sp,fontWeight=FontWeight.Bold)
+      Text("DriveHome",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Medium,modifier=Modifier.weight(1f))
+      if(page!=0) Text(now.format(DateTimeFormatter.ofPattern("HH:mm")),color=muted)
+     }
+     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+      val wide=maxWidth>maxHeight
+      when(page) {
+       0 -> {
+        val pinned=apps.filter{it.id in favorites && it.id !in hidden}
+        if(wide) Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+         NavigationPanel(Modifier.weight(1.25f).fillMaxHeight().padding(bottom=8.dp),navLabel){navigate(navigator)}
+         LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+          item { DatePanel(now) }; item { RadioPanel() }; item { FavoritePanel(pinned) }
+         }
+        } else LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=10.dp)) {
+         item { DatePanel(now) }
+         item { NavigationPanel(Modifier.fillMaxWidth().height(220.dp),navLabel){navigate(navigator)} }
+         item { RadioPanel() }
+         item { FavoritePanel(pinned) }
+        }
+       }
+       1 -> {
+        var query by rememberSaveable { mutableStateOf("") }
+        var showHidden by rememberSaveable { mutableStateOf(false) }
+        Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+         OutlinedTextField(query,{query=it},label={Text(stringResource(R.string.search))},singleLine=true,shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth())
+         Row(verticalAlignment=Alignment.CenterVertically) {
+          Text(stringResource(R.string.show_hidden),modifier=Modifier.weight(1f),color=muted)
+          Switch(checked=showHidden,onCheckedChange={showHidden=it})
+         }
+         val visible=apps.filter{it.label.contains(query,true) && (showHidden || it.id !in hidden)}
+         LazyVerticalGrid(columns=GridCells.Adaptive(104.dp),modifier=Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=8.dp)) {
+          items(visible,key={it.id}) { app ->
+           AppTile(app,app.id in favorites,app.id in hidden,{launch(app)},{toggleFavorite(app)},{toggleHidden(app)})
+          }
+         }
+        }
+       }
+       2 -> LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=12.dp)) {
+        item { SectionTitle(R.string.theme) }
+        items(ThemeMode.entries.toList()) { option ->
+         Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(12.dp)) {
+          Row(Modifier.fillMaxWidth().clickable { mode=option; prefs.edit().putString("theme",mode.name).apply() }.padding(4.dp),verticalAlignment=Alignment.CenterVertically) {
+           RadioButton(selected=mode==option,onClick={mode=option;prefs.edit().putString("theme",mode.name).apply()})
+           Text(stringResource(when(option){ThemeMode.AUTOMATIC->R.string.automatic;ThemeMode.LIGHT->R.string.light;ThemeMode.DARK->R.string.dark}))
+          }
+         }
+        }
+        item { SectionTitle(R.string.preferred_nav) }
+        item { NavigatorChoice(stringResource(R.string.android_default),navigator.isEmpty()){navigator="";prefs.edit().putString("navigator","").apply()} }
+        items(available,key={it.pkg}) { app -> NavigatorChoice(app.label,navigator==app.pkg){navigator=app.pkg;prefs.edit().putString("navigator",navigator).apply()} }
+        if(available.isEmpty()) item { Text(stringResource(R.string.no_nav),color=muted) }
+        if(navigator.isNotEmpty() && chosen==null) item { Text(stringResource(R.string.not_installed),color=accent) }
+        item { SectionTitle(R.string.system) }
+        item { OutlinedButton(onClick={open(Intent(Settings.ACTION_HOME_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.default_home))} }
+        item { OutlinedButton(onClick={open(Intent(Settings.ACTION_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.android_settings))} }
+        item { Text("DriveHome 0.2.0",color=muted,style=MaterialTheme.typography.labelLarge) }
+       }
+      }
+     }
+     NavigationBar(containerColor=panel,tonalElevation=0.dp,windowInsets=WindowInsets(0,0,0,0)) {
+      listOf(R.string.home,R.string.apps,R.string.settings).forEachIndexed { index,label ->
+       NavigationBarItem(selected=page==index,onClick={page=index},icon={Text(listOf("⌂","▦","⚙")[index],fontSize=24.sp)},label={Text(stringResource(label))},
+        colors=NavigationBarItemDefaults.colors(selectedIconColor=accent,selectedTextColor=accent,indicatorColor=tint,unselectedIconColor=muted,unselectedTextColor=muted))
+      }
+     }
+    }
+   }
+  }
  }
- Spacer(Modifier.height(12.dp))
- when(page) {
- 0 -> BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
- val wide=maxWidth>maxHeight
- if(wide) Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-  NavigationPanel(Modifier.weight(1.25f).fillMaxHeight(),accent)
-  LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)) { item { DatePanel(now) }; item { RadioPanel() }; item { Text(stringResource(R.string.favorites)) }; if(favorites.isEmpty()) item { Text(stringResource(R.string.empty)) }; items(apps.filter{it.id in favorites}) { app -> OutlinedButton(onClick={launch(app)},modifier=Modifier.fillMaxWidth()){Text(app.label)} } }
- } else LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
- item { DatePanel(now) }; item { NavigationPanel(Modifier.fillMaxWidth().height(220.dp),accent) }; item { RadioPanel() }; item { Text(stringResource(R.string.favorites)) }; if(favorites.isEmpty()) item { Text(stringResource(R.string.empty)) }; items(apps.filter{it.id in favorites}) { app -> OutlinedButton(onClick={launch(app)},modifier=Modifier.fillMaxWidth()){Text(app.label)} }
+ @Composable private fun SectionTitle(id:Int) { Text(stringResource(id),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold,modifier=Modifier.padding(top=6.dp)) }
+ @Composable private fun NavigatorChoice(label:String,selected:Boolean,onClick:()->Unit) {
+  Row(Modifier.fillMaxWidth().clickable(onClick=onClick),verticalAlignment=Alignment.CenterVertically) {
+   RadioButton(selected=selected,onClick=onClick); Text(label)
+  }
  }
+ @Composable private fun DatePanel(now:LocalDateTime) {
+  Column { Text(now.format(DateTimeFormatter.ofPattern("HH:mm")),fontSize=42.sp,fontWeight=FontWeight.Light); Text(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),color=MaterialTheme.colorScheme.onSurfaceVariant) }
  }
- 1 -> { var query by remember { mutableStateOf("") }; OutlinedTextField(query,{query=it},label={Text(stringResource(R.string.search))},modifier=Modifier.fillMaxWidth(),singleLine=true); LazyColumn(Modifier.weight(1f)) { items(apps.filter{it.label.contains(query,true)},key={it.id}) { app -> Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) { TextButton(onClick={launch(app)},modifier=Modifier.weight(1f)){Text(app.label)}; TextButton(onClick={ favorites=if(app.id in favorites) favorites-app.id else favorites+app.id; prefs.edit().putStringSet("favorites",favorites).apply() }){Text(if(app.id in favorites) "★" else "☆") } } } } }
- else -> LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
- item { Text(stringResource(R.string.theme),style=MaterialTheme.typography.titleLarge) }
- items(ThemeMode.entries.toList()) { option -> Row(verticalAlignment=Alignment.CenterVertically){ RadioButton(selected=mode==option,onClick={mode=option;prefs.edit().putString("theme",mode.name).apply()}); Text(stringResource(when(option){ThemeMode.AUTOMATIC->R.string.automatic;ThemeMode.LIGHT->R.string.light;ThemeMode.DARK->R.string.dark})) } }
- item { OutlinedButton(onClick={open(Intent(Settings.ACTION_HOME_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.default_home))} }
- item { OutlinedButton(onClick={open(Intent(Settings.ACTION_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.android_settings))} }
- item { Text("0.1.0") }
+ @Composable private fun AppIcon(app:LaunchApp,modifier:Modifier=Modifier) {
+  val icon=remember(app.component) { runCatching {
+   val d=packageManager.getActivityIcon(app.component)
+   val bitmap=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888)
+   d.setBounds(0,0,96,96);d.draw(android.graphics.Canvas(bitmap));bitmap.asImageBitmap()
+  }.getOrNull() }
+  if(icon!=null) Image(icon,contentDescription=null,modifier=modifier)
+  else Box(modifier.background(MaterialTheme.colorScheme.secondaryContainer,RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){Text(app.label.take(1))}
  }
+ @Composable private fun AppTile(app:LaunchApp,favorite:Boolean,hidden:Boolean,onLaunch:()->Unit,onFavorite:()->Unit,onHide:()->Unit) {
+  var menu by remember { mutableStateOf(false) }
+  Card(shape=RoundedCornerShape(14.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
+   Column(Modifier.fillMaxWidth().padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.CenterEnd) {
+     IconButton(onClick={menu=true},modifier=Modifier.size(48.dp)){Text("⋮",fontSize=22.sp)}
+     DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
+      DropdownMenuItem(text={Text(stringResource(if(hidden) R.string.unhide_app else R.string.hide_app))},onClick={menu=false;onHide()})
+     }
+    }
+    Column(Modifier.fillMaxWidth().clickable(onClick=onLaunch).padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+     AppIcon(app,Modifier.size(46.dp))
+     Spacer(Modifier.height(6.dp))
+     Text(app.label,maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelMedium)
+    }
+    TextButton(onClick=onFavorite,modifier=Modifier.heightIn(min=48.dp)) { Text(if(favorite) "★" else "☆",fontSize=22.sp) }
+   }
+  }
  }
- NavigationBar(containerColor=colors.surface) {
- listOf(R.string.home,R.string.apps,R.string.settings).forEachIndexed { index, label -> NavigationBarItem(selected=page==index,onClick={page=index},icon={Text(listOf("⌂","▦","⚙")[index],fontSize=24.sp)},label={Text(stringResource(label))}) }
+ @Composable private fun FavoritePanel(pinned:List<LaunchApp>) {
+  Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+    Text(stringResource(R.string.favorites),style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f))
+    TextButton(onClick={page=1}){Text(stringResource(R.string.manage))}
+   }
+   if(pinned.isEmpty()) Text(stringResource(R.string.empty),color=MaterialTheme.colorScheme.onSurfaceVariant)
+   else pinned.chunked(3).forEach { group ->
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+     group.forEach { app ->
+      Card(onClick={launch(app)},modifier=Modifier.weight(1f),shape=RoundedCornerShape(12.dp)) {
+       Column(Modifier.fillMaxWidth().padding(12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+        AppIcon(app,Modifier.size(40.dp));Spacer(Modifier.height(6.dp));Text(app.label,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelMedium)
+       }
+      }
+     }
+     repeat(3-group.size){Spacer(Modifier.weight(1f))}
+    }
+   }
+  }
  }
+ @Composable private fun RadioPanel() {
+  val radio=apps.firstOrNull{it.pkg=="com.archimede.drivewave"} ?: return
+  Card(onClick={launch(radio)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
+   Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+    AppIcon(radio,Modifier.size(48.dp))
+    Column(Modifier.weight(1f)){Text("DriveWave",style=MaterialTheme.typography.titleMedium);Text(stringResource(R.string.radio),color=MaterialTheme.colorScheme.onSurfaceVariant)}
+    Text("›",fontSize=26.sp,color=MaterialTheme.colorScheme.primary)
+   }
+  }
  }
- }
- }
- }
- @Composable private fun DatePanel(now: LocalDateTime) { Text(now.format(DateTimeFormatter.ofPattern("HH:mm")),fontSize=38.sp); Text(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))) }
- @Composable private fun RadioPanel() { val radio=apps.firstOrNull{it.component.packageName=="com.archimede.drivewave"}; if(radio!=null) OutlinedButton(onClick={launch(radio)},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.radio))} }
- @Composable private fun NavigationPanel(modifier: Modifier,accent:Color) {
- Card(modifier,shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
- Box(Modifier.fillMaxSize().padding(20.dp)) {
- Canvas(Modifier.fillMaxSize()) {
- val p=Path().apply { moveTo(size.width*.1f,size.height*.8f); cubicTo(size.width*.5f,size.height*.9f,size.width*.2f,size.height*.2f,size.width*.9f,size.height*.15f) }
- drawPath(p,accent.copy(alpha=.22f),style=Stroke(width=3.dp.toPx()))
- }
- Column(Modifier.align(Alignment.Center),horizontalAlignment=Alignment.CenterHorizontally) {
- Text("➤",color=accent,fontSize=48.sp); Text(stringResource(R.string.navigation),style=MaterialTheme.typography.headlineSmall)
- Button(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("geo:0,0?q=")),R.string.no_nav)}){Text(stringResource(R.string.open_navigation))}
- }
- }
- }
+ @Composable private fun NavigationPanel(modifier:Modifier,label:String,onClick:()->Unit) {
+  Card(onClick=onClick,modifier=modifier,shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
+   Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.SpaceBetween) {
+    Text(stringResource(R.string.navigation),style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
+     Text("➤",fontSize=56.sp,color=MaterialTheme.colorScheme.primary)
+    }
+    Row(verticalAlignment=Alignment.CenterVertically) {
+     Column(Modifier.weight(1f)) {
+      Text(label,style=MaterialTheme.typography.headlineSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+      Text(stringResource(R.string.external_nav),color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
+     }
+     Text("›",fontSize=30.sp,color=MaterialTheme.colorScheme.primary)
+    }
+   }
+  }
  }
 }
