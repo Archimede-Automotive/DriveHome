@@ -6,9 +6,6 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-    concurrency:
-      group: drivehome-release
-      cancel-in-progress: false
         description: Publish a signed test APK to GitHub Releases
         type: boolean
         default: false
@@ -36,6 +33,9 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
   publish:
+    concurrency:
+      group: drivehome-release
+      cancel-in-progress: false
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
     needs: build
     runs-on: ubuntu-latest
