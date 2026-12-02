@@ -81,5 +81,7 @@ DriveHome single module app, SharedPreferences per tema, preferiti, app nascoste
 - 02/12/2026: 0.4.0 implementata con mappa locale MBTiles, senza GPS/internet. Utente chiede spiegazione mappa offline e accetta direzione ibrida; build successivamente verificata fallita.
 - 02/12/2026: utente richiede file di continuità aggiornato a ogni messaggio/risposta. Creato registro dedicato su branch project-context. Nessuna correzione 0.4.0 effettuata in questo scambio.
 
+- 02/12/2026: confermata la lingua italiana del registro e della conversazione; ultimo messaggio ambiguo sul riferimento «4», da chiarire. Nessun cambiamento al codice in questo scambio; correzione 0.4.0 ancora prioritaria.
+
 ## Prompt da incollare in nuova chat
 Leggi integralmente il file PROJECT_CONTEXT.md del branch project-context nel repository privato archimede-projects/DriveHome su GitHub: https://github.com/archimede-projects/DriveHome/blob/project-context/PROJECT_CONTEXT.md . È il registro canonico del progetto. Segui il protocollo, verifica lo stato reale, riprendi dall'ultima attività e aggiorna lo stesso file prima di ogni risposta finale, anche per scambi informativi. Non introdurre permessi sensibili senza mia approvazione specifica. Usa GitHub Releases per gli APK, mai chiedermi di scaricare Artifacts.
