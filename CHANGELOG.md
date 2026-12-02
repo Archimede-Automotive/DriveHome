@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 — Zero Layer Media
+- DriveWave active media session controls and metadata, using optional Android notification access; no notification content read.
+- Compact app grid, explicit edit mode, header logo and settings spacing.
+- Playback starts in DriveWave; available commands depend on the session. Standard stop is not DriveWave's private shutdown command. Hardware and runtime verification pending.
+
 ## 0.2.0 — Premium UI
 - Graphite/silver/red design, no duplicate dashboard clock, coordinated system bar contrast.
 - Original app icons, adaptive app grid, persistent favorites and reversible hidden apps.

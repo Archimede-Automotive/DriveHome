@@ -31,6 +31,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -49,6 +52,9 @@ class MainActivity : ComponentActivity() {
  private val prefs by lazy { getSharedPreferences("drivehome", MODE_PRIVATE) }
  private var apps by mutableStateOf(emptyList<LaunchApp>())
  private var page by mutableStateOf(0)
+ private val radioSession by lazy { DriveWaveSession(this) }
+ override fun onStart() { super.onStart(); radioSession.start() }
+ override fun onStop() { radioSession.close(); super.onStop() }
  override fun onResume() {
   super.onResume()
   apps = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)
@@ -104,7 +110,7 @@ class MainActivity : ComponentActivity() {
    Surface(Modifier.fillMaxSize(),color=bg) {
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal=14.dp)) {
      Row(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-      Text("D",color=accent,fontSize=28.sp,fontWeight=FontWeight.Bold)
+      Image(painterResource(R.drawable.ic_drivehome),contentDescription=null,modifier=Modifier.size(34.dp))
       Text("DriveHome",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Medium,modifier=Modifier.weight(1f))
       if(page!=0) Text(now.format(DateTimeFormatter.ofPattern("HH:mm")),color=muted)
      }
@@ -128,21 +134,26 @@ class MainActivity : ComponentActivity() {
        1 -> {
         var query by rememberSaveable { mutableStateOf("") }
         var showHidden by rememberSaveable { mutableStateOf(false) }
+        var editing by rememberSaveable { mutableStateOf(false) }
         Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
          OutlinedTextField(query,{query=it},label={Text(stringResource(R.string.search))},singleLine=true,shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth())
-         Row(verticalAlignment=Alignment.CenterVertically) {
+         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+          Text(stringResource(R.string.apps),style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f))
+          TextButton(onClick={editing=!editing;if(!editing) showHidden=false}){Text(stringResource(if(editing) R.string.done else R.string.edit))}
+         }
+         if(editing) Row(verticalAlignment=Alignment.CenterVertically) {
           Text(stringResource(R.string.show_hidden),modifier=Modifier.weight(1f),color=muted)
           Switch(checked=showHidden,onCheckedChange={showHidden=it})
          }
          val visible=apps.filter{it.label.contains(query,true) && (showHidden || it.id !in hidden)}
-         LazyVerticalGrid(columns=GridCells.Adaptive(104.dp),modifier=Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=8.dp)) {
+         LazyVerticalGrid(columns=GridCells.Adaptive(96.dp),modifier=Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=8.dp)) {
           items(visible,key={it.id}) { app ->
-           AppTile(app,app.id in favorites,app.id in hidden,{launch(app)},{toggleFavorite(app)},{toggleHidden(app)})
+           AppTile(app,app.id in favorites,app.id in hidden,editing,{launch(app)},{toggleFavorite(app)},{toggleHidden(app)})
           }
          }
         }
        }
-       2 -> LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=12.dp)) {
+       2 -> LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(top=8.dp,bottom=12.dp)) {
         item { SectionTitle(R.string.theme) }
         items(ThemeMode.entries.toList()) { option ->
          Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(12.dp)) {
@@ -157,10 +168,13 @@ class MainActivity : ComponentActivity() {
         items(available,key={it.pkg}) { app -> NavigatorChoice(app.label,navigator==app.pkg){navigator=app.pkg;prefs.edit().putString("navigator",navigator).apply()} }
         if(available.isEmpty()) item { Text(stringResource(R.string.no_nav),color=muted) }
         if(navigator.isNotEmpty() && chosen==null) item { Text(stringResource(R.string.not_installed),color=accent) }
+        item { SectionTitle(R.string.media_access) }
+        item { Text(stringResource(R.string.media_privacy),color=muted) }
+        item { OutlinedButton(onClick={open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.media_permission))} }
         item { SectionTitle(R.string.system) }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_HOME_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.default_home))} }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.android_settings))} }
-        item { Text("DriveHome 0.2.0",color=muted,style=MaterialTheme.typography.labelLarge) }
+        item { Text("DriveHome 0.3.0",color=muted,style=MaterialTheme.typography.labelLarge) }
        }
       }
      }
@@ -192,22 +206,18 @@ class MainActivity : ComponentActivity() {
   if(icon!=null) Image(icon,contentDescription=null,modifier=modifier)
   else Box(modifier.background(MaterialTheme.colorScheme.secondaryContainer,RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){Text(app.label.take(1))}
  }
- @Composable private fun AppTile(app:LaunchApp,favorite:Boolean,hidden:Boolean,onLaunch:()->Unit,onFavorite:()->Unit,onHide:()->Unit) {
-  var menu by remember { mutableStateOf(false) }
-  Card(shape=RoundedCornerShape(14.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
-   Column(Modifier.fillMaxWidth().padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.CenterEnd) {
-     IconButton(onClick={menu=true},modifier=Modifier.size(48.dp)){Text("⋮",fontSize=22.sp)}
-     DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
-      DropdownMenuItem(text={Text(stringResource(if(hidden) R.string.unhide_app else R.string.hide_app))},onClick={menu=false;onHide()})
-     }
-    }
-    Column(Modifier.fillMaxWidth().clickable(onClick=onLaunch).padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-     AppIcon(app,Modifier.size(46.dp))
-     Spacer(Modifier.height(6.dp))
-     Text(app.label,maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelMedium)
-    }
-    TextButton(onClick=onFavorite,modifier=Modifier.heightIn(min=48.dp)) { Text(if(favorite) "★" else "☆",fontSize=22.sp) }
+ @Composable private fun AppTile(app:LaunchApp,favorite:Boolean,hidden:Boolean,editing:Boolean,onLaunch:()->Unit,onFavorite:()->Unit,onHide:()->Unit) {
+  val favoriteLabel=stringResource(if(favorite) R.string.remove_favorite else R.string.add_favorite)
+  val hiddenLabel=stringResource(if(hidden) R.string.unhide_app else R.string.hide_app)
+  Column(Modifier.fillMaxWidth().padding(3.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+   Column(Modifier.fillMaxWidth().height(100.dp).clickable(onClick=onLaunch).padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+    AppIcon(app,Modifier.size(48.dp))
+    Spacer(Modifier.height(6.dp))
+    Text(app.label,maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelMedium,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+   }
+   if(editing) Row(horizontalArrangement=Arrangement.Center) {
+    IconButton(onClick=onFavorite,modifier=Modifier.weight(1f).height(48.dp).semantics{contentDescription=favoriteLabel}) { Text(if(favorite) "★" else "☆",fontSize=22.sp,color=MaterialTheme.colorScheme.primary) }
+    IconButton(onClick=onHide,modifier=Modifier.weight(1f).height(48.dp).semantics{contentDescription=hiddenLabel}) { Text(if(hidden) "+" else "−",fontSize=24.sp) }
    }
   }
  }
@@ -234,13 +244,39 @@ class MainActivity : ComponentActivity() {
  }
  @Composable private fun RadioPanel() {
   val radio=apps.firstOrNull{it.pkg=="com.archimede.drivewave"} ?: return
-  Card(onClick={launch(radio)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
-   Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-    AppIcon(radio,Modifier.size(48.dp))
-    Column(Modifier.weight(1f)){Text("DriveWave",style=MaterialTheme.typography.titleMedium);Text(stringResource(R.string.radio),color=MaterialTheme.colorScheme.onSurfaceVariant)}
-    Text("›",fontSize=26.sp,color=MaterialTheme.colorScheme.primary)
+  val state=radioSession.state
+  Card(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
+   Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().clickable{launch(radio)},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+     val artwork=state.artwork
+     if(artwork!=null) Image(artwork.asImageBitmap(),contentDescription=null,modifier=Modifier.size(52.dp))
+     else AppIcon(radio,Modifier.size(52.dp))
+     Column(Modifier.weight(1f)) {
+      Text("DriveWave",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+      Text(state.title ?: stringResource(if(state.connected) R.string.no_station else R.string.radio),style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis)
+      state.subtitle?.let { Text(it,maxLines=1,overflow=TextOverflow.Ellipsis,color=MaterialTheme.colorScheme.onSurfaceVariant) }
+     }
+     Text("›",fontSize=26.sp,color=MaterialTheme.colorScheme.primary)
+    }
+    when {
+     !state.authorized -> {
+      Text(stringResource(R.string.media_privacy),style=MaterialTheme.typography.bodySmall)
+      TextButton(onClick={open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}){Text(stringResource(R.string.media_permission))}
+     }
+     !state.connected -> Text(stringResource(R.string.start_radio),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+     else -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
+      MediaButton("⏮",R.string.previous,state.canPrevious){radioSession.previous()}
+      MediaButton("■",R.string.stop,state.canStop){radioSession.stop()}
+      MediaButton(if(state.playing) "Ⅱ" else "▶",if(state.playing) R.string.pause else R.string.play,if(state.playing) state.canPause else state.canPlay){radioSession.toggle()}
+      MediaButton("⏭",R.string.next,state.canNext){radioSession.next()}
+     }
+    }
    }
   }
+ }
+ @Composable private fun MediaButton(symbol:String,label:Int,enabled:Boolean,onClick:()->Unit) {
+  val description=stringResource(label)
+  IconButton(onClick=onClick,enabled=enabled,modifier=Modifier.size(48.dp).semantics{contentDescription=description}) { Text(symbol,fontSize=24.sp) }
  }
  @Composable private fun NavigationPanel(modifier:Modifier,label:String,onClick:()->Unit) {
   Card(onClick=onClick,modifier=modifier,shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
