@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.3 — Optional online street maps and faster positioning
+- OpenFreeMap Liberty/Dark with explicit in-app disclosure, disabled by default; local MBTiles retained.
+- Optional Android fused location provider (API 31+, when available), satellite fallback, recent bounded-age fix, accuracy display, throttled camera movement.
+- Network access limited by app mode and foreground lifecycle, HTTPS only; online tile cache may remain. No background location or GPS history.
+- Regional Protomaps data/style packaging and routing remain pending.
+
 ## 0.4.2 — Native offline map and local GPS
 - Native MapLibre renderer for local raster MBTiles and OpenMapTiles vector MBTiles; no Internet permission.
 - Optional foreground GPS with no history, explicit permission and local marker; no routing or remote tiles.

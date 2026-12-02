@@ -89,6 +89,8 @@ class MainActivity : ComponentActivity() {
   var mapRevision by remember { mutableIntStateOf(0) }
   var mapBusy by remember { mutableStateOf(false) }
   var gpsEnabled by rememberSaveable { mutableStateOf(false) }
+  var onlineMap by rememberSaveable { mutableStateOf(false) }
+  var assistedGps by rememberSaveable { mutableStateOf(false) }
   var favoriteOnly by rememberSaveable { mutableStateOf(false) }
   var mapError by remember { mutableStateOf(false) }
   val scope=rememberCoroutineScope()
@@ -149,13 +151,13 @@ class MainActivity : ComponentActivity() {
        0 -> {
         val pinned=apps.filter{it.id in favorites && it.id !in hidden}
         if(wide) Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-         OfflineNavigationPanel(Modifier.weight(1.25f).fillMaxHeight().padding(bottom=8.dp),navLabel,mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,{gpsEnabled=it},pickMap){navigate(navigator)}
+         OfflineNavigationPanel(Modifier.weight(1.25f).fillMaxHeight().padding(bottom=8.dp),navLabel,mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,{gpsEnabled=it},onlineMap,{onlineMap=it},assistedGps,{assistedGps=it},pickMap){navigate(navigator)}
          LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)) {
           item { DatePanel(now) }; item { RadioPanel() }; item { FavoritePanel(pinned){favoriteOnly=true;page=1} }
          }
         } else LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=10.dp)) {
          item { DatePanel(now) }
-         item { OfflineNavigationPanel(Modifier.fillMaxWidth().height(252.dp),navLabel,mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,{gpsEnabled=it},pickMap){navigate(navigator)} }
+         item { OfflineNavigationPanel(Modifier.fillMaxWidth().height(252.dp),navLabel,mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,{gpsEnabled=it},onlineMap,{onlineMap=it},assistedGps,{assistedGps=it},pickMap){navigate(navigator)} }
          item { RadioPanel() }
          item { FavoritePanel(pinned){favoriteOnly=true;page=1} }
         }
@@ -201,6 +203,10 @@ class MainActivity : ComponentActivity() {
           TextButton(onClick={toggleHidden(app)}){Text(stringResource(R.string.unhide_app))}
          }
         }
+        item { SectionTitle(R.string.map_settings) }
+        item { Text(stringResource(R.string.online_disclosure),color=muted) }
+        if(onlineMap) item { OutlinedButton(onClick={onlineMap=false},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.map_offline_mode))} }
+        if(assistedGps) item { OutlinedButton(onClick={assistedGps=false},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.gps_satellite_only))} }
         item { SectionTitle(R.string.offline_map) }
         item { Text(stringResource(R.string.gps_privacy),color=muted) }
         if(gpsEnabled) item { OutlinedButton(onClick={gpsEnabled=false},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.gps_off))} }
@@ -211,7 +217,7 @@ class MainActivity : ComponentActivity() {
         item { SectionTitle(R.string.system) }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_HOME_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.default_home))} }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.android_settings))} }
-        item { Text("DriveHome 0.4.2",color=muted,style=MaterialTheme.typography.labelLarge) }
+        item { Text("DriveHome 0.4.3",color=muted,style=MaterialTheme.typography.labelLarge) }
        }
       }
      }
