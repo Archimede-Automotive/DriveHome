@@ -88,6 +88,8 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
   var listening=false
   val listener=object:LocationListener {
    override fun onLocationChanged(value:Location) { location=value;status=R.string.gps_active }
+   @Suppress("DEPRECATION")
+   override fun onStatusChanged(provider:String?,status:Int,extras:android.os.Bundle?) {}
    override fun onProviderEnabled(provider:String) {status=R.string.gps_wait}
    override fun onProviderDisabled(provider:String) {location=null;status=R.string.gps_unavailable}
   }
@@ -114,7 +116,7 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
     TextButton(onClick=navigate){Text(label,maxLines=1,overflow=TextOverflow.Ellipsis)}
    }
    Box(Modifier.weight(1f).fillMaxWidth()) {
-    key(revision,dark) {
+    key(revision,dark,info) {
      LocalMap(Modifier.fillMaxSize(),store,info,dark,location,follow,{follow=false})
     }
     if(info==null) Column(Modifier.align(Alignment.TopStart).padding(6.dp)) {
@@ -124,7 +126,7 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
     }
     Row(Modifier.align(Alignment.BottomEnd).padding(4.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
      if(gpsEnabled) FilledTonalButton(onClick={setGps(false);follow=false}) {Text(stringResource(R.string.gps_off))}
-     FilledTonalButton(onClick={if(gpsEnabled)follow=true else startGps()}){Text(stringResource(if(gpsEnabled)R.string.gps_center else R.string.gps_enable))}
+     FilledTonalButton(onClick={if(gpsEnabled){follow=true}else startGps()}){Text(stringResource(if(gpsEnabled)R.string.gps_center else R.string.gps_enable))}
     }
    }
    Text(stringResource(status),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
