@@ -38,7 +38,10 @@ import kotlin.math.abs
    } else {
     var position by remember(revision,info){mutableStateOf(info.initial)}
     val bg=MaterialTheme.colorScheme.surfaceVariant.toArgb()
-    val image by produceState<Bitmap?>(null,position,revision,bg) { value=withContext(Dispatchers.IO){store.render(position,bg)} }
+    var image by remember(position,revision,bg) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(position,revision,bg) {
+     image=withContext(Dispatchers.IO){store.render(position,bg)}
+    }
     Box(Modifier.weight(1f).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).pointerInput(position) {
      var x=0f;var y=0f
      detectDragGestures(onDragStart={x=0f;y=0f},onDragEnd={

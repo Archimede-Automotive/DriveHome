@@ -98,8 +98,9 @@ class MainActivity : ComponentActivity() {
     }
    }
   }
-  val mapInfo by produceState<MapInfo?>(initialValue=null,mapRevision) {
-   value=withContext(Dispatchers.IO){mapStore.info()}
+  var mapInfo by remember { mutableStateOf<MapInfo?>(null) }
+  LaunchedEffect(mapRevision) {
+   mapInfo=withContext(Dispatchers.IO){mapStore.info()}
   }
   val pickMap:()->Unit={ if(!mapBusy)mapPicker.launch(arrayOf("*/*")) }
   var now by remember { mutableStateOf(LocalDateTime.now()) }
