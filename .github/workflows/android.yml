@@ -27,6 +27,16 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon --stacktrace
+      - name: Check APK for sensitive access
+        shell: bash
+        run: |
+          set -euo pipefail
+          aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          "$aapt" dump xmltree app/build/outputs/apk/debug/app-debug.apk AndroidManifest.xml > "$RUNNER_TEMP/drivehome-manifest.txt"
+          if grep -Ei 'NotificationListenerService|BIND_NOTIFICATION_LISTENER_SERVICE|READ_SMS|RECEIVE_SMS|READ_CONTACTS|READ_CALL_LOG|BIND_ACCESSIBILITY_SERVICE|QUERY_ALL_PACKAGES|SYSTEM_ALERT_WINDOW|android.permission.INTERNET' "$RUNNER_TEMP/drivehome-manifest.txt"; then
+            echo "::error::Unexpected sensitive capability in APK"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: DriveHome-debug

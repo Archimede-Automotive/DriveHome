@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 — Security Fix
+- Remove notification listener service and authorization UI. Do not install 0.3.0.
+- Direct Media3 session, verified DriveWave signing certificate; requires DriveWave 0.3.4.
+- No automatic playback or external artwork requests.
+
 ## 0.3.0 — Zero Layer Media
 - DriveWave active media session controls and metadata, using optional Android notification access; no notification content read.
 - Compact app grid, explicit edit mode, header logo and settings spacing.

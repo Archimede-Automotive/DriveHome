@@ -168,13 +168,10 @@ class MainActivity : ComponentActivity() {
         items(available,key={it.pkg}) { app -> NavigatorChoice(app.label,navigator==app.pkg){navigator=app.pkg;prefs.edit().putString("navigator",navigator).apply()} }
         if(available.isEmpty()) item { Text(stringResource(R.string.no_nav),color=muted) }
         if(navigator.isNotEmpty() && chosen==null) item { Text(stringResource(R.string.not_installed),color=accent) }
-        item { SectionTitle(R.string.media_access) }
-        item { Text(stringResource(R.string.media_privacy),color=muted) }
-        item { OutlinedButton(onClick={open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.media_permission))} }
         item { SectionTitle(R.string.system) }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_HOME_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.default_home))} }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.android_settings))} }
-        item { Text("DriveHome 0.3.0",color=muted,style=MaterialTheme.typography.labelLarge) }
+        item { Text("DriveHome 0.3.1",color=muted,style=MaterialTheme.typography.labelLarge) }
        }
       }
      }
@@ -259,10 +256,7 @@ class MainActivity : ComponentActivity() {
      Text("›",fontSize=26.sp,color=MaterialTheme.colorScheme.primary)
     }
     when {
-     !state.authorized -> {
-      Text(stringResource(R.string.media_privacy),style=MaterialTheme.typography.bodySmall)
-      TextButton(onClick={open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}){Text(stringResource(R.string.media_permission))}
-     }
+     !state.verified -> Text(stringResource(R.string.unverified_radio),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
      !state.connected -> Text(stringResource(R.string.start_radio),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
      else -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
       MediaButton("⏮",R.string.previous,state.canPrevious){radioSession.previous()}
