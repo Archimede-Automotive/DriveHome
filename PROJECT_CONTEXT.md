@@ -1,0 +1,85 @@
+# DriveHome — Project Context / registro di continuità
+Aggiornato: 2026-12-02 (Europe/Rome). Lingua di lavoro: italiano.
+Fonte canonica: repository privato archimede-projects/DriveHome, branch project-context, file PROJECT_CONTEXT.md. Il branch main contiene il codice effettivo; project-context è un registro separato, non una sorgente di codice da compilare o un branch da unire in main.
+
+## Protocollo obbligatorio per ogni nuova chat e ogni scambio
+1. Leggere questo file all'inizio di una nuova chat tramite GitHub (ref project-context), non basarsi esclusivamente sulla memoria o su vecchie copie. Verificare anche la situazione corrente di main, release e Actions prima di affermare che una versione è pronta.
+2. Interpretare il nuovo messaggio alla luce delle decisioni già prese; non ripetere domande già risolte. Se l'utente dice "Procedi", eseguire il lavoro pertinente autorizzato nel repository, non limitarsi a prometterlo. Non interpretare "Procedi" come autorizzazione indiscriminata ad accessi sensibili.
+3. Prima della risposta finale, aggiornare QUESTO stesso file nel branch project-context con la richiesta, le decisioni, i cambiamenti realmente effettuati, eventuali commit/versioni/run, esiti dei test, blocchi, prossima azione. Aggiornare anche se lo scambio è soltanto informativo: annotare sinteticamente il nuovo stato o che nulla è cambiato. Non inventare operazioni. Mantenere una cronologia sintetica e consolidare quando cresce.
+4. Usare fetch_file con ref project-context per leggere il blob SHA corrente e update_file con branch project-context e SHA corretto; se conflitto, rileggere e integrare. Non sovrascrivere cambiamenti altrui. Non scrivere il registro in main, per evitare build/release a ogni messaggio.
+5. Se il connettore GitHub non è disponibile o l'aggiornamento fallisce, dirlo nella risposta e fornire una patch/testo di aggiornamento da conservare. Non garantire aggiornamenti in chat che non leggono questo file o non hanno accesso al repository. Nessun lavoro in background.
+6. Separare codice scritto, compilazione/test automatici confermati, release pubblicata e test sul dispositivo. Non spacciare concept UI o dati dimostrativi per funzionalità reali. Citare commit e link verificati. Non dichiarare una funzione testata se abbiamo soltanto uno screenshot o il codice.
+7. Non inserire nel registro password, token, keystore, Base64 privati, indirizzi, dati personali, posizione precisa o elenco delle app private del telefono. È sufficiente registrare decisioni e risultati tecnici.
+
+## Obiettivo e hardware
+- DriveHome: launcher Android automobilistico indipendente, no root, per autoradio Hizpo QS8 Tesla Style verticale, configurazione di riferimento 8 GB RAM + 128 GB. Compatibilità firmware non ancora verificata.
+- Veicolo: Ford Fiesta VI 5 porte, climatizzatore manuale, plancia grafite/argento con illuminazione rossa. Non simulare funzioni del veicolo non disponibili.
+- Dispositivo di collaudo: Samsung Galaxy S25 FE. Alla data 2026-12-02 la QS8 non è ancora arrivata (attesa la settimana successiva secondo l'utente).
+- Progetto Archimede Projects. DriveWave già esistente (radio streaming); DriveDash, DriveCare, DriveTrip, DriveControl, DriveAssist, DriveCore sono idee future, non prodotti confermati. Le app devono poter funzionare autonomamente.
+- Repository: https://github.com/archimede-projects/DriveHome (main); https://github.com/archimede-projects/DriveWave (codice Android sul branch feature/android-mvp, PR #1 verso main).
+- L'utente preferisce delegare sviluppo, verifica, commit e pubblicazione a ChatGPT quando gli strumenti lo permettono. Distribuzione delle APK esclusivamente tramite GitHub Releases (Artifacts solo trasferimento interno CI).
+
+## Identità grafica / UX
+- Layout scelto esplicitamente: A — Navigation First. Filosofia Mercedes MBUX Zero Layer: mappa dominante, media sempre accessibile, poche interazioni. Ispirazione verticale Volvo EX30 e Ford SYNC 4A; app drawer Audi; mini-player Tesla; widget BMW/Polestar. Non copiare marchi/loghi OEM.
+- Identità originale Fiesta: nero grafite #0E0E10, superfici antracite #1B1C20, argento #B7B9BE, rosso #D32E3E (accenti UI adattati al contrasto #F06470 / #B91C30). Logo D argento con saetta rossa già implementato.
+- Tema chiaro/scuro/automatico, quest'ultimo provvisoriamente 07:00–19:00 chiaro. Obiettivo futuro alba/tramonto senza accessi superflui.
+- Tre sezioni attuali Home, App, Impostazioni. Future Media/Veicolo solo quando funzionali. Preferire controlli grandi e leggibili, interfaccia pulita, app drawer con icone originali e modalità Modifica, nessuna distrazione durante la guida.
+- Home desiderata: mappa reale, posizione e indicazioni se autorizzate, radio con comandi e metadati veri, preferiti, orologio unico, widget opzionali.
+- Non confondere apertura di Maps/Waze esterni con incorporamento delle app o navigazione realmente integrata.
+
+## Sicurezza: vincoli non negoziabili
+L'utente ha esplicitamente richiesto attenzione alla sicurezza e NON autorizza sottrazione/raccolta indebita di dati. Privacy by design, minimo privilegio, trattamento locale, niente raccolta occulta, pubblicità o telemetria. Ogni nuova autorizzazione sensibile (incluso GPS) richiede spiegazione e approvazione specifica PRIMA di introdurla; l'OK alla strategia ibrida non è consenso GPS o trasmissione della posizione.
+- Non disabilitare Play Protect, non suggerire aggiramenti, root o privilegi non necessari.
+- DriveHome 0.3.0 ha introdotto NotificationListenerService; Play Protect ha bloccato l'installazione via browser. NON installarla. È ancora presente nello storico delle release; rimozione non eseguita. La 0.3.1 elimina il listener e i prompt di autorizzazione.
+- 0.3.1: Media3 IPC esplicito, verifica reciproca del certificato SHA-256 e lato DriveWave anche UID. Nessun nuovo accesso alle notifiche/SMS/contatti/microfono/fotocamera/GPS, nessuna connessione Internet di DriveHome prevista dal manifest. DriveWave usa Internet per lo streaming, e ha già un overlay preesistente; distinguere le due app.
+- Solo comandi player necessari per DriveHome; niente invio arbitrario di media. Nessun autoplay aggiunto. Stop standard non equivale ancora allo stopAll proprietario di DriveWave; verificare persistenza stop e ripresa volontaria.
+- Non leggere o conservare contenuti delle notifiche, dati sensibili o cronologia di posizione. Non recuperare log contenenti dati privati inutili.
+- CI verifica manifest dell'APK per capacità sensibili; 0.4.0 amplia blocco a posizione e storage generale. Non aggirare lint o controlli di sicurezza per far passare build. Non dichiarare audit completo o sicurezza assoluta.
+- Cartografia: strategia ibrida online/offline accettata come obiettivo, ma provider/licenze, costi, privacy e dati trasmessi ancora da decidere. Per GPS locale spiegare permesso e scopo; per online spiegare richieste a server e implicazioni privacy. Nessuna autorizzazione implicita.
+
+## Stack e file del codice
+Kotlin 2.0.21, Jetpack Compose Material3, AGP 8.7.3, Gradle 8.9, Java 17 in CI, compile/target SDK 35, minSdk 26, Media3 1.5.1. Application ID com.archimede.drivehome e com.archimede.drivewave.
+DriveHome single module app, SharedPreferences per tema, preferiti, app nascoste, navigatore. File: app/src/main/java/com/archimede/drivehome/MainActivity.kt, ThemeMode.kt, Navigator.kt, DriveWaveSession.kt, PeerSignature.kt, OfflineMapStore.kt, OfflineNavigationPanel.kt; manifest e strings EN/IT; app/build.gradle.kts; CHANGELOG.md; docs/media-integration.md, docs/offline-navigation.md; .github/workflows/android.yml. DriveWave RadioService.kt e DriveHomeTrust.kt nel branch feature/android-mvp. Verificare nomi e contenuti live prima di modificare.
+
+## Firma e pubblicazione
+- DriveHome chiave permanente RSA 4096 JKS alias drivehome, certificato valido 02/12/2026–24/11/2056. Fingerprint pubblico SHA-256 a75e87839f49a5def15ae0b6ead62c6c631bba1b4be4d084d48e4422f887ab24. DriveWave fingerprint verificato dal log della release 0.3.3: 4e5f5b2728262093b1ab3f5105d7ca8c3c600e233e4f7f80c24a3e825cb165d8. Queste impronte sono pubbliche, non chiavi private.
+- DriveHome secrets già configurati dall'utente via web: DRIVEHOME_KEYSTORE_BASE64, DRIVEHOME_STORE_PASSWORD, DRIVEHOME_KEY_ALIAS, DRIVEHOME_KEY_PASSWORD. Non richiedere i valori, non rigenerare la chiave. Codespaces gh secret set ha dato 403. Backup locale del keystore NON confermato; ricordare di conservarlo privatamente senza eliminare Codespace prima del backup.
+- DriveWave secrets già utilizzati in CI: DRIVEWAVE_KEYSTORE_BASE64, DRIVEWAVE_KEYSTORE_PASSWORD. Alias drivewave.
+- DriveHome workflow su push main: testDebugUnitTest, lintDebug, assembleDebug, controllo manifest, firma apksigner e verifica fingerprint, pubblicazione prerelease vX.Y.Z se non esiste già. Incrementare versionCode e versionName quando si pubblica una nuova versione, mantenere application ID e chiave. Un commit documentale su project-context non deve avviare build.
+- DriveWave pubblicazione tramite workflow publish-debug.yml in PR #1: rimuovere e rimettere label publish-debug quando necessario, dopo verifica del branch. Non cambiare firma. Releases vX.Y.Z-debug. Non dichiarare pubblicazione prima di verificare asset.
+- Download: https://github.com/archimede-projects/DriveHome/releases e https://github.com/archimede-projects/DriveWave/releases. Non usare Artifacts per l'utente. Installare aggiornamenti sopra le versioni esistenti senza disinstallare; se blocco sicurezza, fermarsi e diagnosticare.
+
+## Stato verificato al 02/12/2026
+| Versione | Stato | Note |
+|---|---|---|
+| DriveHome 0.1.0 / code 1 | pubblicata e collaudata su telefono | foundation; Maps/DriveWave esterni, temi, ricerca, preferiti, rotazione OK; sistema riconosce app Home, impostazione effettiva non confermata |
+| 0.2.0 / code 2 | pubblicata, installata | icone reali, griglia, navigatori preferiti, app nascoste, contrasto barra stato; preferito Waze confermato successivamente, aggiornamento sopra precedente non esplicitamente confermato |
+| 0.3.0 / code 3 | pubblicata, NON USARE | blocco Play Protect per listener notifiche |
+| 0.3.1 / code 4 | pubblicata, installata e avviata | collegamento diretto sicuro DriveWave; screenshot mostra Radio Atbir e Radio Sportiva, stato pausa/riproduzione e disponibilità comandi, Waze, logo e griglia compatta. Test effettivo Stop/Play/Pausa e cambio stazione non confermato. Nessun blocco mostrato dopo installazione |
+| 0.4.0 / code 5 | codice su main, CI FALLITA, NON PUBBLICATA | visualizzatore MBTiles raster offline, import da file picker, zoom/spostamento, reset al centro mappa, preferiti 4 colonne, Play/Pausa evidenziato, modifiche settings. Nessuna mappa inclusa, niente GPS o navigazione stradale interna. |
+| DriveWave 0.3.4 / code 11 | pubblicata, interoperabilità osservata | certificato reciproco, comandi limitati. Non richiede altro aggiornamento per 0.4.0. |
+
+- DriveHome main HEAD verificato 18092749dc562630cfcc0fcb62a84a24de158ac4 (0.4.0).
+- Ultima release DriveHome verificata v0.3.1: https://github.com/archimede-projects/DriveHome/releases/tag/v0.3.1 ; asset DriveHome-0.3.1-test.apk; commit c0a478fd1f71682dbb82d16a4c15aaf5c513fcb7.
+- DriveWave branch feature/android-mvp ultimo HEAD noto b90d3544a0061f8af74bca05cf3853f9644e4112; release v0.3.4-debug https://github.com/archimede-projects/DriveWave/releases/tag/v0.3.4-debug.
+- Run 0.4.0 fallito https://github.com/archimede-projects/DriveHome/actions/runs/46875255596 ; job build 143439623843; publish skipped. Lint 2 errori, 8 warning. Primo errore MainActivity.kt:101 ProduceStateDoesNotAssignValue. Leggere log completo per individuare entrambi gli errori (probabile altra produceState in OfflineNavigationPanel, da verificare). Correggere senza sopprimere lint. 0.4.0 non ancora corretta.
+- L'utente non ha ancora collaudato la QS8; non confermare CAN, retrocamera, comandi al volante, ACC, sospensione/riattivazione, launcher firmware, temperature o sensori. Preservare funzioni originali e non controllare attuatori senza verifica.
+
+## Roadmap e attività aperte, in ordine
+1. Correggere Android Lint della 0.4.0, verificare entrambi gli errori e warning rilevanti; controllare sicurezza, test automatici, CI e release firmata. Verificare che versione non sia già stata pubblicata; se no mantenere 0.4.0/code 5 per la correzione.
+2. Collaudo sul S25 FE: installazione aggiornamento, import MBTiles raster PNG/JPEG/WebP (max 256 MiB, TMS, zoom 0–20), file legittimo con attribuzione; nessuna mappa inclusa al momento; test di rimozione, zoom, spostamento, assenza file, file non valido, temi/rotazione. Non fingere una mappa funzionante senza dati.
+3. Rendere la mappa pronta all'uso: valutare dati offline legittimi e formato/SDK sostenibile (MapLibre/OSM possibili, non ancora adottati). Non scaricare massivamente tile pubbliche contro policy. Valutare GPS locale opzionale, mappe online con consenso informato, navigazione/ricerca destinazioni e orientamento. L'utente ha accettato l'obiettivo ibrido, non i singoli accessi sensibili.
+4. Migliorare mini-player: stop completo rispettando arresto volontario, cambio stazione, loghi reali (attualmente fallback DriveWave), evitare overlay flottante DriveWave quando DriveHome visibile tramite IPC autenticato, non aggiungere accessi privilegiati. Test Play/Pausa/Stop/prev/next reali, senza autoplay.
+5. UI: verificare titolo Tema ancora non visibile nelle schermate 0.3.1, miglioramenti compatti, navigatore scelto persistente, preferiti/nascondi, modalità landscape.
+6. 0.5.0 Smart Widgets (meteo, personalizzazione), 0.6.0 Vehicle Hub (OBD e hardware previa verifica), 0.7.0 Drive Ecosystem, 0.8.0 Automotive Optimization, 0.9.0 Beta, 1.0.0 Stable. Roadmap flessibile: completare priorità navigazione prima dei widget se necessario. Nessuna data promessa.
+7. Quando arriva QS8: test a vettura ferma, installazione, ripristino launcher OEM, dimensioni/orientamento, comandi volanti, audio, retrocamera, sospensione/ACC, compatibilità firmware e CAN in sola lettura ove possibile. Non simulare stati e non modificare sicurezza veicolo senza autorizzazione.
+
+## Cronologia sintetica
+- 02/12/2026: inizializzazione 0.1.0, scelta Navigation First e palette Fiesta/Mercedes; configurazione chiave e GitHub Secrets; errore YAML del workflow corretto; release pubblicata.
+- 02/12/2026: test telefono, 0.2.0 Premium UI, griglia e navigatore preferito; ricerca benchmark dei sistemi OEM; 0.3.0 mini-player e griglia compatta.
+- 02/12/2026: Play Protect blocca 0.3.0; utente impone privacy. 0.3.1 e DriveWave 0.3.4 rimuovono listener e introducono verifica reciproca. Screenshot confermano visualizzazione reale delle emittenti.
+- 02/12/2026: 0.4.0 implementata con mappa locale MBTiles, senza GPS/internet. Utente chiede spiegazione mappa offline e accetta direzione ibrida; build successivamente verificata fallita.
+- 02/12/2026: utente richiede file di continuità aggiornato a ogni messaggio/risposta. Creato registro dedicato su branch project-context. Nessuna correzione 0.4.0 effettuata in questo scambio.
+
+## Prompt da incollare in nuova chat
+Leggi integralmente il file PROJECT_CONTEXT.md del branch project-context nel repository privato archimede-projects/DriveHome su GitHub: https://github.com/archimede-projects/DriveHome/blob/project-context/PROJECT_CONTEXT.md . È il registro canonico del progetto. Segui il protocollo, verifica lo stato reale, riprendi dall'ultima attività e aggiorna lo stesso file prima di ogni risposta finale, anche per scambi informativi. Non introdurre permessi sensibili senza mia approvazione specifica. Usa GitHub Releases per gli APK, mai chiedermi di scaricare Artifacts.
