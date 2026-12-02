@@ -13,7 +13,7 @@ import java.nio.file.StandardCopyOption
 import kotlin.math.*
 
 data class MapPosition(val zoom:Int,val x:Int,val y:Int)
-data class MapInfo(val initial:MapPosition,val minZoom:Int,val maxZoom:Int,val attribution:String)
+data class MapInfo(val initial:MapPosition,val minZoom:Int,val maxZoom:Int,val attribution:String,val format:String="png")
 fun tmsRow(zoom:Int,y:Int):Int = (1 shl zoom)-1-y
 fun mapPosition(lon:Double,lat:Double,zoom:Int):MapPosition {
  val n=1 shl zoom
@@ -30,7 +30,7 @@ fun zoomMap(p:MapPosition,target:Int):MapPosition {
  return MapPosition(target,((p.x+.5)*n/old).toInt().coerceIn(0,n-1),((p.y+.5)*n/old).toInt().coerceIn(0,n-1))
 }
 class OfflineMapStore(private val context:Context) {
- private val file=File(context.filesDir,"offline-map.mbtiles")
+ val file=File(context.filesDir,"offline-map.mbtiles")
  private fun db(f:File)=SQLiteDatabase.openDatabase(f.path,null,SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS)
  @Synchronized fun importFile(uri:Uri):Boolean {
   val temp=File(context.filesDir,"offline-map-import.tmp")
@@ -52,7 +52,12 @@ class OfflineMapStore(private val context:Context) {
   if(!f.isFile)return null
   db(f).use { d ->
    fun meta(key:String):String?=d.rawQuery("SELECT value FROM metadata WHERE name=? LIMIT 1",arrayOf(key)).use{if(it.moveToFirst())it.getString(0) else null}
-   require(meta("format")?.lowercase() in setOf("png","jpg","jpeg","webp"))
+   val format=meta("format")?.lowercase() ?: error("Missing format")
+   require(format in setOf("png","jpg","jpeg","webp","pbf"))
+   if(format=="pbf") {
+    val layers=org.json.JSONObject(meta("json") ?: "{}").optJSONArray("vector_layers") ?: error("Missing vector schema")
+    require((0 until layers.length()).any{layers.optJSONObject(it)?.optString("id")=="transportation"})
+   }
    val z=d.rawQuery("SELECT MIN(zoom_level), MAX(zoom_level) FROM tiles",null).use{require(it.moveToFirst()&&!it.isNull(0));it.getInt(0) to it.getInt(1)}
    require(z.first in 0..20 && z.second in z.first..20)
    val center=meta("center")?.split(",")?.mapNotNull{it.toDoubleOrNull()}
@@ -63,7 +68,7 @@ class OfflineMapStore(private val context:Context) {
     val y=tmsRow(z.first,((it.getLong(2)+it.getLong(3))/2).coerceIn(0L,n.toLong()).toInt())
     MapPosition(z.first,x,y)
    }
-   MapInfo(initial,z.first,z.second,meta("attribution")?.take(250).orEmpty().replace(Regex("<[^>]*>"),""))
+   MapInfo(initial,z.first,z.second,meta("attribution")?.take(250).orEmpty().replace(Regex("<[^>]*>"),""),format)
   }
  }.getOrNull()
  @Synchronized fun render(p:MapPosition,background:Int):Bitmap?=runCatching {

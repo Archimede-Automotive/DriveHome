@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2 — Native offline map and local GPS
+- Native MapLibre renderer for local raster MBTiles and OpenMapTiles vector MBTiles; no Internet permission.
+- Optional foreground GPS with no history, explicit permission and local marker; no routing or remote tiles.
+- App context menu via long press, favorites filter, hidden app restore in Settings, compact Home. Stop remains removed.
+- Street labels, data package, device validation and online provider pending.
+
 ## 0.4.1 — Compact media controls
 - Remove the redundant Stop button from the DriveHome dashboard; retain previous/next station and central Play/Pause.
 - No changes to permissions, signing, or DriveWave service.

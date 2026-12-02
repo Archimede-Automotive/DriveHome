@@ -21,6 +21,8 @@ import androidx.core.view.WindowCompat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -86,6 +88,8 @@ class MainActivity : ComponentActivity() {
   val mapStore=remember { OfflineMapStore(this) }
   var mapRevision by remember { mutableIntStateOf(0) }
   var mapBusy by remember { mutableStateOf(false) }
+  var gpsEnabled by rememberSaveable { mutableStateOf(false) }
+  var favoriteOnly by rememberSaveable { mutableStateOf(false) }
   var mapError by remember { mutableStateOf(false) }
   val scope=rememberCoroutineScope()
   val mapPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -145,35 +149,30 @@ class MainActivity : ComponentActivity() {
        0 -> {
         val pinned=apps.filter{it.id in favorites && it.id !in hidden}
         if(wide) Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-         OfflineNavigationPanel(Modifier.weight(1.25f).fillMaxHeight().padding(bottom=8.dp),navLabel,mapStore,mapInfo,mapRevision,mapBusy,mapError,pickMap){navigate(navigator)}
+         OfflineNavigationPanel(Modifier.weight(1.25f).fillMaxHeight().padding(bottom=8.dp),navLabel,mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,{gpsEnabled=it},pickMap){navigate(navigator)}
          LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-          item { DatePanel(now) }; item { RadioPanel() }; item { FavoritePanel(pinned) }
+          item { DatePanel(now) }; item { RadioPanel() }; item { FavoritePanel(pinned){favoriteOnly=true;page=1} }
          }
         } else LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=10.dp)) {
          item { DatePanel(now) }
-         item { OfflineNavigationPanel(Modifier.fillMaxWidth().height(300.dp),navLabel,mapStore,mapInfo,mapRevision,mapBusy,mapError,pickMap){navigate(navigator)} }
+         item { OfflineNavigationPanel(Modifier.fillMaxWidth().height(252.dp),navLabel,mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,{gpsEnabled=it},pickMap){navigate(navigator)} }
          item { RadioPanel() }
-         item { FavoritePanel(pinned) }
+         item { FavoritePanel(pinned){favoriteOnly=true;page=1} }
         }
        }
        1 -> {
         var query by rememberSaveable { mutableStateOf("") }
-        var showHidden by rememberSaveable { mutableStateOf(false) }
-        var editing by rememberSaveable { mutableStateOf(false) }
+        
         Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
          OutlinedTextField(query,{query=it},label={Text(stringResource(R.string.search))},singleLine=true,shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth())
-         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-          Text(stringResource(R.string.apps),style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f))
-          TextButton(onClick={editing=!editing;if(!editing) showHidden=false}){Text(stringResource(if(editing) R.string.done else R.string.edit))}
+         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+          FilterChip(selected=!favoriteOnly,onClick={favoriteOnly=false},label={Text(stringResource(R.string.apps))})
+          FilterChip(selected=favoriteOnly,onClick={favoriteOnly=true},label={Text(stringResource(R.string.favorites))})
          }
-         if(editing) Row(verticalAlignment=Alignment.CenterVertically) {
-          Text(stringResource(R.string.show_hidden),modifier=Modifier.weight(1f),color=muted)
-          Switch(checked=showHidden,onCheckedChange={showHidden=it})
-         }
-         val visible=apps.filter{it.label.contains(query,true) && (showHidden || it.id !in hidden)}
+         val visible=apps.filter{it.label.contains(query,true) && it.id !in hidden && (!favoriteOnly || it.id in favorites)}
          LazyVerticalGrid(columns=GridCells.Adaptive(96.dp),modifier=Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=8.dp)) {
           items(visible,key={it.id}) { app ->
-           AppTile(app,app.id in favorites,app.id in hidden,editing,{launch(app)},{toggleFavorite(app)},{toggleHidden(app)})
+           AppTile(app,app.id in favorites,{launch(app)},{toggleFavorite(app)},{toggleHidden(app)})
           }
          }
         }
@@ -193,7 +192,18 @@ class MainActivity : ComponentActivity() {
         items(available,key={it.pkg}) { app -> NavigatorChoice(app.label,navigator==app.pkg){navigator=app.pkg;prefs.edit().putString("navigator",navigator).apply()} }
         if(available.isEmpty()) item { Text(stringResource(R.string.no_nav),color=muted) }
         if(navigator.isNotEmpty() && chosen==null) item { Text(stringResource(R.string.not_installed),color=accent) }
+        item { SectionTitle(R.string.hidden_apps) }
+        val hiddenApps=apps.filter{it.id in hidden}
+        if(hiddenApps.isEmpty()) item { Text(stringResource(R.string.no_hidden_apps),color=muted) }
+        items(hiddenApps,key={"hidden-"+it.id}) { app ->
+         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+          AppIcon(app,Modifier.size(36.dp));Text(app.label,modifier=Modifier.weight(1f))
+          TextButton(onClick={toggleHidden(app)}){Text(stringResource(R.string.unhide_app))}
+         }
+        }
         item { SectionTitle(R.string.offline_map) }
+        item { Text(stringResource(R.string.gps_privacy),color=muted) }
+        if(gpsEnabled) item { OutlinedButton(onClick={gpsEnabled=false},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.gps_off))} }
         item { Text(stringResource(R.string.map_privacy),color=muted) }
         item { OutlinedButton(onClick=pickMap,enabled=!mapBusy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.import_map))} }
         if(mapInfo!=null) item { OutlinedButton(onClick={ mapBusy=true;scope.launch { withContext(Dispatchers.IO){mapStore.remove()};mapRevision++;mapBusy=false } },enabled=!mapBusy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.remove_map))} }
@@ -201,7 +211,7 @@ class MainActivity : ComponentActivity() {
         item { SectionTitle(R.string.system) }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_HOME_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.default_home))} }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.android_settings))} }
-        item { Text("DriveHome 0.4.1",color=muted,style=MaterialTheme.typography.labelLarge) }
+        item { Text("DriveHome 0.4.2",color=muted,style=MaterialTheme.typography.labelLarge) }
        }
       }
      }
@@ -223,7 +233,7 @@ class MainActivity : ComponentActivity() {
   }
  }
  @Composable private fun DatePanel(now:LocalDateTime) {
-  Column { Text(now.format(DateTimeFormatter.ofPattern("HH:mm")),fontSize=42.sp,fontWeight=FontWeight.Light); Text(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),color=MaterialTheme.colorScheme.onSurfaceVariant) }
+  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) { Text(now.format(DateTimeFormatter.ofPattern("HH:mm")),fontSize=32.sp,fontWeight=FontWeight.Light); Text(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.weight(1f)) }
  }
  @Composable private fun AppIcon(app:LaunchApp,modifier:Modifier=Modifier) {
   val icon=remember(app.component) { runCatching {
@@ -234,26 +244,30 @@ class MainActivity : ComponentActivity() {
   if(icon!=null) Image(icon,contentDescription=null,modifier=modifier)
   else Box(modifier.background(MaterialTheme.colorScheme.secondaryContainer,RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){Text(app.label.take(1))}
  }
- @Composable private fun AppTile(app:LaunchApp,favorite:Boolean,hidden:Boolean,editing:Boolean,onLaunch:()->Unit,onFavorite:()->Unit,onHide:()->Unit) {
+ @OptIn(ExperimentalFoundationApi::class)
+ @Composable private fun AppTile(app:LaunchApp,favorite:Boolean,onLaunch:()->Unit,onFavorite:()->Unit,onHide:()->Unit) {
   val favoriteLabel=stringResource(if(favorite) R.string.remove_favorite else R.string.add_favorite)
-  val hiddenLabel=stringResource(if(hidden) R.string.unhide_app else R.string.hide_app)
-  Column(Modifier.fillMaxWidth().padding(3.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-   Column(Modifier.fillMaxWidth().height(100.dp).clickable(onClick=onLaunch).padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-    AppIcon(app,Modifier.size(48.dp))
+  var menu by remember { mutableStateOf(false) }
+  Box(Modifier.fillMaxWidth().padding(3.dp)) {
+   Column(Modifier.fillMaxWidth().height(100.dp).combinedClickable(onClick=onLaunch,onLongClick={menu=true},onLongClickLabel=stringResource(R.string.app_actions)).padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+    Box {
+     AppIcon(app,Modifier.size(48.dp))
+     if(favorite) Text("★",color=MaterialTheme.colorScheme.primary,fontSize=15.sp,modifier=Modifier.align(Alignment.TopEnd))
+    }
     Spacer(Modifier.height(6.dp))
     Text(app.label,maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelMedium,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
    }
-   if(editing) Row(horizontalArrangement=Arrangement.Center) {
-    IconButton(onClick=onFavorite,modifier=Modifier.weight(1f).height(48.dp).semantics{contentDescription=favoriteLabel}) { Text(if(favorite) "★" else "☆",fontSize=22.sp,color=MaterialTheme.colorScheme.primary) }
-    IconButton(onClick=onHide,modifier=Modifier.weight(1f).height(48.dp).semantics{contentDescription=hiddenLabel}) { Text(if(hidden) "+" else "−",fontSize=24.sp) }
+   DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
+    DropdownMenuItem(text={Text(favoriteLabel)},onClick={menu=false;onFavorite()})
+    DropdownMenuItem(text={Text(stringResource(R.string.hide_app))},onClick={menu=false;onHide()})
    }
   }
  }
- @Composable private fun FavoritePanel(pinned:List<LaunchApp>) {
+ @Composable private fun FavoritePanel(pinned:List<LaunchApp>,onManage:()->Unit) {
   Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
     Text(stringResource(R.string.favorites),style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f))
-    TextButton(onClick={page=1}){Text(stringResource(R.string.manage))}
+    TextButton(onClick={onManage()}){Text(stringResource(R.string.manage))}
    }
    if(pinned.isEmpty()) Text(stringResource(R.string.empty),color=MaterialTheme.colorScheme.onSurfaceVariant)
    else pinned.chunked(4).forEach { group ->
