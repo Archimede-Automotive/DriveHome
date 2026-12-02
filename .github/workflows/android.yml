@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       publish:
+    concurrency:
+      group: drivehome-release
+      cancel-in-progress: false
         description: Publish a signed test APK to GitHub Releases
         type: boolean
         default: false
@@ -33,7 +36,7 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
   publish:
-    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -67,10 +70,15 @@ jobs:
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           tools="$ANDROID_HOME/build-tools/35.0.0"
           "$tools/apksigner" sign --ks "$RUNNER_TEMP/drivehome.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "DriveHome-$version-test.apk" apk/app-debug.apk
-          "$tools/apksigner" verify --verbose "DriveHome-$version-test.apk"
+          "$tools/apksigner" verify --verbose --print-certs "DriveHome-$version-test.apk" | tee "$RUNNER_TEMP/drivehome-cert.txt"
+          grep -Fi "a75e87839f49a5def15ae0b6ead62c6c631bba1b4be4d084d48e4422f887ab24" "$RUNNER_TEMP/drivehome-cert.txt"
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: Publish prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Version already published; increment versionName and versionCode for a new release."
+            exit 0
+          fi
           gh release create "v$VERSION" "DriveHome-$VERSION-test.apk" --target "$GITHUB_SHA" --title "DriveHome $VERSION – Test" --notes "Signed test build. CI passed. Hardware validation pending." --prerelease
