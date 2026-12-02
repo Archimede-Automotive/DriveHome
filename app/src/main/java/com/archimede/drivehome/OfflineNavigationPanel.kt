@@ -100,7 +100,7 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
   fun age(value:Location):Long=(SystemClock.elapsedRealtimeNanos()-value.elapsedRealtimeNanos)/1_000_000L
   fun accept(value:Location,cached:Boolean=false) {
    if(!foreground || !gpsEnabled || !value.hasAccuracy() || !value.accuracy.isFinite() || value.accuracy<=0f)return
-   if(age(value) !in 0L..120_000L || value.accuracy>500f)return
+   if(!LocationPolicy.usable(age(value),value.accuracy,cached))return
    val previous=location
    if(previous!=null && age(previous)<10_000L && value.accuracy>previous.accuracy*2 && age(value)>age(previous)-2000L)return
    location=Location(value);cachedFix=cached;status=R.string.gps_active
@@ -125,8 +125,8 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
    for(provider in providers) {
     try {
      if(!manager.isProviderEnabled(provider))continue
-     manager.getLastKnownLocation(provider)?.let{if(age(it) in 0L..30_000L && it.hasAccuracy() && it.accuracy<=100f)accept(it,true)}
-     manager.requestLocationUpdates(provider,1000L,3f,listener,Looper.getMainLooper())
+     manager.getLastKnownLocation(provider)?.let{accept(it,true)}
+     manager.requestLocationUpdates(provider,1000L,0f,listener,Looper.getMainLooper())
      listening=true
     } catch(_:SecurityException){status=R.string.gps_precise_required} catch(_:IllegalArgumentException){ }
    }
@@ -152,15 +152,17 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
     Text(stringResource(R.string.navigation),modifier=Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
     TextButton(onClick=navigate){Text(label,maxLines=1,overflow=TextOverflow.Ellipsis)}
    }
-   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-    FilterChip(selected=!online,onClick={setOnline(false)},label={Text(stringResource(R.string.map_offline_mode))})
-    FilterChip(selected=online,onClick={if(!online)onlineConsent=true},label={Text(stringResource(R.string.map_online_mode))})
-   }
    Box(Modifier.weight(1f).fillMaxWidth()) {
     key(revision,dark,info,online) {
      LocalMap(Modifier.fillMaxSize(),store,info,dark,online,location,follow,recenter,{follow=false})
     }
-    if(info==null && !online) Column(Modifier.align(Alignment.TopStart).padding(6.dp)) {
+    FilledTonalButton(onClick={if(online)setOnline(false)else onlineConsent=true},modifier=Modifier.align(Alignment.TopStart).padding(4.dp),contentPadding=PaddingValues(horizontal=12.dp,vertical=0.dp)) {
+     Text(stringResource(if(online)R.string.map_online_mode else R.string.map_offline_mode))
+    }
+    if(Build.VERSION.SDK_INT>=31 && gpsEnabled) FilledTonalButton(onClick={if(assisted)setAssisted(false)else assistedConsent=true},modifier=Modifier.align(Alignment.TopEnd).padding(4.dp),contentPadding=PaddingValues(horizontal=8.dp,vertical=0.dp)) {
+     Text(stringResource(if(assisted)R.string.gps_satellite_only else R.string.gps_assisted),style=MaterialTheme.typography.labelSmall)
+    }
+    if(info==null && !online) Column(Modifier.align(Alignment.Center).padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally) {
      if(busy) CircularProgressIndicator(Modifier.size(26.dp))
      else FilledTonalButton(onClick=pick){Text(stringResource(R.string.import_map))}
      if(error) Text(stringResource(R.string.map_invalid),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.labelSmall)
@@ -174,7 +176,6 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
     val fix=location
     val description=if(fix!=null)stringResource(if(cachedFix) R.string.gps_cached_accuracy else R.string.gps_accuracy,fix.accuracy.roundToInt()) else stringResource(status)
     Text(description,modifier=Modifier.weight(1f),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-    if(Build.VERSION.SDK_INT>=31 && gpsEnabled) TextButton(onClick={if(assisted)setAssisted(false)else assistedConsent=true},contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)){Text(stringResource(if(assisted)R.string.gps_satellite_only else R.string.gps_assisted),style=MaterialTheme.typography.labelSmall)}
    }
    Text(if(online)"© OpenStreetMap · OpenFreeMap · OpenMapTiles" else if(info==null)stringResource(R.string.map_empty) else info.attribution.ifBlank{if(info.format=="pbf")"© OpenStreetMap contributors" else stringResource(R.string.map_source)},maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelSmall)
   }
@@ -232,11 +233,12 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
   val l=location
   val json=if(l==null) "{\"type\":\"FeatureCollection\",\"features\":[]}" else JSONObject().put("type","Feature").put("geometry",JSONObject().put("type","Point").put("coordinates",JSONArray().put(l.longitude).put(l.latitude))).put("properties",JSONObject()).toString()
   s.getSourceAs<GeoJsonSource>("gps")?.setGeoJson(json)
+  if(l==null){lastCameraFix=null;lastRecenter=-1}
   if(l!=null && follow) {
    val m=map ?: return@LaunchedEffect
    val prior=lastCameraFix
    val force=prior==null || lastRecenter!=recenter
-   if(force || (prior!=null && l.distanceTo(prior)>=12f && l.elapsedRealtimeNanos-prior.elapsedRealtimeNanos>=1_500_000_000L)) {
+   if(force || (prior!=null && LocationPolicy.shouldMove(l.distanceTo(prior),(l.elapsedRealtimeNanos-prior.elapsedRealtimeNanos)/1_000_000L))) {
     lastCameraFix=Location(l);lastRecenter=recenter
     if(force)m.easeCamera(CameraUpdateFactory.newLatLngZoom(LatLng(l.latitude,l.longitude),max(15.0,m.cameraPosition.zoom)),450)
     else m.easeCamera(CameraUpdateFactory.newLatLng(LatLng(l.latitude,l.longitude)),350)
