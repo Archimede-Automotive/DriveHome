@@ -4,6 +4,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a signed test APK to GitHub Releases
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -24,6 +29,48 @@ jobs:
       - run: gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: DriveHome-0.1.0-debug
+          name: DriveHome-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'build-tools;35.0.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: DriveHome-debug
+          path: apk
+      - name: Sign test APK with persistent key
+        env:
+          KEYSTORE_B64: ${{ secrets.DRIVEHOME_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.DRIVEHOME_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.DRIVEHOME_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.DRIVEHOME_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_B64:?Missing DRIVEHOME_KEYSTORE_BASE64}"
+          : "${STORE_PASSWORD:?Missing DRIVEHOME_STORE_PASSWORD}"
+          : "${KEY_ALIAS:?Missing DRIVEHOME_KEY_ALIAS}"
+          : "${KEY_PASSWORD:?Missing DRIVEHOME_KEY_PASSWORD}"
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/drivehome.jks"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/drivehome.jks"
+          version=$(sed -nE 's/.*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/drivehome.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "DriveHome-$version-test.apk" apk/app-debug.apk
+          "$tools/apksigner" verify --verbose "DriveHome-$version-test.apk"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" "DriveHome-$VERSION-test.apk" --target "$GITHUB_SHA" --title "DriveHome $VERSION – Test" --notes "Signed test build. CI passed. Hardware validation pending." --prerelease
