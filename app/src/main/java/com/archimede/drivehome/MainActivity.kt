@@ -201,7 +201,7 @@ class MainActivity : ComponentActivity() {
         item { SectionTitle(R.string.system) }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_HOME_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.default_home))} }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.android_settings))} }
-        item { Text("DriveHome 0.4.0",color=muted,style=MaterialTheme.typography.labelLarge) }
+        item { Text("DriveHome 0.4.1",color=muted,style=MaterialTheme.typography.labelLarge) }
        }
       }
      }
@@ -291,7 +291,6 @@ class MainActivity : ComponentActivity() {
      !state.connected -> Text(stringResource(R.string.start_radio),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
      else -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
       MediaButton("⏮",R.string.previous,state.canPrevious){radioSession.previous()}
-      MediaButton("■",R.string.stop,state.canStop){radioSession.stop()}
       val playLabel=stringResource(if(state.playing) R.string.pause else R.string.play)
       FilledIconButton(onClick={radioSession.toggle()},enabled=if(state.playing)state.canPause else state.canPlay,modifier=Modifier.size(52.dp).semantics{contentDescription=playLabel}){Text(if(state.playing)"Ⅱ" else "▶",fontSize=24.sp)}
       MediaButton("⏭",R.string.next,state.canNext){radioSession.next()}

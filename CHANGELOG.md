@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 — Compact media controls
+- Remove the redundant Stop button from the DriveHome dashboard; retain previous/next station and central Play/Pause.
+- No changes to permissions, signing, or DriveWave service.
+
 ## 0.4.0 — Offline Navigation Preview
 - Real local raster MBTiles map viewer, pan and zoom, file picker and remove map action.
 - No GPS, network, location history or broad file permission. No map data bundled; external navigator handles directions.
