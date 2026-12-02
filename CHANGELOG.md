@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 — Offline Navigation Preview
+- Real local raster MBTiles map viewer, pan and zoom, file picker and remove map action.
+- No GPS, network, location history or broad file permission. No map data bundled; external navigator handles directions.
+- Compact favorites, highlighted play/pause, settings scroll reset.
+- Device and actual tileset tests pending.
+
 ## 0.3.1 — Security Fix
 - Remove notification listener service and authorization UI. Do not install 0.3.0.
 - Direct Media3 session, verified DriveWave signing certificate; requires DriveWave 0.3.4.

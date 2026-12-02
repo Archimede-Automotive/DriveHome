@@ -1,0 +1,90 @@
+package com.archimede.drivehome
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Rect
+import android.net.Uri
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import kotlin.math.*
+
+data class MapPosition(val zoom:Int,val x:Int,val y:Int)
+data class MapInfo(val initial:MapPosition,val minZoom:Int,val maxZoom:Int,val attribution:String)
+fun tmsRow(zoom:Int,y:Int):Int = (1 shl zoom)-1-y
+fun mapPosition(lon:Double,lat:Double,zoom:Int):MapPosition {
+ val n=1 shl zoom
+ val a=Math.toRadians(lat.coerceIn(-85.05112878,85.05112878))
+ return MapPosition(zoom, floor((lon.coerceIn(-180.0,180.0)+180)/360*n).toInt().coerceIn(0,n-1),floor((1-ln(tan(a)+1/cos(a))/PI)/2*n).toInt().coerceIn(0,n-1))
+}
+fun moveMap(p:MapPosition,dx:Int,dy:Int):MapPosition {
+ val n=1 shl p.zoom
+ return p.copy(x=(p.x+dx).coerceIn(0,n-1),y=(p.y+dy).coerceIn(0,n-1))
+}
+fun zoomMap(p:MapPosition,target:Int):MapPosition {
+ val n=1 shl target
+ val old=1 shl p.zoom
+ return MapPosition(target,((p.x+.5)*n/old).toInt().coerceIn(0,n-1),((p.y+.5)*n/old).toInt().coerceIn(0,n-1))
+}
+class OfflineMapStore(private val context:Context) {
+ private val file=File(context.filesDir,"offline-map.mbtiles")
+ private fun db(f:File)=SQLiteDatabase.openDatabase(f.path,null,SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS)
+ @Synchronized fun importFile(uri:Uri):Boolean {
+  val temp=File(context.filesDir,"offline-map-import.tmp")
+  return try {
+   context.contentResolver.openInputStream(uri)?.use { input ->
+    temp.outputStream().use { out ->
+     val buffer=ByteArray(65536);var total=0L
+     while(true) { val n=input.read(buffer);if(n<0)break;total+=n;require(total<=256L*1024*1024);out.write(buffer,0,n) }
+    }
+   } ?: return false
+   require(readInfo(temp)!=null)
+   Files.move(temp.toPath(),file.toPath(),StandardCopyOption.REPLACE_EXISTING)
+   true
+  } catch(_:Exception){false} finally {temp.delete()}
+ }
+ @Synchronized fun remove(){file.delete()}
+ @Synchronized fun info():MapInfo?=readInfo(file)
+ private fun readInfo(f:File):MapInfo?=runCatching {
+  if(!f.isFile)return null
+  db(f).use { d ->
+   fun meta(key:String):String?=d.rawQuery("SELECT value FROM metadata WHERE name=? LIMIT 1",arrayOf(key)).use{if(it.moveToFirst())it.getString(0) else null}
+   require(meta("format")?.lowercase() in setOf("png","jpg","jpeg","webp"))
+   val z=d.rawQuery("SELECT MIN(zoom_level), MAX(zoom_level) FROM tiles",null).use{require(it.moveToFirst()&&!it.isNull(0));it.getInt(0) to it.getInt(1)}
+   require(z.first in 0..20 && z.second in z.first..20)
+   val center=meta("center")?.split(",")?.mapNotNull{it.toDoubleOrNull()}
+   val initial=if(center?.size==3 && center.all{it.isFinite()}) mapPosition(center[0],center[1],center[2].toInt().coerceIn(z.first,z.second))
+   else d.rawQuery("SELECT MIN(tile_column),MAX(tile_column),MIN(tile_row),MAX(tile_row) FROM tiles WHERE zoom_level=?",arrayOf(z.first.toString())).use {
+    require(it.moveToFirst());val n=(1 shl z.first)-1
+    val x=((it.getLong(0)+it.getLong(1))/2).coerceIn(0L,n.toLong()).toInt()
+    val y=tmsRow(z.first,((it.getLong(2)+it.getLong(3))/2).coerceIn(0L,n.toLong()).toInt())
+    MapPosition(z.first,x,y)
+   }
+   MapInfo(initial,z.first,z.second,meta("attribution")?.take(250).orEmpty().replace(Regex("<[^>]*>"),""))
+  }
+ }.getOrNull()
+ @Synchronized fun render(p:MapPosition,background:Int):Bitmap?=runCatching {
+  if(!file.isFile)return null
+  val out=Bitmap.createBitmap(768,768,Bitmap.Config.ARGB_8888)
+  val canvas=Canvas(out);canvas.drawColor(background)
+  var count=0
+  db(file).use { d ->
+   val n=1 shl p.zoom
+   for(dy in -1..1)for(dx in -1..1) {
+    val x=p.x+dx;val y=p.y+dy
+    if(x !in 0 until n || y !in 0 until n)continue
+    val blob=d.rawQuery("SELECT tile_data FROM tiles WHERE zoom_level=? AND tile_column=? AND tile_row=? AND length(tile_data)<=2000000 LIMIT 1",arrayOf(p.zoom.toString(),x.toString(),tmsRow(p.zoom,y).toString())).use{if(it.moveToFirst())it.getBlob(0) else null} ?: continue
+    val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+    BitmapFactory.decodeByteArray(blob,0,blob.size,bounds)
+    if(bounds.outWidth !in 1..1024 || bounds.outHeight !in 1..1024)continue
+    val tile=BitmapFactory.decodeByteArray(blob,0,blob.size) ?: continue
+    canvas.drawBitmap(tile,null,Rect((dx+1)*256,(dy+1)*256,(dx+2)*256,(dy+2)*256),null)
+    tile.recycle();count++
+   }
+  }
+  if(count==0){out.recycle();null}else out
+ }.getOrNull()
+}
