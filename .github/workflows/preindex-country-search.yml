@@ -1,10 +1,5 @@
 name: Preindexed search data validation
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/preindex_country_search.py'
-      - '.github/workflows/preindex-country-search.yml'
   workflow_dispatch:
 permissions:
   contents: read

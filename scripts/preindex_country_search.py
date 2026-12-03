@@ -21,6 +21,8 @@ def build(source, target, expected_country):
         raise ValueError("Refusing to overwrite an existing database")
     db = sqlite3.connect(target)
     count = 0
+    input_count = 0
+    skipped_empty = 0
     decoded = 0
     kinds = {"ADDRESS": 0, "STREET": 0, "POI": 0}
     try:
@@ -53,7 +55,7 @@ def build(source, target, expected_country):
                     raise ValueError("Expanded input exceeds bound")
                 line=raw.decode("utf-8").rstrip("\n")
                 if line.startswith("END\t"):
-                    if line!=f"END\t{count}" or stream.read(1):
+                    if line!=f"END\t{input_count}" or stream.read(1):
                         raise ValueError("Invalid final record count")
                     break
                 f=line.split("\t")
@@ -63,12 +65,14 @@ def build(source, target, expected_country):
                 limits=(35,48.5,5,20) if expected_country=="IT" else (20,37,-18,0)
                 if not (math.isfinite(lat) and math.isfinite(lon) and limits[0]<=lat<=limits[1] and limits[2]<=lon<=limits[3]):
                     raise ValueError("Invalid location")
+                input_count+=1
+                if input_count>8_000_000:
+                    raise ValueError("Record limit")
                 token=normalized(" ".join([f[1],f[2],f[5]]))
                 if not token:
-                    raise ValueError("Empty search tokens")
+                    skipped_empty+=1
+                    continue
                 count+=1
-                if count>8_000_000:
-                    raise ValueError("Record limit")
                 kinds[f[0]]+=1
                 rows.append((count,f[0],f[1],f[2],lat,lon))
                 tokens.append((count,token))
@@ -85,13 +89,13 @@ def build(source, target, expected_country):
             raise ValueError("Index count mismatch")
         if target.stat().st_size>4*1024**3:
             raise ValueError("Index exceeds storage limit")
-        sample=db.execute("SELECT name FROM place WHERE kind='POI' ORDER BY id LIMIT 1").fetchone()[0]
-        term=normalized(sample).split()[0]
+        sample=db.execute("SELECT s.tokens FROM place_search s JOIN place p ON p.id=s.docid WHERE p.kind='POI' ORDER BY p.id LIMIT 1").fetchone()[0]
+        term=sample.split()[0]
         if db.execute("SELECT 1 FROM place_search WHERE place_search MATCH ? LIMIT 1",('"'+term+'"',)).fetchone() is None:
             raise ValueError("Search regression")
     finally:
         db.close()
-    return {"schema":1,"country":expected_country,"source_sha256":header[2],"records":count,"kinds":kinds,"sqlite_bytes":target.stat().st_size}
+    return {"schema":1,"country":expected_country,"source_sha256":header[2],"records":count,"input_records":input_count,"skipped_empty_tokens":skipped_empty,"kinds":kinds,"sqlite_bytes":target.stat().st_size}
 
 def digest(path):
     with open(path,"rb") as f:
