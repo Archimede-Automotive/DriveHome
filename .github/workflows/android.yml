@@ -28,6 +28,8 @@ jobs:
           gradle-version: '8.9'
       - name: Prepare offline map glyphs
         run: python3 scripts/fetch_offline_glyphs.py
+      - name: Prepare pinned offline routing engine
+        run: bash scripts/prepare_brouter.sh
       - name: Build and test
         env:
           DRIVEHOME_MAPS_API_KEY: ${{ github.ref == 'refs/heads/main' && secrets.DRIVEHOME_MAPS_API_KEY || '' }}

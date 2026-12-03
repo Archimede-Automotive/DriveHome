@@ -139,6 +139,20 @@ class MainActivity : ComponentActivity() {
   var favoriteOnly by rememberSaveable { mutableStateOf(false) }
   var mapError by remember { mutableStateOf(false) }
   val scope=rememberCoroutineScope()
+  val routingStore=remember { OfflineRoutingStore(this) }
+  val routingPreview=remember { RoutingPreviewState() }
+  var routingRevision by remember { mutableIntStateOf(0) }
+  var routingBusy by remember { mutableStateOf(false) }
+  var routingError by remember { mutableStateOf(false) }
+  var routingCount by remember { mutableIntStateOf(0) }
+  var placeCountries by remember { mutableStateOf<List<String>>(emptyList()) }
+  LaunchedEffect(routingRevision){ val info=withContext(Dispatchers.IO){routingStore.segmentCount() to routingStore.placeCountries()};routingCount=info.first;placeCountries=info.second }
+  val routeFiles=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()){uris->
+   if(uris.isNotEmpty()&&!routingBusy&&!routingPreview.busy){routingBusy=true;routingError=false;scope.launch{try{routingError=withContext(Dispatchers.IO){uris.map{routingStore.importSegment(it)}.any{!it}};routingRevision++}finally{routingBusy=false}}}
+  }
+  val placeFile=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+   if(uri!=null&&!routingBusy&&!routingPreview.busy){routingBusy=true;routingError=false;scope.launch{try{routingError=!withContext(Dispatchers.IO){routingStore.importPlaces(uri)};routingRevision++}finally{routingBusy=false}}}
+  }
   var installedMaps by remember { mutableStateOf<Map<String,MapInfo?>>(emptyMap()) }
   LaunchedEffect(mapRevision) {
    installedMaps=withContext(Dispatchers.IO){stores.mapValues{it.value.info()}}
@@ -250,14 +264,14 @@ class MainActivity : ComponentActivity() {
       key(page) { when(page) {
        0 -> {
         if(expanded) {
-         OfflineNavigationPanel(Modifier.fillMaxSize(),archives,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,updateSolar,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,perspective,showSpeed,false,true,{expanded=false},pickMap)
+         OfflineNavigationPanel(Modifier.fillMaxSize(),archives,mapRevision,routingStore,routingPreview,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,updateSolar,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,perspective,showSpeed,false,true,{expanded=false},pickMap)
         } else if(wide) Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-         OfflineNavigationPanel(Modifier.weight(1.25f).fillMaxHeight().padding(bottom=8.dp),archives,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,updateSolar,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,perspective,showSpeed && hasInstrumentSpace,showRpm && hasInstrumentSpace,false,{expanded=true},pickMap)
+         OfflineNavigationPanel(Modifier.weight(1.25f).fillMaxHeight().padding(bottom=8.dp),archives,mapRevision,routingStore,routingPreview,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,updateSolar,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,perspective,showSpeed && hasInstrumentSpace,showRpm && hasInstrumentSpace,false,{expanded=true},pickMap)
          LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)) {
           item { RadioPanel() }; item { QuickActions(quickNavigate,quickMusic,quickPhone,quickVehicle) }
          }
         } else LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=4.dp)) {
-         item { OfflineNavigationPanel(Modifier.fillMaxWidth().height(portraitMapHeight),archives,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,updateSolar,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,perspective,showSpeed,showRpm,false,{expanded=true},pickMap) }
+         item { OfflineNavigationPanel(Modifier.fillMaxWidth().height(portraitMapHeight),archives,mapRevision,routingStore,routingPreview,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,updateSolar,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,perspective,showSpeed,showRpm,false,{expanded=true},pickMap) }
          item { RadioPanel() }
          item { QuickActions(quickNavigate,quickMusic,quickPhone,quickVehicle) }
         }
@@ -391,10 +405,20 @@ class MainActivity : ComponentActivity() {
         item { OutlinedButton(onClick={importInto("custom")},enabled=!mapBusy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.import_map))} }
         if(installedMaps["custom"]!=null) item { OutlinedButton(onClick={mapBusy=true;scope.launch { try{withContext(Dispatchers.IO){stores.getValue("custom").remove()};mapRevision++}finally{mapBusy=false} } },enabled=!mapBusy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.remove_map))} }
         item { Text(stringResource(R.string.country_credit),style=MaterialTheme.typography.bodySmall,color=muted) }
+        item { SectionTitle(R.string.route_data_title) }
+        item { Text(stringResource(R.string.route_data_explanation),color=muted) }
+        item { Text(stringResource(R.string.route_data_status,routingCount,placeCountries.joinToString(", ").ifBlank{"—"}),color=muted) }
+        item { TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("https://brouter.de/brouter/segments4/")))}){Text(stringResource(R.string.route_data_download))} }
+        item { OutlinedButton(onClick={routeFiles.launch(arrayOf("*/*"))},enabled=!routingBusy&&!routingPreview.busy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.route_data_import))} }
+        item { TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("https://download.geonames.org/export/dump/")))}){Text(stringResource(R.string.route_places_download))} }
+        item { OutlinedButton(onClick={placeFile.launch(arrayOf("*/*"))},enabled=!routingBusy&&!routingPreview.busy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.route_places_import))} }
+        if(routingBusy)item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        if(routingError)item { Text(stringResource(R.string.route_import_error),color=accent) }
+        item { Text(stringResource(R.string.route_credits),style=MaterialTheme.typography.bodySmall,color=muted) }
         item { SectionTitle(R.string.system) }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_HOME_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.default_home))} }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.android_settings))} }
-        item { Text("DriveHome 0.4.13",color=muted,style=MaterialTheme.typography.labelLarge) }
+        item { Text("DriveHome 0.4.14",color=muted,style=MaterialTheme.typography.labelLarge) }
        }
       }
      }

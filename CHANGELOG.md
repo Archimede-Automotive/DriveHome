@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.14 — Offline Routing, stage 1
+- Pinned BRouter 1.7.8 local engine built from MIT-licensed Java sources; manual official RD5 import and car profile.
+- Optional GeoNames Italy/Morocco city indexes imported locally; city search or map-center destination, route calculation from recent GPS and route overlay with estimated distance/duration.
+- Ford-inspired night palette for offline cartography. Existing map library, Sport Edition and Google/Waze settings unchanged.
+- Preview only: street-address search, turn instructions, automatic rerouting and local voice remain in the routing milestone, not complete. Real data and device verification required.
+
 ## 0.4.13 — Solar Theme and Navigation HUD
 - Automatic day/night theme from approximate local sunrise/sunset calculated offline using existing foreground GPS fixes; daily derived schedule in RAM, fixed 07–19 fallback, manual themes unchanged.
 - Estimated sunrise/sunset displayed in Settings; accent/tint animate briefly while map and contrast-critical colors switch together.

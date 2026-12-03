@@ -21,7 +21,7 @@ internal fun offlineStyle(archives:List<LocalMapArchive>,dark:Boolean):String {
   if(filter!=null)o.put("filter",filter)
   if(prefix.isEmpty())layers.put(o) else mapLayers.add(o)
  }
- val bg=shade("#F0EDE7","#232D3A")
+ val bg=shade("#F0EDE7","#142438")
  layer("base","background",obj("background-color" to bg))
  val hasVector=archives.any{it.info.format=="pbf"}
  for(archive in archives.sortedBy{if(it.info.format=="pbf")1 else 0}) {
@@ -48,23 +48,23 @@ internal fun offlineStyle(archives:List<LocalMapArchive>,dark:Boolean):String {
     if(exists(name))layer(id,"fill",obj("fill-color" to color),name,sourceId,min)
    }
    fill("earth","earth",bg)
-   fill("landcover","landcover",shade("#DCE7D1","#293F38"))
-   fill("landuse","landuse",shade("#E4E4D9","#303C44"))
-   fill("natural","natural",shade("#CEDFC5","#29443D"))
-   fill("water","water",shade("#A9D0E7","#1A344C"))
+   fill("landcover","landcover",shade("#DCE7D1","#20373F"))
+   fill("landuse","landuse",shade("#E4E4D9","#22364A"))
+   fill("natural","natural",shade("#CEDFC5","#20373F"))
+   fill("water","water",shade("#A9D0E7","#091C34"))
    if(shortbread){
-    fill("ocean","ocean",shade("#A9D0E7","#1A344C"))
-    fill("shortbread-land","land",shade("#DCE7D1","#293F38"))
-    fill("shortbread-water","water_polygons",shade("#A9D0E7","#1A344C"))
-    fill("shortbread-sites","sites",shade("#E4E4D9","#303C44"),12.0)
+    fill("ocean","ocean",shade("#A9D0E7","#091C34"))
+    fill("shortbread-land","land",shade("#DCE7D1","#20373F"))
+    fill("shortbread-water","water_polygons",shade("#A9D0E7","#091C34"))
+    fill("shortbread-sites","sites",shade("#E4E4D9","#22364A"),12.0)
    }
    val building=if(proto||shortbread)"buildings" else "building"
-   fill("building-footprints",building,shade("#D5CFC5","#465565"),14.0)
+   fill("building-footprints",building,shade("#D5CFC5","#29435D"),14.0)
    if(exists(building)&&!shortbread){
     val height=if(proto)"height" else "render_height"
     val base=if(proto)"min_height" else "render_min_height"
     layer("buildings-3d","fill-extrusion",obj(
-      "fill-extrusion-color" to shade("#D2CCC2","#4D5C70"),
+      "fill-extrusion-color" to shade("#D2CCC2","#344D66"),
       "fill-extrusion-height" to arr("max",0,arr("coalesce",arr("get",height),0)),
       "fill-extrusion-base" to arr("max",0,arr("min",arr("coalesce",arr("get",height),0),arr("coalesce",arr("get",base),0))),
       "fill-extrusion-opacity" to 0.83),building,sourceId,15.0,filter=arr("all",arr("has",height),arr("==",arr("geometry-type"),"Polygon")))
@@ -81,8 +81,8 @@ internal fun offlineStyle(archives:List<LocalMapArchive>,dark:Boolean):String {
     layer(id+"-edge","line",obj("line-color" to edge,"line-width" to outline),roads,sourceId,min,layout,match(classes))
     layer(id,"line",obj("line-color" to color,"line-width" to w),roads,sourceId,min,layout,match(classes))
    }
-   road("local-roads",minor,shade("#FFFFFF","#78899F"),shade("#C0B9AF","#354356"),11.0,width(0.3,1.3,9.0),width(0.5,2.1,11.0))
-   road("main-roads",major,shade("#F2C680","#B7BBC3"),shade("#D4A15F","#596B81"),5.0,width(0.6,3.0,15.0),width(1.0,4.4,18.0))
+   road("local-roads",minor,shade("#FFFFFF","#71849B"),shade("#C0B9AF","#293D52"),11.0,width(0.3,1.3,9.0),width(0.5,2.1,11.0))
+   road("main-roads",major,shade("#F2C680","#A0B1C2"),shade("#D4A15F","#425970"),5.0,width(0.6,3.0,15.0),width(1.0,4.4,18.0))
    if(shortbread && exists("boundaries"))layer("boundaries","line",obj("line-color" to shade("#9A938A","#8190A1"),"line-width" to 1.0,"line-opacity" to 0.65,"line-dasharray" to arr(3,2)),"boundaries",sourceId,3.0,filter=arr("<=",arr("get","admin_level"),4))
    fun label(id:String,name:String,min:Double,size:Double,line:Boolean=false,filter:JSONArray?=null){
     if(!exists(name))return
@@ -99,7 +99,7 @@ internal fun offlineStyle(archives:List<LocalMapArchive>,dark:Boolean):String {
       "text-padding" to 2)
     if(id=="place-labels" && shortbread)layout.put("symbol-sort-key",arr("-",arr("to-number",arr("get","population"),0)))
     if(line)layout.put("symbol-placement","line")
-    layer(id,"symbol",obj("text-color" to shade("#343D48","#E1E7EF"),"text-halo-color" to shade("#F4F2ED","#263545"),"text-halo-width" to 1.3),name,sourceId,min,layout,filter)
+    layer(id,"symbol",obj("text-color" to shade("#343D48","#DCE4EF"),"text-halo-color" to shade("#F4F2ED","#142438"),"text-halo-width" to 1.3),name,sourceId,min,layout,filter)
    }
    if(shortbread)label("country-labels","boundary_labels",2.0,16.0,filter=arr("==",arr("get","admin_level"),2))
    label("place-labels",when{shortbread->"place_labels";proto->"places";else->"place"},if(shortbread)4.0 else 5.0,14.0)
