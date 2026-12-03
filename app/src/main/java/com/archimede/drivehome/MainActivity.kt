@@ -74,10 +74,6 @@ class MainActivity : ComponentActivity() {
   catch (_: SecurityException) { Toast.makeText(this,error,Toast.LENGTH_SHORT).show() }
  }
  private fun launch(app: LaunchApp) = open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.component))
- private fun navigate(pkg: String) {
-  if(pkg.isEmpty()) open(Intent(Intent.ACTION_VIEW,Uri.parse("geo:0,0?q=")),R.string.no_nav)
-  else apps.firstOrNull{it.pkg==pkg}?.let { launch(it) } ?: Toast.makeText(this,R.string.no_nav,Toast.LENGTH_SHORT).show()
- }
  override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); enableEdgeToEdge(); setContent { Dashboard() } }
 
  @Composable private fun Dashboard() {
@@ -89,7 +85,7 @@ class MainActivity : ComponentActivity() {
   var mapBusy by remember { mutableStateOf(false) }
   var gpsEnabled by remember { mutableStateOf(prefs.getBoolean("gps_enabled",false)) }
   // New map-provider preference: default local/offline, never silently migrate online consent.
-  var homeMap by remember { mutableStateOf(prefs.getString("home_map_provider","offline").orEmpty().takeIf{it in setOf("offline","online","google")} ?: "offline") }
+  var homeMap by remember { mutableStateOf(prefs.getString("home_map_provider","offline").orEmpty().takeIf{it in setOf("offline","online") || (it=="google" && BuildConfig.GOOGLE_MAPS_CONFIGURED)} ?: "offline") }
   val onlineMap=homeMap=="online"
   val googleMap=homeMap=="google" && BuildConfig.GOOGLE_MAPS_CONFIGURED
   var assistedGps by remember { mutableStateOf(prefs.getBoolean("assisted_gps",false)) }
@@ -209,6 +205,15 @@ class MainActivity : ComponentActivity() {
         }
        }
        2 -> LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(top=8.dp,bottom=12.dp)) {
+        item { SectionTitle(R.string.home_map_provider) }
+        item { NavigatorChoice(stringResource(R.string.drivehome_offline),homeMap=="offline"){selectHomeMap("offline")} }
+        item { NavigatorChoice(stringResource(R.string.drivehome_online),homeMap=="online"){selectHomeMap("online")} }
+        item { NavigatorChoice(stringResource(R.string.google_integrated),homeMap=="google"){selectHomeMap("google")} }
+        if(!BuildConfig.GOOGLE_MAPS_CONFIGURED) item { Text(stringResource(R.string.google_map_unconfigured),color=muted,style=MaterialTheme.typography.bodySmall) }
+        item { Text(stringResource(R.string.external_nav_hint),color=muted,style=MaterialTheme.typography.bodySmall) }
+        item { Text(stringResource(R.string.online_disclosure),color=muted,style=MaterialTheme.typography.bodySmall) }
+        item { TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("https://policies.google.com/privacy")))}){Text(stringResource(R.string.google_privacy_link))} }
+        item { TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("https://www.google.com/intl/it_it/help/terms_maps/")))}){Text(stringResource(R.string.google_terms_link))} }
         item { Text(stringResource(R.string.theme),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,modifier=Modifier.padding(vertical=8.dp)) }
         items(ThemeMode.entries.toList()) { option ->
          Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(12.dp)) {
@@ -227,15 +232,6 @@ class MainActivity : ComponentActivity() {
           TextButton(onClick={toggleHidden(app)}){Text(stringResource(R.string.unhide_app))}
          }
         }
-        item { SectionTitle(R.string.home_map_provider) }
-        item { NavigatorChoice(stringResource(R.string.drivehome_offline),homeMap=="offline"){selectHomeMap("offline")} }
-        item { NavigatorChoice(stringResource(R.string.drivehome_online),homeMap=="online"){selectHomeMap("online")} }
-        item { NavigatorChoice(stringResource(R.string.google_integrated),homeMap=="google"){selectHomeMap("google")} }
-        if(!BuildConfig.GOOGLE_MAPS_CONFIGURED) item { Text(stringResource(R.string.google_map_unconfigured),color=muted,style=MaterialTheme.typography.bodySmall) }
-        item { Text(stringResource(R.string.external_nav_hint),color=muted,style=MaterialTheme.typography.bodySmall) }
-        item { Text(stringResource(R.string.online_disclosure),color=muted,style=MaterialTheme.typography.bodySmall) }
-        item { TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("https://policies.google.com/privacy")))}){Text(stringResource(R.string.google_privacy_link))} }
-        item { TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("https://www.google.com/intl/it_it/help/terms_maps/")))}){Text(stringResource(R.string.google_terms_link))} }
         item { SectionTitle(R.string.map_orientation) }
         item { NavigatorChoice(stringResource(R.string.north_up),!headingUp){headingUp=false;prefs.edit().putBoolean("heading_up",false).apply()} }
         item { NavigatorChoice(stringResource(R.string.heading_up),headingUp){headingUp=true;prefs.edit().putBoolean("heading_up",true).apply()} }
