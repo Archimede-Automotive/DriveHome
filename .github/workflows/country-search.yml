@@ -47,7 +47,8 @@ jobs:
           EXTRACT: ${{ matrix.extract }}
         run: |
           set -euo pipefail
-          curl --fail --show-error --silent --retry 3 --proto '=https' --max-time 1800 --max-filesize 4294967296 "https://download.geofabrik.de/$EXTRACT-latest.osm.pbf" -o source.osm.pbf
+          curl --fail --show-error --silent --location --max-redirs 5 --retry 3 --proto '=https' --proto-redir '=https' --max-time 1800 --max-filesize 4294967296 "https://download.geofabrik.de/$EXTRACT-latest.osm.pbf" -o source.osm.pbf
+          osmium fileinfo --input-format=pbf source.osm.pbf
           hash=$(sha256sum source.osm.pbf | cut -d' ' -f1)
           osmium tags-filter source.osm.pbf nw/addr:housenumber nw/shop nw/amenity nw/office nw/tourism nw/leisure nw/healthcare nw/craft w/highway -o filtered.osm.pbf
           rm source.osm.pbf
