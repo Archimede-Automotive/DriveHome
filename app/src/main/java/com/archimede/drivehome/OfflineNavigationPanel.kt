@@ -85,7 +85,7 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
  return JSONObject().put("version",8).put("sources",sources).put("layers",layers).toString()
 }
 
-@Composable fun OfflineNavigationPanel(modifier:Modifier,store:OfflineMapStore,info:MapInfo?,revision:Int,busy:Boolean,error:Boolean,dark:Boolean,gpsEnabled:Boolean,setGps:(Boolean)->Unit,online:Boolean,googleMap:Boolean,assisted:Boolean,google:Boolean,headingUp:Boolean,autoZoom:Boolean,expanded:Boolean,onExpand:()->Unit,openSettings:()->Unit,pick:()->Unit) {
+@Composable fun OfflineNavigationPanel(modifier:Modifier,store:OfflineMapStore,info:MapInfo?,revision:Int,busy:Boolean,error:Boolean,dark:Boolean,gpsEnabled:Boolean,setGps:(Boolean)->Unit,online:Boolean,googleMap:Boolean,assisted:Boolean,google:Boolean,headingUp:Boolean,autoZoom:Boolean,showSpeed:Boolean,showRpm:Boolean,expanded:Boolean,onExpand:()->Unit,openSettings:()->Unit,pick:()->Unit) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  var location by remember { mutableStateOf<Location?>(null) }
@@ -165,6 +165,7 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
 
  Card(modifier,shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
   Column(Modifier.fillMaxSize().padding(10.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+   if(showSpeed || showRpm) VehicleInstrumentStrip(location,gpsEnabled,showSpeed,showRpm,dark,Modifier.fillMaxWidth())
    Text(stringResource(R.string.navigation),style=MaterialTheme.typography.titleMedium,modifier=Modifier.padding(vertical=8.dp))
    Box(Modifier.weight(1f).fillMaxWidth()) {
     if(googleMap) {

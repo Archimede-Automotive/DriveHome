@@ -92,6 +92,8 @@ class MainActivity : ComponentActivity() {
   var googleGps by remember { mutableStateOf(prefs.getBoolean("google_gps",false)) }
   var headingUp by remember { mutableStateOf(prefs.getBoolean("heading_up",false)) }
   var autoZoom by remember { mutableStateOf(prefs.getBoolean("auto_zoom",false)) }
+  var showSpeed by remember { mutableStateOf(prefs.getBoolean("home_speed",true)) }
+  var showRpm by remember { mutableStateOf(prefs.getBoolean("home_rpm",true)) }
   var expanded by rememberSaveable { mutableStateOf(false) }
   var consent by remember { mutableIntStateOf(0) }
   val setGpsEnabled:(Boolean)->Unit={gpsEnabled=it;prefs.edit().putBoolean("gps_enabled",it).apply()}
@@ -170,19 +172,21 @@ class MainActivity : ComponentActivity() {
      }
      BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
       val wide=maxWidth>maxHeight
+      val instrumentHeight=if(showSpeed || showRpm) 98.dp else 0.dp
+      val portraitMapHeight=(maxHeight*0.49f).coerceIn(286.dp,440.dp)+instrumentHeight
       key(page) { when(page) {
        0 -> {
         val pinned=apps.filter{it.id in favorites && it.id !in hidden}
         if(expanded) {
-         OfflineNavigationPanel(Modifier.fillMaxSize(),mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,true,{expanded=false},mapSettings,pickMap)
+         OfflineNavigationPanel(Modifier.fillMaxSize(),mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,false,false,true,{expanded=false},mapSettings,pickMap)
         } else if(wide) Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-         OfflineNavigationPanel(Modifier.weight(1.25f).fillMaxHeight().padding(bottom=8.dp),mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,false,{expanded=true},mapSettings,pickMap)
+         OfflineNavigationPanel(Modifier.weight(1.25f).fillMaxHeight().padding(bottom=8.dp),mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,showSpeed && maxHeight>=300.dp,showRpm && maxHeight>=300.dp,false,{expanded=true},mapSettings,pickMap)
          LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)) {
           item { DatePanel(now) }; item { RadioPanel() }; item { FavoritePanel(pinned){favoriteOnly=true;page=1} }
          }
         } else LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=10.dp)) {
          item { DatePanel(now) }
-         item { OfflineNavigationPanel(Modifier.fillMaxWidth().height(286.dp),mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,false,{expanded=true},mapSettings,pickMap) }
+         item { OfflineNavigationPanel(Modifier.fillMaxWidth().height(portraitMapHeight),mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,showSpeed,showRpm,false,{expanded=true},mapSettings,pickMap) }
          item { RadioPanel() }
          item { FavoritePanel(pinned){favoriteOnly=true;page=1} }
         }
@@ -214,6 +218,10 @@ class MainActivity : ComponentActivity() {
         item { Text(stringResource(R.string.online_disclosure),color=muted,style=MaterialTheme.typography.bodySmall) }
         item { TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("https://policies.google.com/privacy")))}){Text(stringResource(R.string.google_privacy_link))} }
         item { TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("https://www.google.com/intl/it_it/help/terms_maps/")))}){Text(stringResource(R.string.google_terms_link))} }
+        item { SectionTitle(R.string.home_instruments) }
+        item { Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.show_speed),modifier=Modifier.weight(1f));Switch(checked=showSpeed,onCheckedChange={showSpeed=it;prefs.edit().putBoolean("home_speed",it).apply()})} }
+        item { Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.show_rpm),modifier=Modifier.weight(1f));Switch(checked=showRpm,onCheckedChange={showRpm=it;prefs.edit().putBoolean("home_rpm",it).apply()})} }
+        item { Text(stringResource(R.string.instrument_disclosure),color=muted,style=MaterialTheme.typography.bodySmall) }
         item { Text(stringResource(R.string.theme),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,modifier=Modifier.padding(vertical=8.dp)) }
         items(ThemeMode.entries.toList()) { option ->
          Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(12.dp)) {
@@ -252,7 +260,7 @@ class MainActivity : ComponentActivity() {
         item { SectionTitle(R.string.system) }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_HOME_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.default_home))} }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.android_settings))} }
-        item { Text("DriveHome 0.4.7",color=muted,style=MaterialTheme.typography.labelLarge) }
+        item { Text("DriveHome 0.4.8",color=muted,style=MaterialTheme.typography.labelLarge) }
        }
       }
      }

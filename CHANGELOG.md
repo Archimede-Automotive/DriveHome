@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.8 — Premium Instruments
+- Portrait-first compact speed and engine instrument strip, independent visibility settings, larger adaptive navigation card.
+- Real GPS speed from existing foreground fixes only; invalid or stale values show a dash after at most five seconds. No speed extrapolation.
+- RPM field and inactive segments clearly marked as not integrated; no OBD connection, engine assumptions or simulated values.
+- Expanded map remains dedicated to navigation. No new permissions or dependencies.
+
 ## 0.4.7 — Clean Home and optional Google map
 - Remove navigator names, selector and external launch shortcut from Home. Waze and other installed apps remain in Apps/Favorites.
 - Home map provider selected only in Settings: local DriveHome (new default), OpenFreeMap online, Google Maps SDK online.
