@@ -9,3 +9,5 @@ Roadmap lock: user-requested refinements are recorded without skipping any main 
 0.4.14.2.2: local OSM address/POI search and separate country data pack generation, manual explicit download/import for private releases. Validate real pack, coverage, performance and import before marking complete. Complete integrated national package flow, country detection and route preferences, turns, reroute and voice in this milestone.
 
 0.4.14.2.3: search filters and administrative context polish while national pack validation continues; integrated country downloads, country detection and route preferences remain open.
+
+0.4.14.2.4: background/resumable local import foundation; preindexed national package generation and trusted installation still required. Test home/lock, pause/resume, reboot, cancellation, storage, older data preservation; do not mark complete before device checks.

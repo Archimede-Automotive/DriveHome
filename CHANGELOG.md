@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.14.2.4 — Smart Data Manager foundation
+- Explicit local search-pack installation via a foreground dataSync service, independent of dashboard lifecycle. Pause/resume, private staged input, committed batch checkpoints; no boot receiver or background GPS.
+- Existing search packs stay valid. Device indexing still required for v1 text packs; preindexed distribution remains separate work.
+
 ## 0.4.14.2.3 — Destination filters
 - Filter cities, addresses or POIs before database result limits; all remains default. Search keyboard action dismisses keyboard, fixed field and filters.
 - Include municipality names only from unambiguous full GeoNames ADM3 keys; compact province names, retain genuine homonyms.

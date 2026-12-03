@@ -28,15 +28,15 @@ internal class CountrySearchStore(private val context:Context) {
    out.append(ch.toChar())
   }
  }
- @Synchronized fun importPack(uri:Uri,cancel:()->Boolean,progress:(Int)->Unit):Boolean=runCatching {
-  val input=context.contentResolver.openInputStream(uri)?:error("Missing input")
-  input.use{importStream(it,cancel,progress)}
+ internal fun importPack(inputFile:File,cancel:()->Boolean,progress:(Int)->Unit):Boolean=runCatching {
+  inputFile.inputStream().use{importStream(it,cancel,progress)}
  }.getOrDefault(false)
+ internal fun discardPending(){
+  listOf("incoming.sqlite","incoming.sqlite-journal","incoming.sqlite-wal","incoming.sqlite-shm").forEach{File(root,it).delete()}
+ }
  private fun importStream(input:InputStream,cancel:()->Boolean,progress:(Int)->Unit):Boolean=runCatching{
   check(root.mkdirs()||root.isDirectory)
   val tmp=File(root,"incoming.sqlite")
-  fun cleanup(){listOf(tmp,File(tmp.path+"-journal"),File(tmp.path+"-wal"),File(tmp.path+"-shm")).forEach{it.delete()}}
-  cleanup()
   try{
    val bounded=object:java.io.FilterInputStream(input){
     var bytes=0L
@@ -59,8 +59,24 @@ internal class CountrySearchStore(private val context:Context) {
      var ended=false
      SQLiteDatabase.openOrCreateDatabase(tmp,null).use{db->
       db.rawQuery("PRAGMA journal_mode=DELETE",null).use{check(it.moveToFirst()&&it.getString(0).equals("delete",true))}
-      db.execSQL("CREATE TABLE place(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, context TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL)")
-      db.execSQL("CREATE VIRTUAL TABLE place_search USING fts4(tokens, tokenize=unicode61)")
+      db.execSQL("CREATE TABLE IF NOT EXISTS place(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, context TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL)")
+      db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS place_search USING fts4(tokens, tokenize=unicode61)")
+      db.execSQL("CREATE TABLE IF NOT EXISTS import_checkpoint(id INTEGER PRIMARY KEY CHECK(id=1), country TEXT NOT NULL, source TEXT NOT NULL, records INTEGER NOT NULL)")
+      db.execSQL("INSERT OR IGNORE INTO import_checkpoint VALUES(1,?,?,0)",arrayOf(code,header[2]))
+      val checkpoint=db.rawQuery("SELECT country,source,records FROM import_checkpoint WHERE id=1",null).use{c->
+       check(c.moveToFirst()&&c.getString(0)==code&&c.getString(1)==header[2])
+       c.getInt(2).also{require(it in 0..8_000_000)}
+      }
+      progress(checkpoint)
+      // Gzip is sequential: replay committed prefix without reinserting its rows.
+      while(count<checkpoint){
+       check(!cancel())
+       val line=boundedLine(reader)?:error("Truncated checkpoint")
+       require(!line.startsWith("END\t"))
+       decoded+=line.toByteArray(Charsets.UTF_8).size+1L
+       require(decoded<=3L*1024*1024*1024)
+       count++
+      }
       db.compileStatement("INSERT INTO place VALUES(?,?,?,?,?,?)").use{row->
        db.compileStatement("INSERT INTO place_search(docid,tokens) VALUES(?,?)").use{fts->
         db.beginTransaction()
@@ -85,17 +101,19 @@ internal class CountrySearchStore(private val context:Context) {
           row.bindLong(1,count.toLong());row.bindString(2,f[0]);row.bindString(3,f[1]);row.bindString(4,f[2]);row.bindDouble(5,lat);row.bindDouble(6,lon);row.executeInsert()
           fts.bindLong(1,count.toLong());fts.bindString(2,tokens);fts.executeInsert()
           if(count%10000==0){
+           db.execSQL("UPDATE import_checkpoint SET records=? WHERE id=1",arrayOf(count))
            db.setTransactionSuccessful();db.endTransaction()
-           check(root.usableSpace>=128L*1024*1024&&tmp.length()<=2L*1024*1024*1024)
+           check(root.usableSpace>=128L*1024*1024&&tmp.length()<=4L*1024*1024*1024)
            progress(count);db.beginTransaction()
           }
          }
          require(ended&&count>0&&!cancel())
+         db.execSQL("UPDATE import_checkpoint SET records=? WHERE id=1",arrayOf(count))
          db.setTransactionSuccessful()
         }finally{if(db.inTransaction())db.endTransaction()}
        }
       }
-      check(tmp.length()<=2L*1024*1024*1024&&root.usableSpace>=128L*1024*1024)
+      check(tmp.length()<=4L*1024*1024*1024&&root.usableSpace>=128L*1024*1024)
       db.version=1
       db.rawQuery("PRAGMA quick_check",null).use{check(it.moveToFirst()&&it.getString(0)=="ok")}
      }
@@ -104,7 +122,7 @@ internal class CountrySearchStore(private val context:Context) {
      progress(count)
     }
    }
-  }finally{cleanup()}
+  }finally{ /* Keep committed batches until explicit cancellation or successful activation. */ }
   true
  }.getOrDefault(false)
  @Synchronized fun search(query:String,origin:RoutePoint?,filter:DestinationFilter=DestinationFilter.ALL):List<LocalPlace>{

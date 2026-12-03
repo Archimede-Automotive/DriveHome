@@ -151,21 +151,34 @@ class MainActivity : ComponentActivity() {
   LaunchedEffect(routingRevision){ val info=withContext(Dispatchers.IO){Triple(routingStore.segmentCount(),routingStore.compatibleCount(),routingStore.ensureItalianIndex() to routingStore.placeCountries())};routingCount=info.first;compatibleCount=info.second;italianIndexReady=info.third.first;placeCountries=info.third.second }
   var showRoutingAdvanced by remember { mutableStateOf(false) }
   var searchCountries by remember { mutableStateOf<List<String>>(emptyList()) }
-  var searchImportBusy by remember { mutableStateOf(false) }
-  var searchImportError by remember { mutableStateOf(false) }
-  var searchRows by remember { mutableIntStateOf(0) }
-  val searchCancel=remember{java.util.concurrent.atomic.AtomicBoolean(false)}
+  val importPrefs=remember{getSharedPreferences(CountryImportService.PREFS,MODE_PRIVATE)}
+  var importStatus by remember{mutableStateOf("idle")}
+  var searchRows by remember{mutableIntStateOf(0)}
+  var searchTotal by remember{mutableIntStateOf(0)}
+  var searchImportBusy by remember{mutableStateOf(false)}
+  var searchImportError by remember{mutableStateOf(false)}
+  var searchPending by remember{mutableStateOf(false)}
+  fun refreshSearchImport(){
+   val running=CountryImportService.active.get()
+   val pending=importPrefs.contains("uri")
+   val stored=importPrefs.getString("status","idle").orEmpty()
+   val status=if(pending&&!running&&stored=="running")"paused" else stored
+   if(importStatus!=status&&status=="done")routingRevision++
+   importStatus=status;searchPending=pending
+   searchImportBusy=running
+   searchImportError=status=="error"
+   searchRows=importPrefs.getInt("rows",0);searchTotal=importPrefs.getInt("total",0)
+  }
+  LaunchedEffect(Unit){while(true){refreshSearchImport();delay(500)}}
   LaunchedEffect(routingRevision){searchCountries=withContext(Dispatchers.IO){routingStore.countrySearch.installed()}}
   val searchFile=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
-   if(uri!=null&&!searchImportBusy&&!routingBusy&&!routingPreview.busy){
-    searchImportBusy=true;searchImportError=false;searchRows=0;searchCancel.set(false)
-    scope.launch{
-     try{
-      val ok=withContext(Dispatchers.IO){routingStore.countrySearch.importPack(uri,{searchCancel.get()}){searchRows=it}}
-      searchImportError=!ok&&!searchCancel.get()
-      routingRevision++
-     }finally{searchImportBusy=false}
-    }
+   if(uri!=null&&!CountryImportService.active.get()&&!importPrefs.contains("uri")&&!routingBusy&&!routingPreview.busy){
+    try{
+     contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)
+     check(importPrefs.edit().putString("uri",uri.toString()).putString("status","paused").putInt("rows",0).putInt("total",0).commit())
+     searchPending=true
+     CountryImportService.start(this)
+    }catch(_:Exception){importPrefs.edit().putString("status","error").apply();searchImportError=true}
    }
   }
   val routeFiles=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()){uris->
@@ -213,10 +226,10 @@ class MainActivity : ComponentActivity() {
   val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
   DisposableEffect(lifecycle) {
    val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
-    if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP){downloadCancel.set(true);searchCancel.set(true)}
+    if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP)downloadCancel.set(true)
    }
    lifecycle.addObserver(observer)
-   onDispose {downloadCancel.set(true);searchCancel.set(true);lifecycle.removeObserver(observer)}
+   onDispose {downloadCancel.set(true);lifecycle.removeObserver(observer)}
   }
   var zonedNow by remember { mutableStateOf(ZonedDateTime.now()) }
   LaunchedEffect(Unit) { while(true) { zonedNow=ZonedDateTime.now(); delay(1000) } }
@@ -427,9 +440,30 @@ class MainActivity : ComponentActivity() {
         item { SectionTitle(R.string.country_search_title) }
         item { Text(stringResource(R.string.country_search_explain),color=muted,style=MaterialTheme.typography.bodySmall) }
         item { TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/archimede-projects/DriveHome/releases")))},enabled=!searchImportBusy){Text(stringResource(R.string.country_search_download))} }
-        item { OutlinedButton(onClick={searchFile.launch(arrayOf("*/*"))},enabled=!searchImportBusy&&!routingBusy&&!routingPreview.busy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.country_search_import))} }
-        if(searchImportBusy)item { LinearProgressIndicator(Modifier.fillMaxWidth());Text(stringResource(R.string.country_search_progress,searchRows));TextButton(onClick={searchCancel.set(true)}){Text(stringResource(android.R.string.cancel))} }
-        if(searchImportError)item { Text(stringResource(R.string.route_import_error),color=accent) }
+        item { OutlinedButton(onClick={searchFile.launch(arrayOf("*/*"))},enabled=!searchPending&&!searchImportBusy&&!routingBusy&&!routingPreview.busy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.country_search_import))} }
+        if(searchPending||searchImportBusy)item {
+         Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+          Text(stringResource(if(searchImportBusy)R.string.country_import_background else R.string.country_import_paused),style=MaterialTheme.typography.bodyMedium)
+          if(searchTotal>0){
+           val fraction=(searchRows.toFloat()/searchTotal).coerceIn(0f,1f)
+           LinearProgressIndicator(progress={fraction},modifier=Modifier.fillMaxWidth())
+           Text(stringResource(R.string.country_import_percent,(fraction*100).toInt().coerceAtMost(99)))
+          }else if(searchImportBusy)LinearProgressIndicator(Modifier.fillMaxWidth())
+          Text(stringResource(R.string.country_search_progress,searchRows))
+          Row{
+           TextButton(onClick={
+            if(searchImportBusy)CountryImportService.command(this@MainActivity,CountryImportService.PAUSE)
+            else runCatching{CountryImportService.start(this@MainActivity)}.onFailure{importPrefs.edit().putString("status","error").apply()}
+           }){Text(stringResource(if(searchImportBusy)R.string.country_import_pause else R.string.country_import_resume))}
+           TextButton(onClick={
+            if(searchImportBusy)CountryImportService.command(this@MainActivity,CountryImportService.CANCEL)
+            else scope.launch{withContext(Dispatchers.IO){CountryImportService.discard(applicationContext)};refreshSearchImport()}
+           }){Text(stringResource(android.R.string.cancel))}
+          }
+         }
+        }
+        if(importStatus=="done")item { Text(stringResource(R.string.country_import_done),color=accent) }
+        if(searchImportError)item { Text(stringResource(R.string.country_import_failed),color=accent) }
         if(showRoutingAdvanced){
         item { SectionTitle(R.string.country_custom) }
         installedMaps["custom"]?.let { info -> item { Text(stringResource(R.string.map_installed,info.name.ifBlank{info.archive.uppercase(java.util.Locale.ROOT)},info.schema,info.bytes/1048576L,info.maxZoom),color=muted) } }
