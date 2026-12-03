@@ -85,7 +85,7 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
  return JSONObject().put("version",8).put("sources",sources).put("layers",layers).toString()
 }
 
-@Composable fun OfflineNavigationPanel(modifier:Modifier,store:OfflineMapStore,info:MapInfo?,revision:Int,busy:Boolean,error:Boolean,dark:Boolean,gpsEnabled:Boolean,setGps:(Boolean)->Unit,online:Boolean,googleMap:Boolean,assisted:Boolean,google:Boolean,headingUp:Boolean,autoZoom:Boolean,showSpeed:Boolean,showRpm:Boolean,expanded:Boolean,onExpand:()->Unit,openSettings:()->Unit,pick:()->Unit) {
+@Composable fun OfflineNavigationPanel(modifier:Modifier,store:OfflineMapStore,info:MapInfo?,revision:Int,busy:Boolean,error:Boolean,dark:Boolean,gpsEnabled:Boolean,setGps:(Boolean)->Unit,online:Boolean,googleMap:Boolean,assisted:Boolean,google:Boolean,headingUp:Boolean,autoZoom:Boolean,perspective:Boolean,showSpeed:Boolean,showRpm:Boolean,expanded:Boolean,onExpand:()->Unit,pick:()->Unit) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  var location by remember { mutableStateOf<Location?>(null) }
@@ -164,15 +164,14 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
  }
 
  Card(modifier,shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
-  Column(Modifier.fillMaxSize().padding(10.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+  Column(Modifier.fillMaxSize().padding(6.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
    if(showSpeed || showRpm) VehicleInstrumentStrip(location,gpsEnabled,showSpeed,showRpm,dark,Modifier.fillMaxWidth())
-   Text(stringResource(R.string.navigation),style=MaterialTheme.typography.titleMedium,modifier=Modifier.padding(vertical=8.dp))
    Box(Modifier.weight(1f).fillMaxWidth()) {
     if(googleMap) {
-     GoogleHomeMap(Modifier.fillMaxSize(),dark,location,follow,recenter,headingUp,autoZoom){follow=false}
+     GoogleHomeMap(Modifier.fillMaxSize(),dark,location,follow,recenter,headingUp,autoZoom,perspective){follow=false}
     } else {
      key(revision,dark,info,online) {
-      LocalMap(Modifier.fillMaxSize(),store,info,dark,online,location,follow,recenter,headingUp,autoZoom,{follow=false})
+      LocalMap(Modifier.fillMaxSize(),store,info,dark,online,location,follow,recenter,headingUp,autoZoom,perspective,{follow=false})
      }
      if(info==null && !online) Column(Modifier.align(Alignment.Center).padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally) {
       if(busy) CircularProgressIndicator(Modifier.size(26.dp))
@@ -186,7 +185,7 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
      val fix=location
      val description=if(fix!=null)stringResource(if(cachedFix) R.string.gps_cached_accuracy else R.string.gps_accuracy,fix.accuracy.roundToInt()) else stringResource(status)
      Text(description,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-     Text(stringResource(if(online || googleMap)R.string.map_online_mode else R.string.map_offline_mode),style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+     Text(stringResource(if(online || googleMap)R.string.map_online_mode else R.string.map_offline_mode)+" · "+stringResource(R.string.map_preview_short),style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
     }
     val center:()->Unit={
      if(gpsEnabled && ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED){follow=true;recenter++}
@@ -198,15 +197,13 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
      Icon(painterResource(R.drawable.ic_locate),contentDescription=stringResource(R.string.gps_center))
     }
     IconButton(onClick=onExpand){Icon(painterResource(if(expanded)R.drawable.ic_collapse_map else R.drawable.ic_expand_map),contentDescription=stringResource(if(expanded)R.string.collapse_map else R.string.expand_map))}
-    IconButton(onClick=openSettings){Icon(painterResource(R.drawable.ic_map_settings),contentDescription=stringResource(R.string.map_settings))}
    }
-   Text(stringResource(R.string.internal_map_preview),style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
    if(!googleMap) Text(if(online)"© OpenStreetMap · OpenFreeMap · OpenMapTiles" else if(info==null)stringResource(R.string.map_empty) else info.attribution.ifBlank{if(info.format=="pbf")"© OpenStreetMap contributors" else stringResource(R.string.map_source)},maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelSmall)
   }
  }
 }
 
-@Composable private fun LocalMap(modifier:Modifier,store:OfflineMapStore,info:MapInfo?,dark:Boolean,online:Boolean,location:Location?,follow:Boolean,recenter:Int,headingUp:Boolean,autoZoom:Boolean,onGesture:()->Unit) {
+@Composable private fun LocalMap(modifier:Modifier,store:OfflineMapStore,info:MapInfo?,dark:Boolean,online:Boolean,location:Location?,follow:Boolean,recenter:Int,headingUp:Boolean,autoZoom:Boolean,perspective:Boolean,onGesture:()->Unit) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentGesture by rememberUpdatedState(onGesture)
@@ -272,7 +269,7 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
   }
   onDispose {disposed=true;lifecycle.removeObserver(observer);stop();view.onDestroy()}
  }
- LaunchedEffect(style,map,location,follow,recenter,headingUp,autoZoom) {
+ LaunchedEffect(style,map,location,follow,recenter,headingUp,autoZoom,perspective) {
   val s=style ?: return@LaunchedEffect
   val m=map ?: return@LaunchedEffect
   val l=location
@@ -304,6 +301,7 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
   val desiredZoom=MotionPolicy.navigationZoom(if(l.hasSpeed())l.speed else null,autoZoom)
   val zoomLimit=if(online)19.0 else (info?.maxZoom?.toDouble() ?: 16.0)
   val finalZoom=if(recentering || (autoZoom && follow))desiredZoom.coerceAtMost(zoomLimit) else cameraStart.zoom
+  val targetTilt=if(perspective && (online || info?.format=="pbf"))35.0 else 0.0
   val oldDirection=renderedBearing
   val measuredDirection=if(l.hasSpeed() && l.hasBearing() && l.hasBearingAccuracy() && MotionPolicy.reliableBearing(l.speed,l.bearingAccuracyDegrees) && l.bearing.isFinite())l.bearing.toDouble() else null
   val targetDirection=measuredDirection ?: if(l.hasSpeed() && l.speed<=0.8f)oldDirection else null
@@ -320,7 +318,7 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
    render(point,direction)
    if(follow) {
     val angle=MotionPolicy.interpolateAngle(cameraStart.bearing,bearing,f)
-    m.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(point.latitude,point.longitude)).zoom(cameraStart.zoom+(finalZoom-cameraStart.zoom)*f).bearing((angle+360.0)%360.0).tilt(cameraStart.tilt).build()))
+    m.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(point.latitude,point.longitude)).zoom(cameraStart.zoom+(finalZoom-cameraStart.zoom)*f).bearing((angle+360.0)%360.0).tilt(cameraStart.tilt+(targetTilt-cameraStart.tilt)*f).build()))
    }
   }
   if(duration==0L)frame(1.0)

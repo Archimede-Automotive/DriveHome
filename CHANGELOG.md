@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.9 — Sport Edition
+- Portrait-first sporty instrument strip, angular accent graphics, compact header and DriveWave player, larger map area, perspective toggle on compatible maps.
+- Home favorites replaced by Navigate, Music, Phone and Vehicle quick actions; favorites retained in Apps.
+- Navigate target configured separately from Home map. DriveHome expands its map; installed external navigation apps open normally. Phone opens dialer only; Vehicle explains unavailable ECU connection.
+- Remove redundant map settings shortcut from Home, retain map attribution and preview status. No permissions, dependencies, routing or OBD2 changes.
+
 ## 0.4.8 — Premium Instruments
 - Portrait-first compact speed and engine instrument strip, independent visibility settings, larger adaptive navigation card.
 - Real GPS speed from existing foreground fixes only; invalid or stale values show a dash after at most five seconds. No speed extrapolation.

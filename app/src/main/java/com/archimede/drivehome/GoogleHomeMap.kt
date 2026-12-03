@@ -27,7 +27,7 @@ import com.google.android.gms.maps.model.*
 /** Only composed when a configured key and the user's map choice are present.
  * Reuses existing foreground fixes, without enabling a second GPS subscription.
  */
-@Composable internal fun GoogleHomeMap(modifier:Modifier,dark:Boolean,location:Location?,follow:Boolean,recenter:Int,headingUp:Boolean,autoZoom:Boolean,onGesture:()->Unit) {
+@Composable internal fun GoogleHomeMap(modifier:Modifier,dark:Boolean,location:Location?,follow:Boolean,recenter:Int,headingUp:Boolean,autoZoom:Boolean,perspective:Boolean,onGesture:()->Unit) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentGesture by rememberUpdatedState(onGesture)
@@ -92,7 +92,7 @@ import com.google.android.gms.maps.model.*
  }
  LaunchedEffect(map,dark){map?.setMapStyle(if(dark)MapStyleOptions(NIGHT_STYLE) else null)}
  LaunchedEffect(view,loaded){if(!loaded){kotlinx.coroutines.delay(15_000L);delayed=true}}
- LaunchedEffect(map,location,follow,recenter,headingUp,autoZoom) {
+ LaunchedEffect(map,location,follow,recenter,headingUp,autoZoom,perspective) {
   val m=map ?: return@LaunchedEffect
   val l=location
   if(l==null){
@@ -140,7 +140,7 @@ import com.google.android.gms.maps.model.*
    accuracy?.let{it.center=pos;it.radius=point.accuracy.toDouble()}
    if(follow){
     val angle=MotionPolicy.interpolateAngle(cameraStart.bearing.toDouble(),targetBearing,f)
-    m.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(pos).zoom((cameraStart.zoom+(finalZoom-cameraStart.zoom)*f).toFloat()).bearing(((angle+360.0)%360.0).toFloat()).tilt(cameraStart.tilt).build()))
+    m.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(pos).zoom((cameraStart.zoom+(finalZoom-cameraStart.zoom)*f).toFloat()).bearing(((angle+360.0)%360.0).toFloat()).tilt((cameraStart.tilt+((if(perspective)35f else 0f)-cameraStart.tilt)*f).toFloat()).build()))
    }
   }
   if(duration==0L)frame(1.0) else {

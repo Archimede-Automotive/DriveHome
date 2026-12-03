@@ -4,6 +4,9 @@ import android.location.Location
 import android.os.SystemClock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -45,36 +48,42 @@ import kotlinx.coroutines.delay
  val ink=MaterialTheme.colorScheme.onSurface
  val accent=MaterialTheme.colorScheme.primary
  val surface=if(dark)listOf(Color(0xFF25282D),Color(0xFF151619)) else listOf(Color(0xFFF2F3F5),Color(0xFFE5E7EB))
- Column(modifier.heightIn(min=88.dp).background(Brush.verticalGradient(surface),RoundedCornerShape(14.dp)).padding(horizontal=12.dp,vertical=8.dp),
-  verticalArrangement=Arrangement.spacedBy(3.dp)) {
-  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-   if(showSpeed) Column(Modifier.weight(1f)) {
-    Text(stringResource(R.string.instrument_speed),color=muted,style=MaterialTheme.typography.labelSmall,maxLines=1)
-    Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-     Text(speed?.toString()?:"—",color=ink,style=TextStyle(fontSize=32.sp,lineHeight=36.sp,fontWeight=FontWeight.SemiBold,fontFeatureSettings="tnum"),maxLines=1)
-     Text("km/h",color=muted,style=MaterialTheme.typography.labelSmall,modifier=Modifier.padding(bottom=5.dp),maxLines=1)
+ Column(modifier.background(Brush.verticalGradient(surface),RoundedCornerShape(14.dp))
+  .border(1.dp,accent.copy(alpha=if(dark)0.38f else 0.22f),RoundedCornerShape(14.dp))
+  .padding(horizontal=10.dp,vertical=6.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+   if(showSpeed) Box(Modifier.weight(1f),contentAlignment=Alignment.Center) {
+    Canvas(Modifier.matchParentSize()){
+     val inset=2.dp.toPx()
+     val edge=Path().apply{
+      moveTo(size.width*0.22f,inset);lineTo(inset,size.height*0.5f);lineTo(size.width*0.22f,size.height-inset)
+      moveTo(size.width*0.78f,inset);lineTo(size.width-inset,size.height*0.5f);lineTo(size.width*0.78f,size.height-inset)
+     }
+     drawPath(edge,accent.copy(alpha=if(dark)0.85f else 0.65f),style=Stroke(width=2.dp.toPx()))
     }
-    Text(stringResource(if(!gpsEnabled)R.string.gps_off else if(speed==null)R.string.speed_unavailable else R.string.speed_gps_estimate),color=if(speed==null)muted else accent,style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+    Column(Modifier.padding(horizontal=12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+     Text(speed?.toString()?:"—",color=ink,style=TextStyle(fontSize=44.sp,lineHeight=46.sp,fontWeight=FontWeight.Bold,fontFeatureSettings="tnum"),maxLines=1)
+     Text("km/h",color=muted,style=MaterialTheme.typography.labelSmall)
+     Text(stringResource(if(!gpsEnabled)R.string.gps_off else if(speed==null)R.string.speed_unavailable else R.string.speed_gps_estimate),color=if(speed==null)muted else accent,style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+    }
    }
    if(showSpeed&&showRpm)Box(Modifier.width(1.dp).height(48.dp).background(muted.copy(alpha=0.25f)))
-   if(showRpm) Column(Modifier.weight(1f)) {
+   if(showRpm) Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
     Text(stringResource(R.string.instrument_rpm),color=muted,style=MaterialTheme.typography.labelSmall,maxLines=1)
     Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-     Text("—",color=ink,style=TextStyle(fontSize=32.sp,lineHeight=36.sp,fontWeight=FontWeight.SemiBold,fontFeatureSettings="tnum"),maxLines=1)
-     Text("rpm",color=muted,style=MaterialTheme.typography.labelSmall,modifier=Modifier.padding(bottom=5.dp))
+     Text("—",color=ink,style=TextStyle(fontSize=30.sp,lineHeight=32.sp,fontWeight=FontWeight.SemiBold,fontFeatureSettings="tnum"),maxLines=1)
+     Text("rpm",color=muted,style=MaterialTheme.typography.labelSmall,modifier=Modifier.padding(bottom=4.dp))
+    }
+    Canvas(Modifier.fillMaxWidth().height(9.dp)){
+     val count=24;val cell=size.width/count
+     val w=(cell*0.60f).coerceAtLeast(0.1f)
+     for(i in 0 until count){
+      val x=i*cell
+      val path=Path().apply{moveTo(x+cell*0.35f,0f);lineTo(x+cell*0.35f+w,0f);lineTo(x+w,size.height);lineTo(x,size.height);close()}
+      drawPath(path,muted.copy(alpha=0.26f))
+     }
     }
     Text(stringResource(R.string.rpm_unavailable),color=muted,style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
-   }
-  }
-  if(showRpm) {
-   // All segments inactive: no invented RPM, scale or redline.
-   Canvas(Modifier.fillMaxWidth().height(8.dp)){
-    val count=32
-    val cell=size.width/count
-    val w=(cell*0.62f).coerceAtLeast(0.5f)
-    for(i in 0 until count){
-     drawRoundRect(muted.copy(alpha=0.23f),topLeft=Offset(i*cell,0f),size=Size(w,size.height),cornerRadius=CornerRadius(1.5.dp.toPx()))
-    }
    }
   }
  }
