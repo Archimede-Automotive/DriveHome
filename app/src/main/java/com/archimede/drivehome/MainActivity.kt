@@ -172,6 +172,7 @@ class MainActivity : ComponentActivity() {
      }
      BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
       val wide=maxWidth>maxHeight
+      val hasInstrumentSpace=maxHeight>=300.dp
       val instrumentHeight=if(showSpeed || showRpm) 98.dp else 0.dp
       val portraitMapHeight=(maxHeight*0.49f).coerceIn(286.dp,440.dp)+instrumentHeight
       key(page) { when(page) {
@@ -180,7 +181,7 @@ class MainActivity : ComponentActivity() {
         if(expanded) {
          OfflineNavigationPanel(Modifier.fillMaxSize(),mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,false,false,true,{expanded=false},mapSettings,pickMap)
         } else if(wide) Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-         OfflineNavigationPanel(Modifier.weight(1.25f).fillMaxHeight().padding(bottom=8.dp),mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,showSpeed && maxHeight>=300.dp,showRpm && maxHeight>=300.dp,false,{expanded=true},mapSettings,pickMap)
+         OfflineNavigationPanel(Modifier.weight(1.25f).fillMaxHeight().padding(bottom=8.dp),mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,showSpeed && hasInstrumentSpace,showRpm && hasInstrumentSpace,false,{expanded=true},mapSettings,pickMap)
          LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)) {
           item { DatePanel(now) }; item { RadioPanel() }; item { FavoritePanel(pinned){favoriteOnly=true;page=1} }
          }
