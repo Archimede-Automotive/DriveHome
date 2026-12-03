@@ -167,15 +167,16 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
  Card(modifier,shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
   Column(Modifier.fillMaxSize().padding(10.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
    Row(verticalAlignment=Alignment.CenterVertically) {
-    Text(stringResource(R.string.navigation),modifier=Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
-    Box {
-     TextButton(onClick={navMenu=true}){Text(label+" ▾",maxLines=1,overflow=TextOverflow.Ellipsis)}
+    Text(stringResource(R.string.navigation),modifier=Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
+    Box(Modifier.widthIn(max=140.dp)) {
+     TextButton(onClick={navMenu=true},contentPadding=PaddingValues(horizontal=4.dp)){Text(label+" ▾",maxLines=1,overflow=TextOverflow.Ellipsis)}
      DropdownMenu(expanded=navMenu,onDismissRequest={navMenu=false}) {
       navOptions.forEach { (id,name) ->
        DropdownMenuItem(text={Text((if(id==navigator)"✓  " else "")+name)},onClick={navMenu=false;selectNavigator(id)})
       }
      }
     }
+    if(navigator!="drivehome") TextButton(onClick=navigate,contentPadding=PaddingValues(horizontal=4.dp)){Text(stringResource(R.string.open_external_app),maxLines=1)}
    }
    Box(Modifier.weight(1f).fillMaxWidth()) {
     key(revision,dark,info,online) {
@@ -187,7 +188,6 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
      if(error) Text(stringResource(R.string.map_invalid),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.labelSmall)
     }
    }
-   if(navigator!="drivehome") TextButton(onClick=navigate,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.launch_external,label),maxLines=1,overflow=TextOverflow.Ellipsis)}
    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
     Column(Modifier.weight(1f)) {
      val fix=location
@@ -368,7 +368,7 @@ private fun accuracyGeoJson(location:Location?):String {
 
 private fun directionBitmap():Bitmap {
  val bitmap=Bitmap.createBitmap(48,48,Bitmap.Config.ARGB_8888)
- bitmap.density=Bitmap.DENSITY_NONE
+ bitmap.density=android.util.DisplayMetrics.DENSITY_DEFAULT
  val canvas=Canvas(bitmap)
  val path=Path().apply {moveTo(24f,4f);lineTo(42f,42f);lineTo(24f,33f);lineTo(6f,42f);close()}
  val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply {color=android.graphics.Color.rgb(36,121,219);style=Paint.Style.FILL}
