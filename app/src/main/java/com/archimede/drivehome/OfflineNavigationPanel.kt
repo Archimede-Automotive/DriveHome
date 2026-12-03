@@ -291,8 +291,8 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
   }
   if(duration==0L)frame(1.0)
   else {
-   val begun=SystemClock.elapsedRealtimeNanos()
-   var lastFrame=0L
+   val begun=withFrameNanos{it}
+   var lastFrame=begun
    while(true) {
     val now=withFrameNanos{it}
     if(!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))break
