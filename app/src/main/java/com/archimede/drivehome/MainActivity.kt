@@ -150,6 +150,24 @@ class MainActivity : ComponentActivity() {
   var placeCountries by remember { mutableStateOf<List<String>>(emptyList()) }
   LaunchedEffect(routingRevision){ val info=withContext(Dispatchers.IO){Triple(routingStore.segmentCount(),routingStore.compatibleCount(),routingStore.ensureItalianIndex() to routingStore.placeCountries())};routingCount=info.first;compatibleCount=info.second;italianIndexReady=info.third.first;placeCountries=info.third.second }
   var showRoutingAdvanced by remember { mutableStateOf(false) }
+  var searchCountries by remember { mutableStateOf<List<String>>(emptyList()) }
+  var searchImportBusy by remember { mutableStateOf(false) }
+  var searchImportError by remember { mutableStateOf(false) }
+  var searchRows by remember { mutableIntStateOf(0) }
+  val searchCancel=remember{java.util.concurrent.atomic.AtomicBoolean(false)}
+  LaunchedEffect(routingRevision){searchCountries=withContext(Dispatchers.IO){routingStore.countrySearch.installed()}}
+  val searchFile=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+   if(uri!=null&&!searchImportBusy&&!routingBusy&&!routingPreview.busy){
+    searchImportBusy=true;searchImportError=false;searchRows=0;searchCancel.set(false)
+    scope.launch{
+     try{
+      val ok=withContext(Dispatchers.IO){routingStore.countrySearch.importPack(uri,{searchCancel.get()}){searchRows=it}}
+      searchImportError=!ok&&!searchCancel.get()
+      routingRevision++
+     }finally{searchImportBusy=false}
+    }
+   }
+  }
   val routeFiles=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()){uris->
    if(uris.isNotEmpty()&&!routingBusy&&!routingPreview.busy){routingBusy=true;routingError=false;scope.launch{try{routingError=withContext(Dispatchers.IO){uris.map{routingStore.importSegment(it)}.any{!it}};routingRevision++}finally{routingBusy=false}}}
   }
@@ -195,10 +213,10 @@ class MainActivity : ComponentActivity() {
   val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
   DisposableEffect(lifecycle) {
    val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
-    if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP)downloadCancel.set(true)
+    if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP){downloadCancel.set(true);searchCancel.set(true)}
    }
    lifecycle.addObserver(observer)
-   onDispose {downloadCancel.set(true);lifecycle.removeObserver(observer)}
+   onDispose {downloadCancel.set(true);searchCancel.set(true);lifecycle.removeObserver(observer)}
   }
   var zonedNow by remember { mutableStateOf(ZonedDateTime.now()) }
   LaunchedEffect(Unit) { while(true) { zonedNow=ZonedDateTime.now(); delay(1000) } }
@@ -378,7 +396,9 @@ class MainActivity : ComponentActivity() {
              if(installed!=null)Text("✓",color=accent,style=MaterialTheme.typography.titleLarge)
             }
             Text(if(installed==null)stringResource(R.string.country_not_installed,region.approximateSize) else stringResource(R.string.country_installed,installed.bytes/1048576L),style=MaterialTheme.typography.bodySmall,color=muted)
-            Button(onClick={downloadPrompt=region},enabled=!mapBusy,modifier=Modifier.fillMaxWidth()){
+            val code=if(region==CountryMap.ITALY)"IT" else "MA"
+            Text(stringResource(if(code in searchCountries)R.string.country_search_installed else R.string.country_search_missing),style=MaterialTheme.typography.bodySmall,color=muted)
+            Button(onClick={downloadPrompt=region},enabled=!mapBusy&&!searchImportBusy,modifier=Modifier.fillMaxWidth()){
              Text(stringResource(if(installed==null)R.string.country_download else R.string.country_update))
             }
             if(downloadRegion==region){
@@ -388,7 +408,7 @@ class MainActivity : ComponentActivity() {
              Text(if(received<0L)stringResource(R.string.country_unpacking) else stringResource(R.string.country_downloaded,received/1048576L),style=MaterialTheme.typography.bodySmall)
              TextButton(onClick={downloadCancel.set(true)}){Text(stringResource(android.R.string.cancel))}
             }
-            if(installed!=null)TextButton(onClick={
+            if(showRoutingAdvanced&&installed!=null)TextButton(onClick={
              mapBusy=true;scope.launch{
               try {
                withContext(Dispatchers.IO){stores.getValue(region.id).remove()}
@@ -396,17 +416,27 @@ class MainActivity : ComponentActivity() {
               } finally {mapBusy=false}
              }
             },enabled=!mapBusy){Text(stringResource(R.string.remove_map))}
-            TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse(region.url)))},enabled=!mapBusy){Text(stringResource(R.string.country_external_download))}
-            TextButton(onClick={importInto(region.id)},enabled=!mapBusy){Text(stringResource(R.string.import_map))}
+            if(showRoutingAdvanced){
+             TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse(region.url)))},enabled=!mapBusy){Text(stringResource(R.string.country_external_download))}
+             TextButton(onClick={importInto(region.id)},enabled=!mapBusy){Text(stringResource(R.string.import_map))}
+            }
            }
           }
          }
         }
+        item { SectionTitle(R.string.country_search_title) }
+        item { Text(stringResource(R.string.country_search_explain),color=muted,style=MaterialTheme.typography.bodySmall) }
+        item { TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/archimede-projects/DriveHome/releases")))},enabled=!searchImportBusy){Text(stringResource(R.string.country_search_download))} }
+        item { OutlinedButton(onClick={searchFile.launch(arrayOf("*/*"))},enabled=!searchImportBusy&&!routingBusy&&!routingPreview.busy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.country_search_import))} }
+        if(searchImportBusy)item { LinearProgressIndicator(Modifier.fillMaxWidth());Text(stringResource(R.string.country_search_progress,searchRows));TextButton(onClick={searchCancel.set(true)}){Text(stringResource(android.R.string.cancel))} }
+        if(searchImportError)item { Text(stringResource(R.string.route_import_error),color=accent) }
+        if(showRoutingAdvanced){
         item { SectionTitle(R.string.country_custom) }
         installedMaps["custom"]?.let { info -> item { Text(stringResource(R.string.map_installed,info.name.ifBlank{info.archive.uppercase(java.util.Locale.ROOT)},info.schema,info.bytes/1048576L,info.maxZoom),color=muted) } }
         item { Text(stringResource(R.string.map_privacy),color=muted) }
         item { OutlinedButton(onClick={importInto("custom")},enabled=!mapBusy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.import_map))} }
         if(installedMaps["custom"]!=null) item { OutlinedButton(onClick={mapBusy=true;scope.launch { try{withContext(Dispatchers.IO){stores.getValue("custom").remove()};mapRevision++}finally{mapBusy=false} } },enabled=!mapBusy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.remove_map))} }
+        }
         item { Text(stringResource(R.string.country_credit),style=MaterialTheme.typography.bodySmall,color=muted) }
         item { SectionTitle(R.string.route_data_title) }
         item { Text(stringResource(R.string.route_data_explanation),color=muted) }
@@ -426,7 +456,7 @@ class MainActivity : ComponentActivity() {
         item { SectionTitle(R.string.system) }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_HOME_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.default_home))} }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.android_settings))} }
-        item { Text("DriveHome 0.4.14",color=muted,style=MaterialTheme.typography.labelLarge) }
+        item { Text("DriveHome "+BuildConfig.VERSION_NAME,color=muted,style=MaterialTheme.typography.labelLarge) }
        }
       }
      }

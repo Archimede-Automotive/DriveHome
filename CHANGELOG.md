@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.14.2.2 — Country search data foundation
+- Import country-specific OSM address/street/POI data packs and search locally by names, civic numbers, postcodes and brand/category aliases; distance estimates when GPS available.
+- Fixed search field, compact results and simpler map settings. Separate data generation workflow; country packs require successful build and explicit browser download/import (private repository).
+- No complete country data coverage guarantee; automatic country prompts, integrated RD5 downloads and route preferences remain pending.
+
 ## 0.4.14.2.1 — Route overview & saved places
 - Fit successful route in expanded offline map, separate full-route action and endpoint markers.
 - Saved-place cards, item-specific menus and named delete confirmation; explicit GPS save with confirmation and freshness checks.

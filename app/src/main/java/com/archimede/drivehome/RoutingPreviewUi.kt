@@ -3,6 +3,7 @@ package com.archimede.drivehome
 import android.location.Location
 import android.os.SystemClock
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
@@ -35,6 +36,7 @@ internal class RoutingPreviewState {
  var matches by remember{mutableStateOf<List<LocalPlace>>(emptyList())}
  var searching by remember{mutableStateOf(false)}
  var searchFailed by remember{mutableStateOf(false)}
+ var detailCountries by remember{mutableStateOf<List<String>>(emptyList())}
  var saved by remember{mutableStateOf<List<SavedDestination>>(emptyList())}
  var saveMode by remember{mutableStateOf<String?>(null)}
  var favoriteName by remember{mutableStateOf("")}
@@ -57,7 +59,8 @@ internal class RoutingPreviewState {
    try{
     delay(300)
     val requested=query
-    val found=withContext(Dispatchers.IO){store.search(requested)}
+    val origin=fix?.let{RoutePresentation.freshPoint(RoutePoint(it.latitude,it.longitude),(SystemClock.elapsedRealtimeNanos()-it.elapsedRealtimeNanos)/1_000_000L,if(it.hasAccuracy())it.accuracy else Float.NaN,gpsEnabled)}
+    val found=withContext(Dispatchers.IO){store.search(requested,origin)}
     if(requested==query) matches=found
    }catch(e:CancellationException){throw e}
    catch(_:Exception){searchFailed=true}
@@ -67,7 +70,7 @@ internal class RoutingPreviewState {
  LaunchedEffect(dialog){
   if(dialog){
    savedLoaded=false;saveError=false
-   try{saved=withContext(Dispatchers.IO){store.savedPlaces.load()};savedLoaded=true}
+   try{val data=withContext(Dispatchers.IO){store.savedPlaces.load() to store.countrySearch.installed()};saved=data.first;detailCountries=data.second;savedLoaded=true}
    catch(e:CancellationException){throw e}
    catch(_:Exception){saveError=true}
   }
@@ -156,7 +159,12 @@ internal class RoutingPreviewState {
   val entry=pendingDelete
   AlertDialog(onDismissRequest={pendingDelete=null},title={Text(stringResource(R.string.route_saved_delete))},text={Text(stringResource(R.string.route_saved_delete_confirm,entry?.second.orEmpty()))},confirmButton={TextButton(onClick={pendingDelete=null;entry?.let{delete(it.first)}}){Text(stringResource(R.string.route_saved_delete))}},dismissButton={TextButton(onClick={pendingDelete=null}){Text(stringResource(android.R.string.cancel))}})
  }else if(dialog)AlertDialog(onDismissRequest={if(!saving)dialog=false},title={Text(stringResource(R.string.route_smart_title))},text={
-  Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+  Column(Modifier.heightIn(max=520.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+
+   OutlinedTextField(value=query,onValueChange={query=it.take(120)},singleLine=true,label={Text(stringResource(R.string.route_city))},modifier=Modifier.fillMaxWidth(),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),enabled=!saving)
+   val scroll=rememberScrollState()
+   LaunchedEffect(query){scroll.scrollTo(0)}
+   Column(Modifier.weight(1f,fill=false).verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(6.dp)){
    if(saveMode!=null){
     val title=when(saveMode){"home"->homeLabel;"work"->workLabel;"new"->addLabel;else->saved.firstOrNull{it.id==saveMode}?.label?:addLabel}
     Text(stringResource(R.string.route_saved_select,title),style=MaterialTheme.typography.titleSmall)
@@ -164,8 +172,8 @@ internal class RoutingPreviewState {
     if(!gpsReady)Text(stringResource(R.string.route_wait_gps),style=MaterialTheme.typography.bodySmall)
     if(saveMode!="home"&&saveMode!="work")OutlinedTextField(value=favoriteName,onValueChange={favoriteName=it.take(80)},label={Text(stringResource(R.string.route_saved_name))},singleLine=true,modifier=Modifier.fillMaxWidth())
    }
-   OutlinedTextField(value=query,onValueChange={query=it.take(120)},singleLine=true,label={Text(stringResource(R.string.route_city))},modifier=Modifier.fillMaxWidth(),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),enabled=!saving)
-   Text(stringResource(R.string.route_search_hint),style=MaterialTheme.typography.bodySmall)
+
+   Text(stringResource(if(detailCountries.isEmpty())R.string.route_search_hint else R.string.route_search_full),style=MaterialTheme.typography.bodySmall)
    if(saving||searching)LinearProgressIndicator(Modifier.fillMaxWidth())
    if(saveError)Text(stringResource(R.string.route_saved_error),color=MaterialTheme.colorScheme.error)
    if(query.isBlank()&&saveMode==null){
@@ -184,15 +192,19 @@ internal class RoutingPreviewState {
     Text(stringResource(if(searchFailed)R.string.route_search_error else R.string.route_no_places))
    }
    matches.forEach{place->
-    val type=when(place.kind){"PPLC"->stringResource(R.string.route_place_capital);"ADM3"->stringResource(R.string.route_place_municipality);else->stringResource(R.string.route_place_locality)}
-    OutlinedButton(onClick={choose(place.point,place.name+" · "+place.context)},enabled=!saving,modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){
-     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(2.dp)){
-      Text(place.name,style=MaterialTheme.typography.titleMedium)
-      Text(place.context+" · "+type,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    val type=when(place.kind){"PPLC"->stringResource(R.string.route_place_capital);"ADM3"->stringResource(R.string.route_place_municipality);"ADDRESS"->stringResource(R.string.route_place_address);"STREET"->stringResource(R.string.route_place_street);"POI"->stringResource(R.string.route_place_poi);else->stringResource(R.string.route_place_locality)}
+    Surface(shape=androidx.compose.foundation.shape.RoundedCornerShape(10.dp),color=MaterialTheme.colorScheme.surfaceVariant,modifier=Modifier.fillMaxWidth().clickable(enabled=!saving){choose(place.point,place.name+" · "+place.context)}){
+     Row(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
+      Column(Modifier.weight(1f)){
+       Text(place.name,style=MaterialTheme.typography.titleMedium)
+       Text(place.context+" · "+type,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      place.distanceMetres?.let{d->Text(if(d<1000)stringResource(R.string.route_air_metres,d)else stringResource(R.string.route_air_km,d/1000.0),style=MaterialTheme.typography.labelSmall)}
      }
     }
    }
    Text(stringResource(R.string.route_select_stopped),style=MaterialTheme.typography.labelSmall)
+   }
   }
  },confirmButton={TextButton(onClick={if(saveMode!=null){saveMode=null;query=""}else dialog=false},enabled=!saving){Text(stringResource(android.R.string.cancel))}})
 }

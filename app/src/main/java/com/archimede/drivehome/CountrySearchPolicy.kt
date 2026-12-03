@@ -1,0 +1,27 @@
+package com.archimede.drivehome
+
+import kotlin.math.*
+
+internal object CountrySearchPolicy {
+ fun expression(query:String,prefix:Boolean=true):String=ItalianSearchIndex.normalize(query).split(" ")
+  .filter{it.isNotBlank()}.take(12).joinToString(" "){token->
+   // Never prefix-match a numeric civic number or postal code.
+   if(!prefix||token.all{it.isDigit()}) "\"$token\"" else "\"$token*\""
+  }
+ fun distance(a:RoutePoint,b:RoutePoint):Int {
+  val dLat=Math.toRadians(b.lat-a.lat)
+  val dLon=Math.toRadians(b.lon-a.lon)
+  val x=sin(dLat/2).pow(2)+cos(Math.toRadians(a.lat))*cos(Math.toRadians(b.lat))*sin(dLon/2).pow(2)
+  return (6371008.8*2*asin(sqrt(x.coerceIn(0.0,1.0)))).roundToInt()
+ }
+ fun kindValid(kind:String)=kind in setOf("ADDRESS","STREET","POI")
+ fun merge(cities:List<LocalPlace>,details:List<LocalPlace>,query:String,origin:RoutePoint?):List<LocalPlace>{
+  val q=ItalianSearchIndex.normalize(query)
+  val cityResults=cities.map{p->p.copy(distanceMetres=origin?.let{distance(it,p.point)})}
+  val exact=cityResults.filter{ItalianSearchIndex.normalize(it.name)==q}
+  val nearby=details.sortedWith(compareBy<LocalPlace>{it.searchRank}.thenBy{it.distanceMetres?:Int.MAX_VALUE}
+   .thenBy{it.name}.thenBy{it.context})
+  // For a known city retain the tested city ranking. Otherwise show relevant detail results first.
+  return (exact+nearby+cityResults.filterNot{it in exact}).distinctBy{listOf(it.country,it.kind,it.name,it.context,it.point)}.take(40)
+ }
+}
