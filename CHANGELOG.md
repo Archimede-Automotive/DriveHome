@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.14.1 — Routing compatibility and bundled Italy index
+- BRouter v1.7.10 pinned release with lookup version 11 (previous 10), header compatibility count and validation before route/import, safe diagnostic categories R1–R9.
+- GeoNames Italy ZIP bundled in CI with bounded HTTPS data download, validation and snapshot SHA256/source attribution; local initialization only when no existing IT index.
+- Existing archives and RD5 files retained; incompatible ones can be replaced manually. Country package download, address index, turns, reroute and voice remain in 0.4.14 milestone. Device routing still requires verification.
+
 ## 0.4.14 — Offline Routing, stage 1
 - Pinned BRouter 1.7.8 local engine built from MIT-licensed Java sources; manual official RD5 import and car profile.
 - Optional GeoNames Italy/Morocco city indexes imported locally; city search or map-center destination, route calculation from recent GPS and route overlay with estimated distance/duration.

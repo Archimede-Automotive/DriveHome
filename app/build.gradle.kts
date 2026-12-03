@@ -4,7 +4,7 @@ require(mapsKey.isEmpty() || mapsKey.matches(Regex("[A-Za-z0-9_-]{20,100}"))) { 
 android {
  namespace = "com.archimede.drivehome"
  compileSdk = 35
- defaultConfig { applicationId = "com.archimede.drivehome"; minSdk = 26; targetSdk = 35; versionCode = 19; versionName = "0.4.14"; manifestPlaceholders["MAPS_API_KEY"] = mapsKey.ifEmpty { "UNCONFIGURED" }; buildConfigField("boolean","GOOGLE_MAPS_CONFIGURED",mapsKey.isNotEmpty().toString()) }
+ defaultConfig { applicationId = "com.archimede.drivehome"; minSdk = 26; targetSdk = 35; versionCode = 20; versionName = "0.4.14.1"; manifestPlaceholders["MAPS_API_KEY"] = mapsKey.ifEmpty { "UNCONFIGURED" }; buildConfigField("boolean","GOOGLE_MAPS_CONFIGURED",mapsKey.isNotEmpty().toString()) }
  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
  kotlinOptions { jvmTarget = "17" }
  buildFeatures { compose = true; buildConfig = true }

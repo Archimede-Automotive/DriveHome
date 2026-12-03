@@ -145,8 +145,10 @@ class MainActivity : ComponentActivity() {
   var routingBusy by remember { mutableStateOf(false) }
   var routingError by remember { mutableStateOf(false) }
   var routingCount by remember { mutableIntStateOf(0) }
+  var compatibleCount by remember { mutableIntStateOf(0) }
+  var italianIndexReady by remember { mutableStateOf(false) }
   var placeCountries by remember { mutableStateOf<List<String>>(emptyList()) }
-  LaunchedEffect(routingRevision){ val info=withContext(Dispatchers.IO){routingStore.segmentCount() to routingStore.placeCountries()};routingCount=info.first;placeCountries=info.second }
+  LaunchedEffect(routingRevision){ val info=withContext(Dispatchers.IO){Triple(routingStore.segmentCount(),routingStore.compatibleCount(),routingStore.ensureItalianIndex() to routingStore.placeCountries())};routingCount=info.first;compatibleCount=info.second;italianIndexReady=info.third.first;placeCountries=info.third.second }
   val routeFiles=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()){uris->
    if(uris.isNotEmpty()&&!routingBusy&&!routingPreview.busy){routingBusy=true;routingError=false;scope.launch{try{routingError=withContext(Dispatchers.IO){uris.map{routingStore.importSegment(it)}.any{!it}};routingRevision++}finally{routingBusy=false}}}
   }
@@ -408,6 +410,8 @@ class MainActivity : ComponentActivity() {
         item { SectionTitle(R.string.route_data_title) }
         item { Text(stringResource(R.string.route_data_explanation),color=muted) }
         item { Text(stringResource(R.string.route_data_status,routingCount,placeCountries.joinToString(", ").ifBlank{"—"}),color=muted) }
+        item { Text(stringResource(R.string.route_data_compatible,compatibleCount,routingCount),color=if(compatibleCount<routingCount)accent else muted) }
+        item { Text(stringResource(if(italianIndexReady)R.string.route_italy_ready else R.string.route_italy_loading),color=muted) }
         item { TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("https://brouter.de/brouter/segments4/")))}){Text(stringResource(R.string.route_data_download))} }
         item { OutlinedButton(onClick={routeFiles.launch(arrayOf("*/*"))},enabled=!routingBusy&&!routingPreview.busy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.route_data_import))} }
         item { TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("https://download.geonames.org/export/dump/")))}){Text(stringResource(R.string.route_places_download))} }

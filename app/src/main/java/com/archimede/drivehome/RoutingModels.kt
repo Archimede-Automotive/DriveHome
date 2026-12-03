@@ -9,7 +9,25 @@ internal data class RoutePoint(val lat:Double,val lon:Double) {
 }
 internal data class LocalPlace(val name:String,val country:String,val point:RoutePoint,val population:Long)
 internal data class RoutePreview(val points:List<RoutePoint>,val metres:Int,val seconds:Int)
+internal enum class RouteFailure { INVALID_POINTS, MISSING_SEGMENT, INCOMPATIBLE_SEGMENT, CORRUPT_SEGMENT, NO_ROAD, NO_ROUTE, TIMEOUT, MEMORY, ENGINE }
+internal data class RouteResult(val preview:RoutePreview?=null,val failure:RouteFailure?=null)
 internal object RoutingModels {
+ const val LOOKUP_VERSION=11
+ // Only predefined categories are returned to UI; raw engine text can include locations and paths.
+ fun classify(message:String?):RouteFailure {
+  val m=message.orEmpty().lowercase(Locale.ROOT)
+  return when {
+   "lookup version mismatch" in m || "lookup version" in m -> RouteFailure.INCOMPATIBLE_SEGMENT
+   "checksum" in m || "too short" in m || "eofexception" in m || "corrupt" in m -> RouteFailure.CORRUPT_SEGMENT
+   "timeout" in m || "watchdog" in m -> RouteFailure.TIMEOUT
+   "memory limit" in m || "outofmemory" in m -> RouteFailure.MEMORY
+   "not mapped" in m || "island detected" in m -> RouteFailure.NO_ROAD
+   "no track found" in m || "no route" in m -> RouteFailure.NO_ROUTE
+   "datafile" in m || "file not found" in m || "filenotfound" in m -> RouteFailure.MISSING_SEGMENT
+   else -> RouteFailure.ENGINE
+  }
+ }
+
  fun segment(p:RoutePoint):String {
   require(p.valid())
   val x=(floor(p.lon/5)*5).toInt();val y=(floor(p.lat/5)*5).toInt()

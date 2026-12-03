@@ -3,6 +3,7 @@ package com.archimede.drivehome
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import btools.mapaccess.PhysicalFile
 import btools.router.RoutingContext
 import btools.router.RoutingEngine
 import btools.router.RoutingParamCollector
@@ -19,6 +20,11 @@ internal class OfflineRoutingStore(private val context:Context) {
  private val profiles=File(root,"profiles2")
  private val places=File(root,"places")
  @Synchronized fun segmentCount()=segments.listFiles()?.count{it.isFile&&RoutingModels.segmentName(it.name)}?:0
+ @Synchronized fun compatibleCount()=segments.listFiles()?.count{it.isFile&&RoutingModels.segmentName(it.name)&&PhysicalFile.checkVersionIntegrity(it)==RoutingModels.LOOKUP_VERSION}?:0
+ @Synchronized fun ensureItalianIndex():Boolean {
+  if(File(places,"IT.tsv").isFile)return true
+  return runCatching { context.assets.open("geonames/IT.zip").use{installPlaces(it,"IT",true)};true }.getOrDefault(false)
+ }
  @Synchronized fun placeCountries()=listOf("IT","MA").filter{File(places,"$it.tsv").isFile}
  private fun name(uri:Uri):String?=context.contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{if(it.moveToFirst())it.getString(0) else null}
  private fun copy(input:InputStream,out:File,limit:Long){
@@ -36,7 +42,7 @@ internal class OfflineRoutingStore(private val context:Context) {
   val tmp=File(segments,"import.tmp")
   try {
    context.contentResolver.openInputStream(uri)?.use{copy(it,tmp,1024L*1024*1024)}?:error("No file")
-   require(tmp.length()>1024)
+   require(tmp.length()>1024 && PhysicalFile.checkVersionIntegrity(tmp)==RoutingModels.LOOKUP_VERSION)
    // The engine checks its binary format when opening the segment. Never mark a route as successful from import alone.
    Files.move(tmp.toPath(),File(segments,filename).toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING)
   } finally {tmp.delete()}
@@ -46,12 +52,15 @@ internal class OfflineRoutingStore(private val context:Context) {
   val filename=name(uri)?:error("Missing name")
   val country=filename.substringBefore('.').uppercase(java.util.Locale.ROOT)
   require(country in listOf("IT","MA")&&filename.lowercase(java.util.Locale.ROOT) in listOf(country.lowercase(java.util.Locale.ROOT)+".zip",country.lowercase(java.util.Locale.ROOT)+".txt"))
+  context.contentResolver.openInputStream(uri)?.use{installPlaces(it,country,filename.endsWith(".zip",true))}?:error("No file")
+  true
+ }.getOrDefault(false)
+ private fun installPlaces(input:InputStream,country:String,zipped:Boolean){
   places.mkdirs()
   val raw=File(places,"import.raw")
   val tmp=File(places,"import.tsv")
   try{
-   context.contentResolver.openInputStream(uri)?.use{input->
-    if(filename.endsWith(".zip",true)){
+   if(zipped){
      ZipInputStream(input).use{zip->
       var found=false;var entries=0
       while(true){
@@ -66,8 +75,7 @@ internal class OfflineRoutingStore(private val context:Context) {
       }
       require(found)
      }
-    }else copy(input,raw,128L*1024*1024)
-   }?:error("No file")
+   }else copy(input,raw,128L*1024*1024)
    var count=0
    tmp.bufferedWriter().use{out->raw.useLines{lines->lines.forEach{line->
     require(line.length<=65536)
@@ -79,8 +87,7 @@ internal class OfflineRoutingStore(private val context:Context) {
    require(count>0)
    Files.move(tmp.toPath(),File(places,"$country.tsv").toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING)
   }finally{raw.delete();tmp.delete()}
-  true
- }.getOrDefault(false)
+ }
  @Synchronized fun search(query:String):List<LocalPlace>{
   val q=RoutingModels.normalized(query.take(120))
   if(q.length<2)return emptyList()
@@ -95,9 +102,16 @@ internal class OfflineRoutingStore(private val context:Context) {
   }
   return matches.sortedWith(compareByDescending<LocalPlace>{RoutingModels.normalized(it.name)==q}.thenByDescending{RoutingModels.normalized(it.name).startsWith(q)}.thenByDescending{it.population}).take(12)
  }
- @Synchronized fun route(from:RoutePoint,to:RoutePoint):RoutePreview?{
-  require(from.valid()&&to.valid())
-  if(!File(segments,RoutingModels.segment(from)).isFile||!File(segments,RoutingModels.segment(to)).isFile)return null
+ @Synchronized fun route(from:RoutePoint,to:RoutePoint):RouteResult {
+  if(!from.valid()||!to.valid()||from==to)return RouteResult(failure=RouteFailure.INVALID_POINTS)
+  for(point in listOf(from,to)){
+   val file=File(segments,RoutingModels.segment(point))
+   if(!file.isFile)return RouteResult(failure=RouteFailure.MISSING_SEGMENT)
+   val version=PhysicalFile.checkVersionIntegrity(file)
+   if(version<0)return RouteResult(failure=RouteFailure.CORRUPT_SEGMENT)
+   if(version!=RoutingModels.LOOKUP_VERSION)return RouteResult(failure=RouteFailure.INCOMPATIBLE_SEGMENT)
+  }
+  return try {
   profiles.mkdirs()
   // Overwrite only the two trusted bundled profile files, never run user-supplied profiles.
   for(n in listOf("car-vario.brf","lookups.dat")){
@@ -108,11 +122,14 @@ internal class OfflineRoutingStore(private val context:Context) {
   val engine=RoutingEngine(null,null,segments,waypoints,rc)
   engine.quite=true
   engine.doRun(30_000L)
-  if(engine.errorMessage!=null)return null
-  val track=engine.foundTrack?:return null
-  if(track.nodes.size !in 2..200_000 || track.distance<=0)return null
+  if(engine.errorMessage!=null)return RouteResult(failure=RoutingModels.classify(engine.errorMessage))
+  val track=engine.foundTrack?:return RouteResult(failure=RouteFailure.NO_ROUTE)
+  if(track.nodes.size !in 2..200_000 || track.distance<=0)return RouteResult(failure=RouteFailure.NO_ROUTE)
   val points=track.nodes.map{RoutePoint(it.iLat/1e6-90.0,it.iLon/1e6-180.0)}
-  if(points.any{!it.valid()})return null
-  return RoutePreview(points,track.distance,track.totalSeconds.coerceAtLeast(0))
+  if(points.any{!it.valid()})return RouteResult(failure=RouteFailure.ENGINE)
+  RouteResult(preview=RoutePreview(points,track.distance,track.totalSeconds.coerceAtLeast(0)))
+  }catch(e:Exception){RouteResult(failure=RoutingModels.classify(e.message))}
+  catch(_:OutOfMemoryError){RouteResult(failure=RouteFailure.MEMORY)}
+  catch(_:LinkageError){RouteResult(failure=RouteFailure.ENGINE)}
  }
 }
