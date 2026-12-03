@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.14.2 — Smart Search foundation
+- Bundled Italian SQLite FTS catalog with aliases, administrative context and capital ranking; existing imports and routing segments retained. Morocco still uses its manual index.
+- Local encrypted Casa/Lavoro and named saved destinations, select from search or map, edit/remove, no backup or automatic location history.
+- Search errors distinguished from no results; duration displayed in hours/minutes.
+- Street/civic/CAP/POI data, guided national package downloads and country prompts remain pending; routing engine unchanged.
+
 ## 0.4.14.1 — Routing compatibility and bundled Italy index
 - BRouter v1.7.10 pinned release with lookup version 11 (previous 10), header compatibility count and validation before route/import, safe diagnostic categories R1–R9.
 - GeoNames Italy ZIP bundled in CI with bounded HTTPS data download, validation and snapshot SHA256/source attribution; local initialization only when no existing IT index.

@@ -19,11 +19,13 @@ internal class OfflineRoutingStore(private val context:Context) {
  private val segments=File(root,"segments4")
  private val profiles=File(root,"profiles2")
  private val places=File(root,"places")
+ private val italianSearch=ItalianSearchIndex(context)
+ internal val savedPlaces=SavedDestinationStore(context)
  @Synchronized fun segmentCount()=segments.listFiles()?.count{it.isFile&&RoutingModels.segmentName(it.name)}?:0
  @Synchronized fun compatibleCount()=segments.listFiles()?.count{it.isFile&&RoutingModels.segmentName(it.name)&&PhysicalFile.checkVersionIntegrity(it)==RoutingModels.LOOKUP_VERSION}?:0
  @Synchronized fun ensureItalianIndex():Boolean {
-  if(File(places,"IT.tsv").isFile)return true
-  return runCatching { context.assets.open("geonames/IT.zip").use{installPlaces(it,"IT",true)};true }.getOrDefault(false)
+  if(File(places,"IT.tsv").isFile)return italianSearch.ready()
+  return runCatching { context.assets.open("geonames/IT.zip").use{installPlaces(it,"IT",true)};italianSearch.ready() }.getOrDefault(false)
  }
  @Synchronized fun placeCountries()=listOf("IT","MA").filter{File(places,"$it.tsv").isFile}
  private fun name(uri:Uri):String?=context.contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{if(it.moveToFirst())it.getString(0) else null}
@@ -92,7 +94,7 @@ internal class OfflineRoutingStore(private val context:Context) {
   val q=RoutingModels.normalized(query.take(120))
   if(q.length<2)return emptyList()
   val matches=mutableListOf<LocalPlace>()
-  for(country in placeCountries()){
+  for(country in placeCountries().filter{it!="IT"}){
    File(places,"$country.tsv").useLines{lines->lines.forEach{line->
     val f=line.split('\t');if(f.size==5&&RoutingModels.normalized(f[0]).contains(q)){
      val lat=f[2].toDoubleOrNull();val lon=f[3].toDoubleOrNull()
@@ -100,7 +102,8 @@ internal class OfflineRoutingStore(private val context:Context) {
     }
    }}
   }
-  return matches.sortedWith(compareByDescending<LocalPlace>{RoutingModels.normalized(it.name)==q}.thenByDescending{RoutingModels.normalized(it.name).startsWith(q)}.thenByDescending{it.population}).take(12)
+  val italian=italianSearch.search(query)
+  return (italian + matches.sortedWith(compareByDescending<LocalPlace>{RoutingModels.normalized(it.name)==q}.thenByDescending{RoutingModels.normalized(it.name).startsWith(q)}.thenByDescending{it.population})).take(30)
  }
  @Synchronized fun route(from:RoutePoint,to:RoutePoint):RouteResult {
   if(!from.valid()||!to.valid()||from==to)return RouteResult(failure=RouteFailure.INVALID_POINTS)
