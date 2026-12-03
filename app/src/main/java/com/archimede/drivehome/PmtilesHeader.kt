@@ -9,7 +9,7 @@ import java.nio.ByteOrder
 import java.util.zip.GZIPInputStream
 
 /** Bounded v3 header and JSON metadata validation. Tile decoding remains in MapLibre. */
-internal data class PmtilesHeader(val minZoom:Int,val maxZoom:Int,val centerZoom:Int,val centerLon:Double,val centerLat:Double,val metadata:String) {
+internal data class PmtilesHeader(val minZoom:Int,val maxZoom:Int,val centerZoom:Int,val centerLon:Double,val centerLat:Double,val metadata:String,val bounds:MapBounds?=null) {
  companion object {
   private const val HEADER=127
   private const val MAX_METADATA=2*1024*1024
@@ -46,7 +46,8 @@ internal data class PmtilesHeader(val minZoom:Int,val maxZoom:Int,val centerZoom
     while(true){val n=it.read(buf);if(n<0)break;require(out.size()+n<=MAX_METADATA);out.write(buf,0,n)}
     out.toString("UTF-8")
    }
-   PmtilesHeader(min,max,center,lon,lat,json)
+   val bounds=MapBounds.checked(b.getInt(102)/1e7,b.getInt(106)/1e7,b.getInt(110)/1e7,b.getInt(114)/1e7)
+   PmtilesHeader(min,max,center,lon,lat,json,bounds)
   }
  }
 }

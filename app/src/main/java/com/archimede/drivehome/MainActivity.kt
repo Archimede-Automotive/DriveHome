@@ -82,9 +82,7 @@ class MainActivity : ComponentActivity() {
   var mode by remember { mutableStateOf(runCatching{ThemeMode.valueOf(prefs.getString("theme","AUTOMATIC")!!)}.getOrDefault(ThemeMode.AUTOMATIC)) }
   var favorites by remember { mutableStateOf(prefs.getStringSet("favorites",emptySet())?.toSet() ?: emptySet()) }
   var hidden by remember { mutableStateOf(prefs.getStringSet("hidden",emptySet())?.toSet() ?: emptySet()) }
-  var mapSlot by remember { mutableStateOf(prefs.getString("offline_slot","custom").orEmpty().takeIf{it in setOf("custom","italy","morocco")} ?: "custom") }
   val stores=remember { (listOf("custom")+CountryMap.entries.map{it.id}).associateWith{OfflineMapStore(this,it)} }
-  val mapStore=stores.getValue(mapSlot)
   val downloadCancel=remember{java.util.concurrent.atomic.AtomicBoolean(false)}
   var downloadRegion by remember { mutableStateOf<CountryMap?>(null) }
   var downloadPrompt by remember { mutableStateOf<CountryMap?>(null) }
@@ -140,10 +138,7 @@ class MainActivity : ComponentActivity() {
   LaunchedEffect(mapRevision) {
    installedMaps=withContext(Dispatchers.IO){stores.mapValues{it.value.info()}}
   }
-  val mapInfo=installedMaps[mapSlot]
-  val selectSlot:(String)->Unit={slot->
-   if(!mapBusy && slot in stores){mapSlot=slot;prefs.edit().putString("offline_slot",slot).apply();mapRevision++}
-  }
+  val archives=remember(installedMaps){installedMaps.mapNotNull{(id,info)->info?.let{LocalMapArchive(id,stores.getValue(id).file.absolutePath,it)}}}
   val mapPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
    if(uri!=null && !mapBusy) {
     val target=importSlot
@@ -158,7 +153,7 @@ class MainActivity : ComponentActivity() {
    }
   }
   val importInto:(String)->Unit={slot->if(!mapBusy){importSlot=slot;mapPicker.launch(arrayOf("*/*"))}}
-  val pickMap:()->Unit={importInto(mapSlot)}
+  val pickMap:()->Unit={importInto("custom")}
   val startDownload:(CountryMap)->Unit={region->
    if(!mapBusy){
     mapBusy=true;mapError=false;mapCancelled=false;downloadCancel.set(false);downloadRegion=region
@@ -240,14 +235,14 @@ class MainActivity : ComponentActivity() {
       key(page) { when(page) {
        0 -> {
         if(expanded) {
-         OfflineNavigationPanel(Modifier.fillMaxSize(),mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,perspective,false,false,true,{expanded=false},pickMap)
+         OfflineNavigationPanel(Modifier.fillMaxSize(),archives,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,perspective,false,false,true,{expanded=false},pickMap)
         } else if(wide) Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-         OfflineNavigationPanel(Modifier.weight(1.25f).fillMaxHeight().padding(bottom=8.dp),mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,perspective,showSpeed && hasInstrumentSpace,showRpm && hasInstrumentSpace,false,{expanded=true},pickMap)
+         OfflineNavigationPanel(Modifier.weight(1.25f).fillMaxHeight().padding(bottom=8.dp),archives,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,perspective,showSpeed && hasInstrumentSpace,showRpm && hasInstrumentSpace,false,{expanded=true},pickMap)
          LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)) {
           item { RadioPanel() }; item { QuickActions(quickNavigate,quickMusic,quickPhone,quickVehicle) }
          }
         } else LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=4.dp)) {
-         item { OfflineNavigationPanel(Modifier.fillMaxWidth().height(portraitMapHeight),mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,perspective,showSpeed,showRpm,false,{expanded=true},pickMap) }
+         item { OfflineNavigationPanel(Modifier.fillMaxWidth().height(portraitMapHeight),archives,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,perspective,showSpeed,showRpm,false,{expanded=true},pickMap) }
          item { RadioPanel() }
          item { QuickActions(quickNavigate,quickMusic,quickPhone,quickVehicle) }
         }
@@ -324,6 +319,8 @@ class MainActivity : ComponentActivity() {
         if(gpsEnabled) item { OutlinedButton(onClick={setGpsEnabled(false)},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.gps_disable))} }
         item { SectionTitle(R.string.offline_map) }
         item { Text(stringResource(R.string.country_map_intro),color=muted) }
+        if(archives.isNotEmpty()) item { Text(stringResource(R.string.map_library_summary,archives.size,archives.sumOf{it.info.bytes}/1048576L),style=MaterialTheme.typography.bodyMedium,color=accent) }
+        if(homeMap!="offline" && archives.isNotEmpty()) item { OutlinedButton(onClick={setHomeMap("offline")},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.drivehome_offline))} }
         if(mapError) item { Text(stringResource(R.string.map_invalid),color=accent) }
         if(mapCancelled) item { Text(stringResource(R.string.country_cancelled),color=muted) }
         CountryMap.entries.forEach { region ->
@@ -333,7 +330,7 @@ class MainActivity : ComponentActivity() {
            Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
              Text(stringResource(region.title),style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f))
-             RadioButton(selected=mapSlot==region.id,onClick={selectSlot(region.id);setHomeMap("offline")},enabled=!mapBusy&&installed!=null)
+             if(installed!=null)Text("✓",color=accent,style=MaterialTheme.typography.titleLarge)
             }
             Text(if(installed==null)stringResource(R.string.country_not_installed,region.approximateSize) else stringResource(R.string.country_installed,installed.bytes/1048576L),style=MaterialTheme.typography.bodySmall,color=muted)
             Button(onClick={downloadPrompt=region},enabled=!mapBusy,modifier=Modifier.fillMaxWidth()){
@@ -350,7 +347,6 @@ class MainActivity : ComponentActivity() {
              mapBusy=true;scope.launch{
               try {
                withContext(Dispatchers.IO){stores.getValue(region.id).remove()}
-               if(mapSlot==region.id){mapSlot="custom";prefs.edit().putString("offline_slot","custom").apply()}
                mapRevision++
               } finally {mapBusy=false}
              }
@@ -362,7 +358,6 @@ class MainActivity : ComponentActivity() {
          }
         }
         item { SectionTitle(R.string.country_custom) }
-        item { NavigatorChoice(stringResource(R.string.country_custom),mapSlot=="custom"){if(!mapBusy){selectSlot("custom");setHomeMap("offline")}} }
         installedMaps["custom"]?.let { info -> item { Text(stringResource(R.string.map_installed,info.name.ifBlank{info.archive.uppercase(java.util.Locale.ROOT)},info.schema,info.bytes/1048576L,info.maxZoom),color=muted) } }
         item { Text(stringResource(R.string.map_privacy),color=muted) }
         item { OutlinedButton(onClick={importInto("custom")},enabled=!mapBusy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.import_map))} }
@@ -371,7 +366,7 @@ class MainActivity : ComponentActivity() {
         item { SectionTitle(R.string.system) }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_HOME_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.default_home))} }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.android_settings))} }
-        item { Text("DriveHome 0.4.11",color=muted,style=MaterialTheme.typography.labelLarge) }
+        item { Text("DriveHome 0.4.12",color=muted,style=MaterialTheme.typography.labelLarge) }
        }
       }
      }

@@ -13,7 +13,7 @@ import java.nio.file.StandardCopyOption
 import kotlin.math.*
 
 data class MapPosition(val zoom:Int,val x:Int,val y:Int)
-data class MapInfo(val initial:MapPosition,val minZoom:Int,val maxZoom:Int,val attribution:String,val format:String="png",val archive:String="mbtiles",val schema:String="openmaptiles",val layers:Set<String> = emptySet(),val name:String="",val bytes:Long=0L)
+data class MapInfo(val initial:MapPosition,val minZoom:Int,val maxZoom:Int,val attribution:String,val format:String="png",val archive:String="mbtiles",val schema:String="openmaptiles",val layers:Set<String> = emptySet(),val name:String="",val bytes:Long=0L,val bounds:MapBounds?=null)
 fun tmsRow(zoom:Int,y:Int):Int = (1 shl zoom)-1-y
 fun mapPosition(lon:Double,lat:Double,zoom:Int):MapPosition {
  val n=1 shl zoom
@@ -121,7 +121,7 @@ class OfflineMapStore(private val context:Context,val slot:String="custom") {
     val y=tmsRow(z.first,((it.getLong(2)+it.getLong(3))/2).coerceIn(0L,n.toLong()).toInt())
     MapPosition(z.first,x,y)
    }
-   MapInfo(initial,z.first,z.second,cleanAttribution(meta("attribution").orEmpty()),format,"mbtiles",schema,layers,meta("name").orEmpty().take(80),f.length())
+   MapInfo(initial,z.first,z.second,cleanAttribution(meta("attribution").orEmpty()),format,"mbtiles",schema,layers,meta("name").orEmpty().take(80),f.length(),MapBounds.parse(meta("bounds")))
   }
  }.getOrNull()
  @Synchronized fun render(p:MapPosition,background:Int):Bitmap?=runCatching {
@@ -164,5 +164,5 @@ private fun readPmtilesInfo(f:File):MapInfo{
  val meta=org.json.JSONObject(h.metadata)
  val layers=vectorLayers(meta)
  val schema=vectorSchema(layers)
- return MapInfo(mapPosition(h.centerLon,h.centerLat,h.centerZoom),h.minZoom,h.maxZoom,cleanAttribution(meta.optString("attribution")),"pbf","pmtiles",schema,layers,meta.optString("name").take(80),f.length())
+ return MapInfo(mapPosition(h.centerLon,h.centerLat,h.centerZoom),h.minZoom,h.maxZoom,cleanAttribution(meta.optString("attribution")),"pbf","pmtiles",schema,layers,meta.optString("name").take(80),f.length(),h.bounds)
 }

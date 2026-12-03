@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.12 — Unified Offline Maps
+- Load all existing local archives in a single map style, no country selector or redownload. GPS and gestures use the same local map.
+- Read archive bounds and indicate when the viewport center is outside all known detailed map bounds; bounds are approximate, not a guarantee of actual coverage.
+- Shortbread country/capital/city labels and improved fallback names in Morocco, major road labels and boundary lines. Arabic coverage still requires device testing.
+- Keep existing custom raster as a low-zoom overview if vector maps exist. No additional downloads, permissions or routing engine.
+
 ## 0.4.11 — Country map library
 - Separate Italy, Morocco and custom offline archives, persistent manual selection, manual download/update/remove.
 - Shortbread vector style, ZIP extraction with CRC and bounded storage, preserve old map on failed downloads.

@@ -56,7 +56,7 @@ private fun initialCenter(p:MapPosition):LatLng {
  return LatLng(Math.toDegrees(atan(sinh(PI*(1-2*(p.y+.5)/n)))),(p.x+.5)/n*360-180)
 }
 
-@Composable fun OfflineNavigationPanel(modifier:Modifier,store:OfflineMapStore,info:MapInfo?,revision:Int,busy:Boolean,error:Boolean,dark:Boolean,gpsEnabled:Boolean,setGps:(Boolean)->Unit,online:Boolean,googleMap:Boolean,assisted:Boolean,google:Boolean,headingUp:Boolean,autoZoom:Boolean,perspective:Boolean,showSpeed:Boolean,showRpm:Boolean,expanded:Boolean,onExpand:()->Unit,pick:()->Unit) {
+@Composable fun OfflineNavigationPanel(modifier:Modifier,archives:List<LocalMapArchive>,revision:Int,busy:Boolean,error:Boolean,dark:Boolean,gpsEnabled:Boolean,setGps:(Boolean)->Unit,online:Boolean,googleMap:Boolean,assisted:Boolean,google:Boolean,headingUp:Boolean,autoZoom:Boolean,perspective:Boolean,showSpeed:Boolean,showRpm:Boolean,expanded:Boolean,onExpand:()->Unit,pick:()->Unit) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  var location by remember { mutableStateOf<Location?>(null) }
@@ -65,6 +65,7 @@ private fun initialCenter(p:MapPosition):LatLng {
  var cachedFix by remember { mutableStateOf(false) }
  var googleFix by remember { mutableStateOf(false) }
  var recenter by remember { mutableIntStateOf(0) }
+ var outsideCoverage by remember(archives,online,googleMap) { mutableStateOf(false) }
  val permissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
   val granted=result[Manifest.permission.ACCESS_FINE_LOCATION]==true
   setGps(granted);follow=granted
@@ -141,10 +142,10 @@ private fun initialCenter(p:MapPosition):LatLng {
     if(googleMap) {
      GoogleHomeMap(Modifier.fillMaxSize(),dark,location,follow,recenter,headingUp,autoZoom,perspective){follow=false}
     } else {
-     key(store.slot,revision,dark,info,online) {
-      LocalMap(Modifier.fillMaxSize(),store,info,dark,online,location,follow,recenter,headingUp,autoZoom,perspective,{follow=false})
+     key(revision,dark,archives,online) {
+      LocalMap(Modifier.fillMaxSize(),archives,dark,online,location,follow,recenter,headingUp,autoZoom,perspective,{outsideCoverage=it},{follow=false})
      }
-     if(info==null && !online) Column(Modifier.align(Alignment.Center).padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+     if(archives.isEmpty() && !online) Column(Modifier.align(Alignment.Center).padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally) {
       if(busy) CircularProgressIndicator(Modifier.size(26.dp))
       else FilledTonalButton(onClick=pick){Text(stringResource(R.string.import_map))}
       if(error) Text(stringResource(R.string.map_invalid),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.labelSmall)
@@ -169,15 +170,20 @@ private fun initialCenter(p:MapPosition):LatLng {
     }
     IconButton(onClick=onExpand){Icon(painterResource(if(expanded)R.drawable.ic_collapse_map else R.drawable.ic_expand_map),contentDescription=stringResource(if(expanded)R.string.collapse_map else R.string.expand_map))}
    }
-   if(!googleMap) Text(if(online)"© OpenStreetMap · OpenFreeMap · OpenMapTiles" else if(info==null)stringResource(R.string.map_empty) else info.attribution.ifBlank{if(info.format=="pbf")"© OpenStreetMap contributors" else stringResource(R.string.map_source)},maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelSmall)
+   if(!online && !googleMap && outsideCoverage)Text(stringResource(R.string.map_outside_coverage),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+   if(!googleMap) Text(if(online)"© OpenStreetMap · OpenFreeMap · OpenMapTiles" else if(archives.isEmpty())stringResource(R.string.map_empty) else archives.map{it.info.attribution.ifBlank{if(it.info.format=="pbf")"© OpenStreetMap contributors" else stringResource(R.string.map_source)}}.distinct().joinToString(" · "),maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelSmall)
   }
  }
 }
 
-@Composable private fun LocalMap(modifier:Modifier,store:OfflineMapStore,info:MapInfo?,dark:Boolean,online:Boolean,location:Location?,follow:Boolean,recenter:Int,headingUp:Boolean,autoZoom:Boolean,perspective:Boolean,onGesture:()->Unit) {
+@Composable private fun LocalMap(modifier:Modifier,archives:List<LocalMapArchive>,dark:Boolean,online:Boolean,location:Location?,follow:Boolean,recenter:Int,headingUp:Boolean,autoZoom:Boolean,perspective:Boolean,onCoverage:(Boolean)->Unit,onGesture:()->Unit) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentGesture by rememberUpdatedState(onGesture)
+ val currentCoverage by rememberUpdatedState(onCoverage)
+ val vectors=archives.filter{it.info.format=="pbf"}
+ val detailMaps=if(vectors.isNotEmpty())vectors else archives
+ val overview=detailMaps.firstOrNull()?.info
  var map by remember { mutableStateOf<MapLibreMap?>(null) }
  var style by remember { mutableStateOf<Style?>(null) }
  var failed by remember { mutableStateOf(false) }
@@ -211,8 +217,13 @@ private fun initialCenter(p:MapPosition):LatLng {
     m.addOnCameraMoveStartedListener { reason ->
      if(reason==MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE){currentGesture()}
     }
-    m.moveCamera(CameraUpdateFactory.newLatLngZoom(if(online)LatLng(42.5,12.5)else info?.let{initialCenter(it.initial)} ?: LatLng(0.0,0.0),if(online)5.0 else info?.initial?.zoom?.toDouble() ?: 1.0))
-    val builder=if(online)Style.Builder().fromUri(if(dark)"https://tiles.openfreemap.org/styles/fiord" else "https://tiles.openfreemap.org/styles/liberty") else Style.Builder().fromJson(offlineStyle(if(info!=null)store.file.absolutePath else null,info,dark))
+    val center=if(online)LatLng(42.5,12.5) else overview?.let{initialCenter(it.initial)} ?: LatLng(0.0,0.0)
+    m.moveCamera(CameraUpdateFactory.newLatLngZoom(center,if(online)5.0 else overview?.initial?.zoom?.toDouble() ?: 1.0))
+    m.addOnCameraIdleListener {
+     val target=m.cameraPosition.target
+     currentCoverage(!online && target!=null && OfflineCoverage.outsideKnownBounds(detailMaps.map{it.info.bounds},target.latitude,target.longitude))
+    }
+    val builder=if(online)Style.Builder().fromUri(if(dark)"https://tiles.openfreemap.org/styles/fiord" else "https://tiles.openfreemap.org/styles/liberty") else Style.Builder().fromJson(offlineStyle(archives,dark))
     m.setStyle(builder) { s->
      if(!disposed) {
       if(online) {
@@ -270,9 +281,9 @@ private fun initialCenter(p:MapPosition):LatLng {
   val start=old ?: target
   val cameraStart=m.cameraPosition
   val desiredZoom=MotionPolicy.navigationZoom(if(l.hasSpeed())l.speed else null,autoZoom)
-  val zoomLimit=if(online || info?.format=="pbf")19.0 else (info?.maxZoom?.toDouble() ?: 16.0)
+  val zoomLimit=if(online || vectors.isNotEmpty())19.0 else (archives.maxOfOrNull{it.info.maxZoom}?.toDouble() ?: 16.0)
   val finalZoom=if(recentering || (autoZoom && follow))desiredZoom.coerceAtMost(zoomLimit) else cameraStart.zoom
-  val targetTilt=if(perspective && (online || info?.format=="pbf"))35.0 else 0.0
+  val targetTilt=if(perspective && (online || vectors.isNotEmpty()))35.0 else 0.0
   val oldDirection=renderedBearing
   val measuredDirection=if(l.hasSpeed() && l.hasBearing() && l.hasBearingAccuracy() && MotionPolicy.reliableBearing(l.speed,l.bearingAccuracyDegrees) && l.bearing.isFinite())l.bearing.toDouble() else null
   val targetDirection=measuredDirection ?: if(l.hasSpeed() && l.speed<=0.8f)oldDirection else null
