@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.14.2.3 — Destination filters
+- Filter cities, addresses or POIs before database result limits; all remains default. Search keyboard action dismisses keyboard, fixed field and filters.
+- Include municipality names only from unambiguous full GeoNames ADM3 keys; compact province names, retain genuine homonyms.
+- Explicit straight-line distance label and missing-pack message. Existing data untouched.
+
 ## 0.4.14.2.2 — Country search data foundation
 - Import country-specific OSM address/street/POI data packs and search locally by names, civic numbers, postcodes and brand/category aliases; distance estimates when GPS available.
 - Fixed search field, compact results and simpler map settings. Separate data generation workflow; country packs require successful build and explicit browser download/import (private repository).

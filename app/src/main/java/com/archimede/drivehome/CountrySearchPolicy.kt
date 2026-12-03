@@ -2,6 +2,17 @@ package com.archimede.drivehome
 
 import kotlin.math.*
 
+internal enum class DestinationFilter {
+ ALL, CITIES, ADDRESSES, PLACES;
+ fun accepts(kind:String):Boolean=when(this){
+  ALL->true
+  CITIES->kind !in setOf("ADDRESS","STREET","POI")
+  ADDRESSES->kind in setOf("ADDRESS","STREET")
+  PLACES->kind=="POI"
+ }
+ fun includesCities()=this==ALL||this==CITIES
+}
+
 internal object CountrySearchPolicy {
  fun expression(query:String,prefix:Boolean=true):String=ItalianSearchIndex.normalize(query).split(" ")
   .filter{it.isNotBlank()}.take(12).joinToString(" "){token->

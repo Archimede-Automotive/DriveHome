@@ -4,6 +4,10 @@ import android.location.Location
 import android.os.SystemClock
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,6 +37,7 @@ internal class RoutingPreviewState {
 @Composable internal fun RoutingPreviewControls(store:OfflineRoutingStore,state:RoutingPreviewState,fix:Location?,center:RoutePoint?,gpsEnabled:Boolean,onOverview:()->Unit){
  var dialog by remember{mutableStateOf(false)}
  var query by remember{mutableStateOf("")}
+ var filter by remember{mutableStateOf(DestinationFilter.ALL)}
  var matches by remember{mutableStateOf<List<LocalPlace>>(emptyList())}
  var searching by remember{mutableStateOf(false)}
  var searchFailed by remember{mutableStateOf(false)}
@@ -52,16 +57,17 @@ internal class RoutingPreviewState {
  val homeLabel=stringResource(R.string.route_saved_home)
  val workLabel=stringResource(R.string.route_saved_work)
  val addLabel=stringResource(R.string.route_saved_add)
- LaunchedEffect(query,dialog){
+ LaunchedEffect(query,dialog,filter){
   matches=emptyList();searchFailed=false
   if(dialog&&query.trim().length>=2){
    searching=true
    try{
     delay(300)
     val requested=query
+    val requestedFilter=filter
     val origin=fix?.let{RoutePresentation.freshPoint(RoutePoint(it.latitude,it.longitude),(SystemClock.elapsedRealtimeNanos()-it.elapsedRealtimeNanos)/1_000_000L,if(it.hasAccuracy())it.accuracy else Float.NaN,gpsEnabled)}
-    val found=withContext(Dispatchers.IO){store.search(requested,origin)}
-    if(requested==query) matches=found
+    val found=withContext(Dispatchers.IO){store.search(requested,origin,requestedFilter)}
+    if(requested==query&&requestedFilter==filter) matches=found
    }catch(e:CancellationException){throw e}
    catch(_:Exception){searchFailed=true}
    finally{searching=false}
@@ -103,7 +109,7 @@ internal class RoutingPreviewState {
    }
   }
  }
- fun editSlot(id:String){saveMode=id;query="";favoriteName=if(id=="home"||id=="work"||id=="new")"" else saved.firstOrNull{it.id==id}?.label.orEmpty()}
+ fun editSlot(id:String){saveMode=id;query="";filter=DestinationFilter.ALL;favoriteName=if(id=="home"||id=="work"||id=="new")"" else saved.firstOrNull{it.id==id}?.label.orEmpty()}
  fun currentPoint():RoutePoint?=fix?.let{RoutePresentation.freshPoint(RoutePoint(it.latitude,it.longitude),(SystemClock.elapsedRealtimeNanos()-it.elapsedRealtimeNanos)/1_000_000L,if(it.hasAccuracy())it.accuracy else Float.NaN,gpsEnabled)}
  // A GPS fix can expire even if no newer callback arrives.
  var gpsReady by remember{mutableStateOf(false)}
@@ -128,7 +134,7 @@ internal class RoutingPreviewState {
   state.failure?.let{failure->Text(stringResource(routeFailureText(failure)),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)}
   if(state.busy){LinearProgressIndicator(Modifier.fillMaxWidth());Text(stringResource(R.string.route_calculating),style=MaterialTheme.typography.labelSmall)}
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-   OutlinedButton(onClick={query="";saveMode=null;dialog=true},enabled=!state.busy,modifier=Modifier.weight(1f)){Text(stringResource(R.string.route_destination))}
+   OutlinedButton(onClick={query="";filter=DestinationFilter.ALL;saveMode=null;dialog=true},enabled=!state.busy,modifier=Modifier.weight(1f)){Text(stringResource(R.string.route_destination))}
    if(state.destination!=null){
     Button(onClick={
      val start=currentPoint();val end=state.destination
@@ -161,9 +167,18 @@ internal class RoutingPreviewState {
  }else if(dialog)AlertDialog(onDismissRequest={if(!saving)dialog=false},title={Text(stringResource(R.string.route_smart_title))},text={
   Column(Modifier.heightIn(max=520.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
 
-   OutlinedTextField(value=query,onValueChange={query=it.take(120)},singleLine=true,label={Text(stringResource(R.string.route_city))},modifier=Modifier.fillMaxWidth(),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),enabled=!saving)
+   val focus=LocalFocusManager.current
+   val keyboard=LocalSoftwareKeyboardController.current
+   OutlinedTextField(value=query,onValueChange={query=it.take(120)},singleLine=true,label={Text(stringResource(R.string.route_search_field))},modifier=Modifier.fillMaxWidth(),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={focus.clearFocus();keyboard?.hide()}),enabled=!saving)
+   if(query.isNotBlank()){
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+     for((category,label) in listOf(DestinationFilter.ALL to R.string.route_filter_all,DestinationFilter.CITIES to R.string.route_filter_cities,DestinationFilter.ADDRESSES to R.string.route_filter_addresses,DestinationFilter.PLACES to R.string.route_filter_places)){
+      FilterChip(selected=filter==category,onClick={filter=category;focus.clearFocus();keyboard?.hide()},label={Text(stringResource(label))},enabled=!saving)
+     }
+    }
+   }
    val scroll=rememberScrollState()
-   LaunchedEffect(query){scroll.scrollTo(0)}
+   LaunchedEffect(query,filter){scroll.scrollTo(0)}
    Column(Modifier.weight(1f,fill=false).verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(6.dp)){
    if(saveMode!=null){
     val title=when(saveMode){"home"->homeLabel;"work"->workLabel;"new"->addLabel;else->saved.firstOrNull{it.id==saveMode}?.label?:addLabel}
@@ -173,7 +188,8 @@ internal class RoutingPreviewState {
     if(saveMode!="home"&&saveMode!="work")OutlinedTextField(value=favoriteName,onValueChange={favoriteName=it.take(80)},label={Text(stringResource(R.string.route_saved_name))},singleLine=true,modifier=Modifier.fillMaxWidth())
    }
 
-   Text(stringResource(if(detailCountries.isEmpty())R.string.route_search_hint else R.string.route_search_full),style=MaterialTheme.typography.bodySmall)
+   if(query.isBlank()||detailCountries.isEmpty())Text(stringResource(if(detailCountries.isEmpty())R.string.route_search_hint else R.string.route_search_full),style=MaterialTheme.typography.bodySmall)
+   if(matches.any{it.distanceMetres!=null})Text(stringResource(R.string.route_air_distance_hint),style=MaterialTheme.typography.labelSmall)
    if(saving||searching)LinearProgressIndicator(Modifier.fillMaxWidth())
    if(saveError)Text(stringResource(R.string.route_saved_error),color=MaterialTheme.colorScheme.error)
    if(query.isBlank()&&saveMode==null){
@@ -189,14 +205,14 @@ internal class RoutingPreviewState {
    }
    OutlinedButton(onClick={center?.let{choose(it,mapPoint)}},enabled=center?.valid()==true&&!saving,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.route_use_center))}
    if(query.trim().length>=2&&!searching&&matches.isEmpty()){
-    Text(stringResource(if(searchFailed)R.string.route_search_error else R.string.route_no_places))
+    Text(stringResource(if(searchFailed)R.string.route_search_error else if(detailCountries.isEmpty()&&!filter.includesCities())R.string.route_search_pack_needed else R.string.route_no_places))
    }
    matches.forEach{place->
-    val type=when(place.kind){"PPLC"->stringResource(R.string.route_place_capital);"ADM3"->stringResource(R.string.route_place_municipality);"ADDRESS"->stringResource(R.string.route_place_address);"STREET"->stringResource(R.string.route_place_street);"POI"->stringResource(R.string.route_place_poi);else->stringResource(R.string.route_place_locality)}
+    val type=when(place.kind){"PPLC"->stringResource(R.string.route_place_capital);"ADM3","PPLA3"->stringResource(R.string.route_place_municipality);"ADDRESS"->stringResource(R.string.route_place_address);"STREET"->stringResource(R.string.route_place_street);"POI"->stringResource(R.string.route_place_poi);else->stringResource(R.string.route_place_locality)}
     Surface(shape=androidx.compose.foundation.shape.RoundedCornerShape(10.dp),color=MaterialTheme.colorScheme.surfaceVariant,modifier=Modifier.fillMaxWidth().clickable(enabled=!saving){choose(place.point,place.name+" · "+place.context)}){
      Row(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
       Column(Modifier.weight(1f)){
-       Text(place.name,style=MaterialTheme.typography.titleMedium)
+       Text(place.name,style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
        Text(place.context+" · "+type,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
       }
       place.distanceMetres?.let{d->Text(if(d<1000)stringResource(R.string.route_air_metres,d)else stringResource(R.string.route_air_km,d/1000.0),style=MaterialTheme.typography.labelSmall)}

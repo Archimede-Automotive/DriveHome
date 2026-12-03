@@ -7,3 +7,5 @@ Roadmap lock: user-requested refinements are recorded without skipping any main 
 0.4.14.2.1: user-authorized follow-up to 0.4.14.2 device feedback, route overview and saved-place UX. Next priority is still country packages and real offline address/POI catalog, before route options, guidance and other milestones.
 
 0.4.14.2.2: local OSM address/POI search and separate country data pack generation, manual explicit download/import for private releases. Validate real pack, coverage, performance and import before marking complete. Complete integrated national package flow, country detection and route preferences, turns, reroute and voice in this milestone.
+
+0.4.14.2.3: search filters and administrative context polish while national pack validation continues; integrated country downloads, country detection and route preferences remain open.

@@ -32,7 +32,7 @@ internal class ItalianSearchIndex(private val context: Context) {
                 }
             }
             SQLiteDatabase.openDatabase(temp.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
-                check(db.version == 2)
+                check(db.version == 3)
                 db.rawQuery("SELECT count(*) FROM place", null).use {
                     check(it.moveToFirst() && it.getInt(0) >= 1000)
                 }

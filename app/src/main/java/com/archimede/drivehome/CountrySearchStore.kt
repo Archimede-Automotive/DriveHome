@@ -107,7 +107,9 @@ internal class CountrySearchStore(private val context:Context) {
   }finally{cleanup()}
   true
  }.getOrDefault(false)
- @Synchronized fun search(query:String,origin:RoutePoint?):List<LocalPlace>{
+ @Synchronized fun search(query:String,origin:RoutePoint?,filter:DestinationFilter=DestinationFilter.ALL):List<LocalPlace>{
+  if(filter==DestinationFilter.CITIES)return emptyList()
+  val kindClause=when(filter){DestinationFilter.ADDRESSES->" AND p.kind IN ('ADDRESS','STREET')";DestinationFilter.PLACES->" AND p.kind='POI'";else->""}
   val expression=CountrySearchPolicy.expression(query)
   val exact=CountrySearchPolicy.expression(query,false)
   if(expression.isBlank())return emptyList()
@@ -121,7 +123,7 @@ internal class CountrySearchStore(private val context:Context) {
     val seen=mutableSetOf<Long>()
     for((rank,match) in listOf(exact,expression).distinct().withIndex()){
      val args=if(useOrigin==null)arrayOf(match) else arrayOf(match,useOrigin.lat.toString(),useOrigin.lat.toString(),useOrigin.lon.toString(),useOrigin.lon.toString(),cos(Math.toRadians(useOrigin.lat)).pow(2).toString())
-     db.rawQuery("SELECT p.id,p.kind,p.name,p.context,p.lat,p.lon FROM place_search JOIN place p ON p.id=place_search.docid WHERE place_search MATCH ? ORDER BY $order LIMIT 100",args).use{c->
+     db.rawQuery("SELECT p.id,p.kind,p.name,p.context,p.lat,p.lon FROM place_search JOIN place p ON p.id=place_search.docid WHERE place_search MATCH ?$kindClause ORDER BY $order LIMIT 100",args).use{c->
       while(c.moveToNext()){
        val point=RoutePoint(c.getDouble(4),c.getDouble(5))
        val id=c.getLong(0)

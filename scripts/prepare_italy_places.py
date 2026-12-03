@@ -65,6 +65,20 @@ with zipfile.ZipFile(io.BytesIO(data)) as archive:
         rows = [line.decode("utf-8").rstrip("\r\n").split("\t") for line in raw]
 regions = {r[10]: r[1] for r in rows if len(r) >= 19 and r[8] == "IT" and r[7] == "ADM1"}
 provinces = {(r[10], r[11]): r[1] for r in rows if len(r) >= 19 and r[8] == "IT" and r[7] == "ADM2"}
+# A populated place can share the full administrative key with its municipality.
+# Resolve only unambiguous ADM3 keys, never use nearest-city guessing.
+municipality_candidates = {}
+for r in rows:
+    if len(r) >= 19 and r[8] == "IT" and r[7] == "ADM3" and all(r[10:13]) and r[1].strip():
+        municipality_candidates.setdefault(tuple(r[10:13]), set()).add(r[1].strip())
+municipalities = {key: next(iter(names)) for key, names in municipality_candidates.items() if len(names) == 1}
+
+def short_province(value):
+    for prefix in ("Provincia di ", "Provincia del ", "Provincia della ", "Città metropolitana di "):
+        if value.startswith(prefix):
+            return value[len(prefix):]
+    return value
+
 with sqlite3.connect(db_path) as db:
     db.executescript("""
       CREATE TABLE place(id INTEGER PRIMARY KEY, name TEXT NOT NULL, context TEXT NOT NULL,
@@ -72,7 +86,7 @@ with sqlite3.connect(db_path) as db:
         priority INTEGER NOT NULL, admin_key TEXT NOT NULL);
       CREATE TABLE alias(id INTEGER PRIMARY KEY, place_id INTEGER NOT NULL, normalized TEXT NOT NULL);
       CREATE VIRTUAL TABLE alias_search USING fts4(normalized, tokenize=unicode61);
-      PRAGMA user_version=2;
+      PRAGMA user_version=3;
     """)
     places = 0
     aliases = 0
@@ -92,7 +106,11 @@ with sqlite3.connect(db_path) as db:
         name = r[1].strip()[:120]
         if r[7] == "PPLC" and "Roma" in [name, *r[3].split(",")]:
             name = "Roma"
-        context = ", ".join(dict.fromkeys(x for x in (provinces.get((r[10], r[11]), ""), regions.get(r[10], ""), "IT") if x))
+        municipality = municipalities.get(tuple(r[10:13]), "")
+        if municipality and normalize(municipality) == normalize(name):
+            municipality = ""
+        province = short_province(provinces.get((r[10], r[11]), ""))
+        context = ", ".join(dict.fromkeys(x for x in (municipality, province, regions.get(r[10], ""), "IT") if x))
         priority = 0 if r[7] == "PPLC" else 1 if r[7] in ("PPLA", "PPLA2", "PPLA3", "PPLA4") else 2 if r[7] == "ADM3" else 3
         admin_key = ".".join(r[10:13]) if all(r[10:13]) else ""
         db.execute("INSERT INTO place VALUES(?,?,?,?,?,?,?,?,?)", (identifier, name, context, r[7], lat, lon, pop, priority, admin_key))
