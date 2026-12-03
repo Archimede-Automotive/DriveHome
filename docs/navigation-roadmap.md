@@ -3,3 +3,5 @@
 Roadmap lock: user-requested refinements are recorded without skipping any main milestone. After 0.4.13, next main milestone is offline destination search, route calculation, rerouting and voice; then limits/fixed warnings; then optional live traffic. Routing data, engine licenses and geographic coverage require verification. Existing offline archive library is the baseline; no new parallel feature diversion without explicit request.
 
 0.4.14.2: Smart Search foundation: indexed Italian locality catalog and saved places. This is not completion of the requested national address/POI or package milestone. Next complete country packages, OSM address/civic/CAP/POI dataset and proximity search, then route preferences, turns, reroute and voice before 0.4.15.
+
+0.4.14.2.1: user-authorized follow-up to 0.4.14.2 device feedback, route overview and saved-place UX. Next priority is still country packages and real offline address/POI catalog, before route options, guidance and other milestones.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.14.2.1 — Route overview & saved places
+- Fit successful route in expanded offline map, separate full-route action and endpoint markers.
+- Saved-place cards, item-specific menus and named delete confirmation; explicit GPS save with confirmation and freshness checks.
+- Group equivalent administrative seat and municipality records only when names and full administration codes agree.
+- Address/POI catalog and country packages remain mandatory in the same milestone.
+
 ## 0.4.14.2 — Smart Search foundation
 - Bundled Italian SQLite FTS catalog with aliases, administrative context and capital ranking; existing imports and routing segments retained. Morocco still uses its manual index.
 - Local encrypted Casa/Lavoro and named saved destinations, select from search or map, edit/remove, no backup or automatic location history.

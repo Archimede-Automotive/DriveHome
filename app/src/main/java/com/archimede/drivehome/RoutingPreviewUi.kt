@@ -9,6 +9,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -27,7 +29,7 @@ internal class RoutingPreviewState {
  fun clear(){destination=null;destinationName="";route=null;failure=null}
 }
 
-@Composable internal fun RoutingPreviewControls(store:OfflineRoutingStore,state:RoutingPreviewState,fix:Location?,center:RoutePoint?,gpsEnabled:Boolean){
+@Composable internal fun RoutingPreviewControls(store:OfflineRoutingStore,state:RoutingPreviewState,fix:Location?,center:RoutePoint?,gpsEnabled:Boolean,onOverview:()->Unit){
  var dialog by remember{mutableStateOf(false)}
  var query by remember{mutableStateOf("")}
  var matches by remember{mutableStateOf<List<LocalPlace>>(emptyList())}
@@ -39,8 +41,12 @@ internal class RoutingPreviewState {
  var saving by remember{mutableStateOf(false)}
  var saveError by remember{mutableStateOf(false)}
  var savedLoaded by remember{mutableStateOf(false)}
+ var pendingGps by remember{mutableStateOf<RoutePoint?>(null)}
+ var pendingDelete by remember{mutableStateOf<Pair<String,String>?>(null)}
  val scope=rememberCoroutineScope()
  val mapPoint=stringResource(R.string.route_map_point)
+ val gpsPoint=stringResource(R.string.route_saved_current_label)
+ val notSet=stringResource(R.string.route_saved_not_set)
  val homeLabel=stringResource(R.string.route_saved_home)
  val workLabel=stringResource(R.string.route_saved_work)
  val addLabel=stringResource(R.string.route_saved_add)
@@ -95,7 +101,16 @@ internal class RoutingPreviewState {
   }
  }
  fun editSlot(id:String){saveMode=id;query="";favoriteName=if(id=="home"||id=="work"||id=="new")"" else saved.firstOrNull{it.id==id}?.label.orEmpty()}
- val from=fix?.takeIf{gpsEnabled&&it.hasAccuracy()&&it.accuracy<=100f&&(SystemClock.elapsedRealtimeNanos()-it.elapsedRealtimeNanos)/1_000_000L in 0..10_000L}?.let{RoutePoint(it.latitude,it.longitude)}
+ fun currentPoint():RoutePoint?=fix?.let{RoutePresentation.freshPoint(RoutePoint(it.latitude,it.longitude),(SystemClock.elapsedRealtimeNanos()-it.elapsedRealtimeNanos)/1_000_000L,if(it.hasAccuracy())it.accuracy else Float.NaN,gpsEnabled)}
+ // A GPS fix can expire even if no newer callback arrives.
+ var gpsReady by remember{mutableStateOf(false)}
+ LaunchedEffect(fix,gpsEnabled){
+  gpsReady=currentPoint()!=null
+  if(gpsReady&&fix!=null){
+   delay((10_001L-(SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L).coerceIn(0L,10_001L))
+   gpsReady=false
+  }
+ }
  Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(3.dp)){
   if(state.destination!=null){
    Text(state.destinationName.ifBlank{mapPoint},style=MaterialTheme.typography.titleSmall)
@@ -113,28 +128,40 @@ internal class RoutingPreviewState {
    OutlinedButton(onClick={query="";saveMode=null;dialog=true},enabled=!state.busy,modifier=Modifier.weight(1f)){Text(stringResource(R.string.route_destination))}
    if(state.destination!=null){
     Button(onClick={
-     val start=from;val end=state.destination
+     val start=currentPoint();val end=state.destination
      if(start!=null&&end!=null&&!state.busy){
       state.busy=true;state.failure=null;state.route=null
       scope.launch{
        try {
         val result=withContext(Dispatchers.Default){store.route(start,end)}
+        if(result.preview!=null)onOverview()
         state.route=result.preview;state.failure=result.failure
        }finally{state.busy=false}
       }
      }
-    },enabled=!state.busy&&from!=null,modifier=Modifier.weight(1f)){Text(stringResource(R.string.route_calculate))}
+    },enabled=!state.busy&&gpsReady,modifier=Modifier.weight(1f)){Text(stringResource(R.string.route_calculate))}
     TextButton(onClick={state.clear()},enabled=!state.busy){Text(stringResource(R.string.route_clear))}
    }
   }
-  if(state.destination!=null&&from==null)Text(stringResource(R.string.route_wait_gps),style=MaterialTheme.typography.labelSmall)
+  if(state.route!=null)OutlinedButton(onClick=onOverview,enabled=!state.busy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.route_overview))}
+  if(state.destination!=null&&!gpsReady)Text(stringResource(R.string.route_wait_gps),style=MaterialTheme.typography.labelSmall)
   Text(stringResource(R.string.route_preview_only),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
  }
- if(dialog)AlertDialog(onDismissRequest={if(!saving)dialog=false},title={Text(stringResource(R.string.route_smart_title))},text={
+ if(dialog&&pendingGps!=null){
+  AlertDialog(onDismissRequest={pendingGps=null},title={Text(stringResource(R.string.route_saved_current))},text={Text(stringResource(R.string.route_saved_current_confirm))},confirmButton={TextButton(onClick={
+   val point=pendingGps;pendingGps=null
+   if(point!=null&&saveMode!=null)choose(point,gpsPoint)
+  }){Text(stringResource(R.string.route_saved_confirm))}},dismissButton={TextButton(onClick={pendingGps=null}){Text(stringResource(android.R.string.cancel))}})
+ }else if(dialog&&pendingDelete!=null){
+  val entry=pendingDelete
+  AlertDialog(onDismissRequest={pendingDelete=null},title={Text(stringResource(R.string.route_saved_delete))},text={Text(stringResource(R.string.route_saved_delete_confirm,entry?.second.orEmpty()))},confirmButton={TextButton(onClick={pendingDelete=null;entry?.let{delete(it.first)}}){Text(stringResource(R.string.route_saved_delete))}},dismissButton={TextButton(onClick={pendingDelete=null}){Text(stringResource(android.R.string.cancel))}})
+ }else if(dialog)AlertDialog(onDismissRequest={if(!saving)dialog=false},title={Text(stringResource(R.string.route_smart_title))},text={
   Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
    if(saveMode!=null){
     val title=when(saveMode){"home"->homeLabel;"work"->workLabel;"new"->addLabel;else->saved.firstOrNull{it.id==saveMode}?.label?:addLabel}
     Text(stringResource(R.string.route_saved_select,title),style=MaterialTheme.typography.titleSmall)
+    FilledTonalButton(onClick={currentPoint()?.let{pendingGps=it}},enabled=gpsReady&&!saving&&savedLoaded,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(stringResource(R.string.route_saved_current))}
+    if(!gpsReady)Text(stringResource(R.string.route_wait_gps),style=MaterialTheme.typography.bodySmall)
     if(saveMode!="home"&&saveMode!="work")OutlinedTextField(value=favoriteName,onValueChange={favoriteName=it.take(80)},label={Text(stringResource(R.string.route_saved_name))},singleLine=true,modifier=Modifier.fillMaxWidth())
    }
    OutlinedTextField(value=query,onValueChange={query=it.take(120)},singleLine=true,label={Text(stringResource(R.string.route_city))},modifier=Modifier.fillMaxWidth(),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),enabled=!saving)
@@ -145,10 +172,10 @@ internal class RoutingPreviewState {
     Text(stringResource(R.string.route_saved_title),style=MaterialTheme.typography.titleSmall)
     for((id,title) in listOf("home" to homeLabel,"work" to workLabel)){
      val existing=saved.firstOrNull{it.id==id}
-     SavedPlaceRow(title,existing?.label,enabled=savedLoaded&&!saving,onChoose={if(existing==null)editSlot(id)else choose(existing.point,title+" · "+existing.label)},onEdit=existing?.let { { editSlot(id) } },onDelete=existing?.let { { delete(id) } })
+     SavedPlaceRow(title,existing?.label?:notSet,if(id=="home")R.drawable.ic_place_home else R.drawable.ic_place_work,enabled=savedLoaded&&!saving,onChoose={if(existing==null)editSlot(id)else choose(existing.point,title+" · "+existing.label)},onEdit=existing?.let { { editSlot(id) } },onDelete=existing?.let { { pendingDelete=id to title } })
     }
     for(place in saved.filter{it.id!="home"&&it.id!="work"}){
-     SavedPlaceRow(place.label,null,savedLoaded&&!saving,{choose(place.point,place.label)},{editSlot(place.id)},{delete(place.id)})
+     SavedPlaceRow(place.label,null,R.drawable.ic_place_star,savedLoaded&&!saving,{choose(place.point,place.label)},{editSlot(place.id)},{pendingDelete=place.id to place.label})
     }
     OutlinedButton(onClick={editSlot("new")},enabled=savedLoaded&&!saving,modifier=Modifier.fillMaxWidth()){Text(addLabel)}
    }
@@ -170,17 +197,26 @@ internal class RoutingPreviewState {
  },confirmButton={TextButton(onClick={if(saveMode!=null){saveMode=null;query=""}else dialog=false},enabled=!saving){Text(stringResource(android.R.string.cancel))}})
 }
 
-@Composable private fun SavedPlaceRow(title:String,subtitle:String?,enabled:Boolean,onChoose:()->Unit,onEdit:(()->Unit)?,onDelete:(()->Unit)?){
- Column(Modifier.fillMaxWidth()){
-  OutlinedButton(onClick=onChoose,enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){
-   Column(Modifier.fillMaxWidth()){
-    Text(title,style=MaterialTheme.typography.titleMedium)
-    if(subtitle!=null)Text(subtitle,style=MaterialTheme.typography.bodySmall)
+@Composable private fun SavedPlaceRow(title:String,subtitle:String?,iconId:Int,enabled:Boolean,onChoose:()->Unit,onEdit:(()->Unit)?,onDelete:(()->Unit)?){
+ var menu by remember{mutableStateOf(false)}
+ Card(modifier=Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)){
+  Row(Modifier.fillMaxWidth().padding(4.dp),verticalAlignment=Alignment.CenterVertically){
+   TextButton(onClick=onChoose,enabled=enabled,modifier=Modifier.weight(1f).heightIn(min=56.dp),contentPadding=PaddingValues(8.dp)){
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+     Icon(painterResource(iconId),contentDescription=null,modifier=Modifier.size(24.dp))
+     Column(Modifier.weight(1f)){
+      Text(title,style=MaterialTheme.typography.titleMedium)
+      if(subtitle!=null)Text(subtitle,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+     }
+    }
    }
-  }
-  if(onEdit!=null||onDelete!=null)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){
-   if(onEdit!=null)TextButton(onClick=onEdit,enabled=enabled){Text(stringResource(R.string.edit))}
-   if(onDelete!=null)TextButton(onClick=onDelete,enabled=enabled){Text(stringResource(R.string.route_saved_delete))}
+   if(onEdit!=null||onDelete!=null)Box{
+    IconButton(onClick={menu=true},enabled=enabled){Icon(painterResource(R.drawable.ic_place_more),contentDescription=stringResource(R.string.route_saved_manage,title))}
+    DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
+     if(onEdit!=null)DropdownMenuItem(text={Text(stringResource(R.string.edit))},onClick={menu=false;onEdit()})
+     if(onDelete!=null)DropdownMenuItem(text={Text(stringResource(R.string.route_saved_delete),color=MaterialTheme.colorScheme.error)},onClick={menu=false;onDelete()})
+    }
+   }
   }
  }
 }

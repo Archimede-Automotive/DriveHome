@@ -32,7 +32,7 @@ internal class ItalianSearchIndex(private val context: Context) {
                 }
             }
             SQLiteDatabase.openDatabase(temp.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
-                check(db.version == 1)
+                check(db.version == 2)
                 db.rawQuery("SELECT count(*) FROM place", null).use {
                     check(it.moveToFirst() && it.getInt(0) >= 1000)
                 }
@@ -49,9 +49,9 @@ internal class ItalianSearchIndex(private val context: Context) {
         val normalized = normalize(query)
         if (normalized.length < 2) return emptyList()
         val expression = normalized.split(" ").filter { it.isNotBlank() }.take(8).joinToString(" ") { "${it}*" }
-        return SQLiteDatabase.openDatabase(prepare().path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+        val results=SQLiteDatabase.openDatabase(prepare().path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
             db.rawQuery("""
-                SELECT p.id,p.name,p.context,p.kind,p.lat,p.lon,p.population
+                SELECT p.id,p.name,p.context,p.kind,p.lat,p.lon,p.population,p.admin_key
                 FROM alias_search s JOIN alias a ON a.id=s.docid JOIN place p ON p.id=a.place_id
                 WHERE alias_search MATCH ?
                 GROUP BY p.id
@@ -64,11 +64,12 @@ internal class ItalianSearchIndex(private val context: Context) {
                     while (cursor.moveToNext()) {
                         val point = RoutePoint(cursor.getDouble(4),cursor.getDouble(5))
                         if (point.valid()) add(LocalPlace(cursor.getString(1),"IT",point,cursor.getLong(6),
-                            cursor.getString(2),cursor.getString(3),cursor.getLong(0)))
+                            cursor.getString(2),cursor.getString(3),cursor.getLong(0),cursor.getString(7)))
                     }
                 }
             }
         }
+        return RoutePresentation.distinctPlaces(results)
     }
 
     companion object {

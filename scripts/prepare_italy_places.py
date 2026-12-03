@@ -69,10 +69,10 @@ with sqlite3.connect(db_path) as db:
     db.executescript("""
       CREATE TABLE place(id INTEGER PRIMARY KEY, name TEXT NOT NULL, context TEXT NOT NULL,
         kind TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, population INTEGER NOT NULL,
-        priority INTEGER NOT NULL);
+        priority INTEGER NOT NULL, admin_key TEXT NOT NULL);
       CREATE TABLE alias(id INTEGER PRIMARY KEY, place_id INTEGER NOT NULL, normalized TEXT NOT NULL);
       CREATE VIRTUAL TABLE alias_search USING fts4(normalized, tokenize=unicode61);
-      PRAGMA user_version=1;
+      PRAGMA user_version=2;
     """)
     places = 0
     aliases = 0
@@ -94,7 +94,8 @@ with sqlite3.connect(db_path) as db:
             name = "Roma"
         context = ", ".join(dict.fromkeys(x for x in (provinces.get((r[10], r[11]), ""), regions.get(r[10], ""), "IT") if x))
         priority = 0 if r[7] == "PPLC" else 1 if r[7] in ("PPLA", "PPLA2", "PPLA3", "PPLA4") else 2 if r[7] == "ADM3" else 3
-        db.execute("INSERT INTO place VALUES(?,?,?,?,?,?,?,?)", (identifier, name, context, r[7], lat, lon, pop, priority))
+        admin_key = ".".join(r[10:13]) if all(r[10:13]) else ""
+        db.execute("INSERT INTO place VALUES(?,?,?,?,?,?,?,?,?)", (identifier, name, context, r[7], lat, lon, pop, priority, admin_key))
         places += 1
         names = {normalize(v[:160]) for v in [name, r[2], *r[3].split(",")[:128]] if v.strip()}
         for alias in sorted(names):
