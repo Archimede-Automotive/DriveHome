@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.5 — GPS motion and offline navigator shortcut
+- Animate between measured fixes (bounded to 750 ms), synchronize marker and camera, suppress limited stationary jitter and prefer recent Google fixes with fallback.
+- Optional travel-direction orientation with reliable speed/bearing accuracy, north-up default.
+- Recognize installed Organic Maps store and web versions as external navigators.
+- No new permissions or network services. Internal offline routing, regional vector data, speed limits and traffic remain future work.
+
 ## 0.4.4 — Persistent navigation preferences and positioning
 - Persist map mode, GPS enablement, chosen location provider and preferred zoom; never store coordinates in preferences.
 - Optional Google Play Services location with explicit separate consent, recent fix and current request; Android/GNSS fallback.

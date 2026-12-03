@@ -92,6 +92,7 @@ class MainActivity : ComponentActivity() {
   var onlineMap by remember { mutableStateOf(prefs.getBoolean("online_map",false)) }
   var assistedGps by remember { mutableStateOf(prefs.getBoolean("assisted_gps",false)) }
   var googleGps by remember { mutableStateOf(prefs.getBoolean("google_gps",false)) }
+  var headingUp by remember { mutableStateOf(prefs.getBoolean("heading_up",false)) }
   var mapZoom by remember { mutableStateOf(prefs.getFloat("map_zoom",16f).coerceIn(2f,19f)) }
   var consent by remember { mutableIntStateOf(0) }
   val setGpsEnabled:(Boolean)->Unit={gpsEnabled=it;prefs.edit().putBoolean("gps_enabled",it).apply()}
@@ -169,13 +170,13 @@ class MainActivity : ComponentActivity() {
        0 -> {
         val pinned=apps.filter{it.id in favorites && it.id !in hidden}
         if(wide) Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-         OfflineNavigationPanel(Modifier.weight(1.25f).fillMaxHeight().padding(bottom=8.dp),navLabel,mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,assistedGps,googleGps,mapZoom,setMapZoom,mapSettings,pickMap){navigate(navigator)}
+         OfflineNavigationPanel(Modifier.weight(1.25f).fillMaxHeight().padding(bottom=8.dp),navLabel,mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,assistedGps,googleGps,headingUp,mapZoom,setMapZoom,mapSettings,pickMap){navigate(navigator)}
          LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)) {
           item { DatePanel(now) }; item { RadioPanel() }; item { FavoritePanel(pinned){favoriteOnly=true;page=1} }
          }
         } else LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=10.dp)) {
          item { DatePanel(now) }
-         item { OfflineNavigationPanel(Modifier.fillMaxWidth().height(286.dp),navLabel,mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,assistedGps,googleGps,mapZoom,setMapZoom,mapSettings,pickMap){navigate(navigator)} }
+         item { OfflineNavigationPanel(Modifier.fillMaxWidth().height(286.dp),navLabel,mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,assistedGps,googleGps,headingUp,mapZoom,setMapZoom,mapSettings,pickMap){navigate(navigator)} }
          item { RadioPanel() }
          item { FavoritePanel(pinned){favoriteOnly=true;page=1} }
         }
@@ -225,6 +226,10 @@ class MainActivity : ComponentActivity() {
         item { NavigatorChoice(stringResource(R.string.map_offline_mode),!onlineMap){setOnlineMap(false)} }
         item { NavigatorChoice(stringResource(R.string.map_online_mode),onlineMap){if(!onlineMap)consent=1} }
         item { Text(stringResource(R.string.online_disclosure),color=muted,style=MaterialTheme.typography.bodySmall) }
+        item { SectionTitle(R.string.map_orientation) }
+        item { NavigatorChoice(stringResource(R.string.north_up),!headingUp){headingUp=false;prefs.edit().putBoolean("heading_up",false).apply()} }
+        item { NavigatorChoice(stringResource(R.string.heading_up),headingUp){headingUp=true;prefs.edit().putBoolean("heading_up",true).apply()} }
+        item { Text(stringResource(R.string.heading_explanation),color=muted,style=MaterialTheme.typography.bodySmall) }
         item { SectionTitle(R.string.gps_provider) }
         item { NavigatorChoice(stringResource(R.string.gps_satellite_only),!assistedGps && !googleGps){setProvider(0)} }
         item { NavigatorChoice(stringResource(R.string.gps_assisted),assistedGps){if(!assistedGps)consent=2} }
@@ -239,7 +244,7 @@ class MainActivity : ComponentActivity() {
         item { SectionTitle(R.string.system) }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_HOME_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.default_home))} }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.android_settings))} }
-        item { Text("DriveHome 0.4.4",color=muted,style=MaterialTheme.typography.labelLarge) }
+        item { Text("DriveHome 0.4.5",color=muted,style=MaterialTheme.typography.labelLarge) }
        }
       }
      }

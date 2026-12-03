@@ -31,6 +31,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.MapLibreMap
@@ -76,7 +77,7 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
  return JSONObject().put("version",8).put("sources",sources).put("layers",layers).toString()
 }
 
-@Composable fun OfflineNavigationPanel(modifier:Modifier,label:String,store:OfflineMapStore,info:MapInfo?,revision:Int,busy:Boolean,error:Boolean,dark:Boolean,gpsEnabled:Boolean,setGps:(Boolean)->Unit,online:Boolean,assisted:Boolean,google:Boolean,preferredZoom:Float,onZoom:(Float)->Unit,openSettings:()->Unit,pick:()->Unit,navigate:()->Unit) {
+@Composable fun OfflineNavigationPanel(modifier:Modifier,label:String,store:OfflineMapStore,info:MapInfo?,revision:Int,busy:Boolean,error:Boolean,dark:Boolean,gpsEnabled:Boolean,setGps:(Boolean)->Unit,online:Boolean,assisted:Boolean,google:Boolean,headingUp:Boolean,preferredZoom:Float,onZoom:(Float)->Unit,openSettings:()->Unit,pick:()->Unit,navigate:()->Unit) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  var location by remember { mutableStateOf<Location?>(null) }
@@ -104,7 +105,8 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
    if(!foreground || !gpsEnabled || !value.hasAccuracy() || !value.accuracy.isFinite() || value.accuracy<=0f)return
    if(!LocationPolicy.usable(age(value),value.accuracy,cached))return
    val previous=location
-   if(previous!=null && value.elapsedRealtimeNanos<previous.elapsedRealtimeNanos)return
+   if(previous!=null && value.elapsedRealtimeNanos<=previous.elapsedRealtimeNanos)return
+   if(previous!=null && google && !MotionPolicy.acceptSource(googleFix,fromGoogle,age(previous),previous.accuracy,value.accuracy))return
    if(previous!=null && age(previous)<10_000L && value.accuracy>previous.accuracy*2 && age(value)>age(previous)-2000L)return
    location=Location(value);cachedFix=cached;googleFix=fromGoogle;status=R.string.gps_active
   }
@@ -161,7 +163,7 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
    }
    Box(Modifier.weight(1f).fillMaxWidth()) {
     key(revision,dark,info,online) {
-     LocalMap(Modifier.fillMaxSize(),store,info,dark,online,location,follow,recenter,preferredZoom,onZoom,{follow=false})
+     LocalMap(Modifier.fillMaxSize(),store,info,dark,online,location,follow,recenter,headingUp,preferredZoom,onZoom,{follow=false})
     }
     if(info==null && !online) Column(Modifier.align(Alignment.Center).padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally) {
      if(busy) CircularProgressIndicator(Modifier.size(26.dp))
@@ -188,7 +190,7 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
  }
 }
 
-@Composable private fun LocalMap(modifier:Modifier,store:OfflineMapStore,info:MapInfo?,dark:Boolean,online:Boolean,location:Location?,follow:Boolean,recenter:Int,preferredZoom:Float,onZoom:(Float)->Unit,onGesture:()->Unit) {
+@Composable private fun LocalMap(modifier:Modifier,store:OfflineMapStore,info:MapInfo?,dark:Boolean,online:Boolean,location:Location?,follow:Boolean,recenter:Int,headingUp:Boolean,preferredZoom:Float,onZoom:(Float)->Unit,onGesture:()->Unit) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentGesture by rememberUpdatedState(onGesture)
@@ -196,7 +198,10 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
  var map by remember { mutableStateOf<MapLibreMap?>(null) }
  var style by remember { mutableStateOf<Style?>(null) }
  var failed by remember { mutableStateOf(false) }
- var lastCameraFix by remember { mutableStateOf<Location?>(null) }
+ var rendered by remember { mutableStateOf<Location?>(null) }
+ var lastTarget by remember { mutableStateOf<Location?>(null) }
+ var lastFollow by remember { mutableStateOf(false) }
+ var lastHeadingMode by remember { mutableStateOf(false) }
  var lastRecenter by remember { mutableIntStateOf(-1) }
  val view=remember {
   MapLibre.getInstance(context)
@@ -241,25 +246,61 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
   }
   onDispose {disposed=true;lifecycle.removeObserver(observer);stop();view.onDestroy()}
  }
- LaunchedEffect(style,map,location,follow,recenter) {
+ LaunchedEffect(style,map,location,follow,recenter,headingUp) {
   val s=style ?: return@LaunchedEffect
+  val m=map ?: return@LaunchedEffect
   val l=location
-  val json=if(l==null) "{\"type\":\"FeatureCollection\",\"features\":[]}" else JSONObject().put("type","Feature").put("geometry",JSONObject().put("type","Point").put("coordinates",JSONArray().put(l.longitude).put(l.latitude))).put("properties",JSONObject()).toString()
-  s.getSourceAs<GeoJsonSource>("gps")?.setGeoJson(json)
-  s.getSourceAs<GeoJsonSource>("gps-accuracy")?.setGeoJson(accuracyGeoJson(l))
-  if(l==null){lastCameraFix=null;lastRecenter=-1}
-  if(l!=null && follow) {
-   val m=map ?: return@LaunchedEffect
-   val prior=lastCameraFix
-   val force=prior==null || lastRecenter!=recenter
-   if(force || (prior!=null && LocationPolicy.shouldMove(l.distanceTo(prior),(l.elapsedRealtimeNanos-prior.elapsedRealtimeNanos)/1_000_000L))) {
-    lastCameraFix=Location(l);lastRecenter=recenter
-    if(force){
-     val requestedZoom=if(recenter>0)max(15.0,preferredZoom.toDouble()) else preferredZoom.toDouble()
-     val zoom=requestedZoom.coerceAtMost(if(online)19.0 else (info?.maxZoom?.toDouble() ?: 16.0))
-     m.easeCamera(CameraUpdateFactory.newLatLngZoom(LatLng(l.latitude,l.longitude),zoom),450)
+  fun render(point:Location?) {
+   val json=if(point==null) "{\"type\":\"FeatureCollection\",\"features\":[]}" else JSONObject().put("type","Feature").put("geometry",JSONObject().put("type","Point").put("coordinates",JSONArray().put(point.longitude).put(point.latitude))).put("properties",JSONObject()).toString()
+   s.getSourceAs<GeoJsonSource>("gps")?.setGeoJson(json)
+   s.getSourceAs<GeoJsonSource>("gps-accuracy")?.setGeoJson(accuracyGeoJson(point))
+  }
+  if(l==null){
+   rendered=null;lastTarget=null;lastRecenter=-1;lastFollow=false
+   render(null)
+   return@LaunchedEffect
+  }
+  if(!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))return@LaunchedEffect
+  val old=rendered
+  val previousTarget=lastTarget
+  val recentering=follow && (!lastFollow || lastRecenter!=recenter || old==null)
+  val modeChanged=headingUp!=lastHeadingMode
+  lastFollow=follow;lastHeadingMode=headingUp;lastRecenter=recenter;lastTarget=Location(l)
+  val target=Location(l)
+  // Suppress only small stationary jitter. Accuracy and timestamps still come from the real fix.
+  if(old!=null && l.hasSpeed() && MotionPolicy.stationaryJitter(l.speed,old.distanceTo(l),l.accuracy)) {
+   target.latitude=old.latitude;target.longitude=old.longitude
+  }
+  val start=old ?: target
+  val cameraStart=m.cameraPosition
+  val requestedZoom=if(recenter>0)max(15.0,preferredZoom.toDouble()) else preferredZoom.toDouble()
+  val finalZoom=if(recentering)requestedZoom.coerceAtMost(if(online)19.0 else (info?.maxZoom?.toDouble() ?: 16.0)) else cameraStart.zoom
+  val bearing=if(!headingUp)0.0 else if(l.hasSpeed() && l.hasBearing() && l.hasBearingAccuracy() && MotionPolicy.reliableBearing(l.speed,l.bearingAccuracyDegrees))l.bearing.toDouble() else if(modeChanged)0.0 else cameraStart.bearing
+  val duration=if(old==null || recentering || modeChanged)0L else MotionPolicy.duration(previousTarget?.let{(l.elapsedRealtimeNanos-it.elapsedRealtimeNanos)/1_000_000L} ?: 1000L)
+  fun frame(f:Double) {
+   val point=Location(target).apply {
+    latitude=start.latitude+(target.latitude-start.latitude)*f
+    longitude=MotionPolicy.interpolateAngle(start.longitude,target.longitude,f)
+   }
+   rendered=point
+   render(point)
+   if(follow) {
+    val angle=MotionPolicy.interpolateAngle(cameraStart.bearing,bearing,f)
+    m.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(point.latitude,point.longitude)).zoom(finalZoom).bearing((angle+360.0)%360.0).tilt(cameraStart.tilt).build()))
+   }
+  }
+  if(duration==0L)frame(1.0)
+  else {
+   val begun=SystemClock.elapsedRealtimeNanos()
+   var lastFrame=0L
+   while(true) {
+    val now=withFrameNanos{it}
+    if(!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))break
+    val fraction=((now-begun)/1_000_000.0/duration).coerceIn(0.0,1.0)
+    if(fraction>=1.0 || now-lastFrame>=33_000_000L){
+     frame(fraction);lastFrame=now
     }
-    else m.easeCamera(CameraUpdateFactory.newLatLng(LatLng(l.latitude,l.longitude)),350)
+    if(fraction>=1.0)break
    }
   }
  }
