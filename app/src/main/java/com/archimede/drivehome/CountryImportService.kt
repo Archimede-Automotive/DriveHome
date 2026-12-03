@@ -107,12 +107,13 @@ class CountryImportService : Service() {
  }
  override fun onDestroy(){stop.set(true);super.onDestroy()}
  override fun onTimeout(startId:Int,fgiType:Int){stop.set(true);stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()}
- @android.annotation.SuppressLint("MissingPermission")
  private fun updateNotice(rows:Int,total:Int){
-  // Android 13+ can hide FGS notifications when the user has not granted notification access.
-  // Never request notification permission solely for importing local data.
-  if(android.os.Build.VERSION.SDK_INT<33||checkSelfPermission("android.permission.POST_NOTIFICATIONS")==android.content.pm.PackageManager.PERMISSION_GRANTED)
+  // Android 13+: keep the required foreground service notification but do not
+  // issue separate notification updates without the notification permission.
+  // The Settings progress display is independent of notification updates.
+  if(android.os.Build.VERSION.SDK_INT<33){
    runCatching{manager.notify(NOTIFICATION,notice(rows,total))}
+  }
  }
  private fun notice(rows:Int,total:Int):Notification{
   val open=PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
