@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,17 +34,7 @@ import kotlinx.coroutines.delay
 @Composable internal fun VehicleInstrumentStrip(
  fix:Location?,gpsEnabled:Boolean,showSpeed:Boolean,showRpm:Boolean,dark:Boolean,modifier:Modifier=Modifier
 ) {
- var expired by remember(fix,gpsEnabled,showSpeed){mutableStateOf(false)}
- LaunchedEffect(fix,gpsEnabled,showSpeed) {
-  if(fix!=null && gpsEnabled && showSpeed){
-   val age=(SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L
-   delay((InstrumentPolicy.SPEED_MAX_AGE_MS-age).coerceIn(0L,InstrumentPolicy.SPEED_MAX_AGE_MS))
-   expired=true
-  }
- }
- val speed=if(!expired && gpsEnabled && showSpeed && fix!=null && fix.hasSpeed())
-  InstrumentPolicy.speedKmh(fix.speed,(SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,if(fix.hasSpeedAccuracy())fix.speedAccuracyMetersPerSecond else null)
- else null
+ val speed=rememberGpsSpeed(fix,gpsEnabled && showSpeed)
  val muted=MaterialTheme.colorScheme.onSurfaceVariant
  val ink=MaterialTheme.colorScheme.onSurface
  val accent=MaterialTheme.colorScheme.primary
@@ -85,6 +76,35 @@ import kotlinx.coroutines.delay
     }
     Text(stringResource(R.string.rpm_unavailable),color=muted,style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
    }
+  }
+ }
+}
+
+/** Shared expiry and quality policy for both compact overlay and Home instrument. */
+@Composable private fun rememberGpsSpeed(fix:Location?,enabled:Boolean):Int? {
+ var expired by remember(fix,enabled){mutableStateOf(false)}
+ LaunchedEffect(fix,enabled) {
+  if(fix!=null && enabled){
+   val age=(SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L
+   delay((InstrumentPolicy.SPEED_MAX_AGE_MS-age).coerceIn(0L,InstrumentPolicy.SPEED_MAX_AGE_MS))
+   expired=true
+  }
+ }
+ return if(!expired && enabled && fix!=null && fix.hasSpeed())
+  InstrumentPolicy.speedKmh(fix.speed,(SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,if(fix.hasSpeedAccuracy())fix.speedAccuracyMetersPerSecond else null)
+ else null
+
+}
+@Composable internal fun CompactGpsSpeed(fix:Location?,gpsEnabled:Boolean,modifier:Modifier=Modifier) {
+ val speed=rememberGpsSpeed(fix,gpsEnabled)
+ Surface(modifier=modifier,shape=RoundedCornerShape(14.dp),
+  color=MaterialTheme.colorScheme.surface,
+  border=androidx.compose.foundation.BorderStroke(1.dp,MaterialTheme.colorScheme.primary.copy(alpha=0.5f)),
+  shadowElevation=3.dp) {
+  Column(Modifier.widthIn(min=72.dp).padding(horizontal=10.dp,vertical=6.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+   Text(speed?.toString()?:"—",style=TextStyle(fontSize=32.sp,lineHeight=34.sp,fontWeight=FontWeight.Bold,fontFeatureSettings="tnum"),color=MaterialTheme.colorScheme.onSurface,maxLines=1)
+   Text("km/h",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+   Text(stringResource(R.string.speed_gps_short),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
   }
  }
 }

@@ -56,9 +56,10 @@ private fun initialCenter(p:MapPosition):LatLng {
  return LatLng(Math.toDegrees(atan(sinh(PI*(1-2*(p.y+.5)/n)))),(p.x+.5)/n*360-180)
 }
 
-@Composable fun OfflineNavigationPanel(modifier:Modifier,archives:List<LocalMapArchive>,revision:Int,busy:Boolean,error:Boolean,dark:Boolean,gpsEnabled:Boolean,setGps:(Boolean)->Unit,online:Boolean,googleMap:Boolean,assisted:Boolean,google:Boolean,headingUp:Boolean,autoZoom:Boolean,perspective:Boolean,showSpeed:Boolean,showRpm:Boolean,expanded:Boolean,onExpand:()->Unit,pick:()->Unit) {
+@Composable fun OfflineNavigationPanel(modifier:Modifier,archives:List<LocalMapArchive>,revision:Int,busy:Boolean,error:Boolean,dark:Boolean,gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,online:Boolean,googleMap:Boolean,assisted:Boolean,google:Boolean,headingUp:Boolean,autoZoom:Boolean,perspective:Boolean,showSpeed:Boolean,showRpm:Boolean,expanded:Boolean,onExpand:()->Unit,pick:()->Unit) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
+ val currentSolarFix by rememberUpdatedState(onSolarFix)
  var location by remember { mutableStateOf<Location?>(null) }
  var status by remember { mutableIntStateOf(R.string.gps_off) }
  var follow by remember { mutableStateOf(gpsEnabled) }
@@ -66,6 +67,7 @@ private fun initialCenter(p:MapPosition):LatLng {
  var googleFix by remember { mutableStateOf(false) }
  var recenter by remember { mutableIntStateOf(0) }
  var outsideCoverage by remember(archives,online,googleMap) { mutableStateOf(false) }
+ var rememberedCamera by remember(archives,online,googleMap) { mutableStateOf<CameraPosition?>(null) }
  val permissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
   val granted=result[Manifest.permission.ACCESS_FINE_LOCATION]==true
   setGps(granted);follow=granted
@@ -89,6 +91,7 @@ private fun initialCenter(p:MapPosition):LatLng {
    if(previous!=null && google && !MotionPolicy.acceptSource(googleFix,fromGoogle,age(previous),previous.accuracy,value.accuracy))return
    if(previous!=null && age(previous)<10_000L && value.accuracy>previous.accuracy*2 && age(value)>age(previous)-2000L)return
    location=Location(value);cachedFix=cached;googleFix=fromGoogle;status=R.string.gps_active
+   currentSolarFix(value)
   }
   val listener=object:LocationListener {
    override fun onLocationChanged(value:Location) { accept(value) }
@@ -137,13 +140,13 @@ private fun initialCenter(p:MapPosition):LatLng {
 
  Card(modifier,shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
   Column(Modifier.fillMaxSize().padding(6.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-   if(showSpeed || showRpm) VehicleInstrumentStrip(location,gpsEnabled,showSpeed,showRpm,dark,Modifier.fillMaxWidth())
+   if(!expanded && (showSpeed || showRpm)) VehicleInstrumentStrip(location,gpsEnabled,showSpeed,showRpm,dark,Modifier.fillMaxWidth())
    Box(Modifier.weight(1f).fillMaxWidth()) {
     if(googleMap) {
      GoogleHomeMap(Modifier.fillMaxSize(),dark,location,follow,recenter,headingUp,autoZoom,perspective){follow=false}
     } else {
      key(revision,dark,archives,online) {
-      LocalMap(Modifier.fillMaxSize(),archives,dark,online,location,follow,recenter,headingUp,autoZoom,perspective,{outsideCoverage=it},{follow=false})
+      LocalMap(Modifier.fillMaxSize(),archives,dark,online,location,follow,recenter,headingUp,autoZoom,perspective,rememberedCamera,{rememberedCamera=it},{outsideCoverage=it},{follow=false})
      }
      if(archives.isEmpty() && !online) Column(Modifier.align(Alignment.Center).padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally) {
       if(busy) CircularProgressIndicator(Modifier.size(26.dp))
@@ -151,6 +154,7 @@ private fun initialCenter(p:MapPosition):LatLng {
       if(error) Text(stringResource(R.string.map_invalid),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.labelSmall)
      }
     }
+    if(expanded && showSpeed) CompactGpsSpeed(location,gpsEnabled,Modifier.align(Alignment.TopStart).padding(10.dp))
    }
    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
     Column(Modifier.weight(1f)) {
@@ -176,11 +180,12 @@ private fun initialCenter(p:MapPosition):LatLng {
  }
 }
 
-@Composable private fun LocalMap(modifier:Modifier,archives:List<LocalMapArchive>,dark:Boolean,online:Boolean,location:Location?,follow:Boolean,recenter:Int,headingUp:Boolean,autoZoom:Boolean,perspective:Boolean,onCoverage:(Boolean)->Unit,onGesture:()->Unit) {
+@Composable private fun LocalMap(modifier:Modifier,archives:List<LocalMapArchive>,dark:Boolean,online:Boolean,location:Location?,follow:Boolean,recenter:Int,headingUp:Boolean,autoZoom:Boolean,perspective:Boolean,initialCamera:CameraPosition?,onCamera:(CameraPosition)->Unit,onCoverage:(Boolean)->Unit,onGesture:()->Unit) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentGesture by rememberUpdatedState(onGesture)
  val currentCoverage by rememberUpdatedState(onCoverage)
+ val currentCamera by rememberUpdatedState(onCamera)
  val vectors=archives.filter{it.info.format=="pbf"}
  val detailMaps=if(vectors.isNotEmpty())vectors else archives
  val overview=detailMaps.firstOrNull()?.info
@@ -218,8 +223,10 @@ private fun initialCenter(p:MapPosition):LatLng {
      if(reason==MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE){currentGesture()}
     }
     val center=if(online)LatLng(42.5,12.5) else overview?.let{initialCenter(it.initial)} ?: LatLng(0.0,0.0)
-    m.moveCamera(CameraUpdateFactory.newLatLngZoom(center,if(online)5.0 else overview?.initial?.zoom?.toDouble() ?: 1.0))
+    if(initialCamera!=null)m.moveCamera(CameraUpdateFactory.newCameraPosition(initialCamera))
+    else m.moveCamera(CameraUpdateFactory.newLatLngZoom(center,if(online)5.0 else overview?.initial?.zoom?.toDouble() ?: 1.0))
     m.addOnCameraIdleListener {
+     currentCamera(m.cameraPosition)
      val target=m.cameraPosition.target
      currentCoverage(!online && target!=null && OfflineCoverage.outsideKnownBounds(detailMaps.map{it.info.bounds},target.latitude,target.longitude))
     }

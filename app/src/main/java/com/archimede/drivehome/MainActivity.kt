@@ -12,6 +12,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import java.time.ZonedDateTime
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.Dispatchers
@@ -107,7 +110,9 @@ class MainActivity : ComponentActivity() {
   var vehicleInfo by remember { mutableStateOf(false) }
   var expanded by rememberSaveable { mutableStateOf(false) }
   var consent by remember { mutableIntStateOf(0) }
-  val setGpsEnabled:(Boolean)->Unit={gpsEnabled=it;prefs.edit().putBoolean("gps_enabled",it).apply()}
+  var solarDay by remember { mutableStateOf<SolarDay?>(null) }
+  var solarMinute by remember { mutableLongStateOf(Long.MIN_VALUE) }
+  val setGpsEnabled:(Boolean)->Unit={gpsEnabled=it;if(!it){solarDay=null;solarMinute=Long.MIN_VALUE};prefs.edit().putBoolean("gps_enabled",it).apply()}
   val setHomeMap:(String)->Unit={id->homeMap=id;prefs.edit().putString("home_map_provider",id).apply()}
   val selectHomeMap:(String)->Unit={id->
    when {
@@ -178,15 +183,25 @@ class MainActivity : ComponentActivity() {
    lifecycle.addObserver(observer)
    onDispose {downloadCancel.set(true);lifecycle.removeObserver(observer)}
   }
-  var now by remember { mutableStateOf(LocalDateTime.now()) }
-  LaunchedEffect(Unit) { while(true) { now=LocalDateTime.now(); delay(1000) } }
-  val dark=darkAt(mode,now.hour)
-  val accent=if(dark) Color(0xFFF06470) else Color(0xFFB91C30)
+  var zonedNow by remember { mutableStateOf(ZonedDateTime.now()) }
+  LaunchedEffect(Unit) { while(true) { zonedNow=ZonedDateTime.now(); delay(1000) } }
+  val now=zonedNow.toLocalDateTime()
+  val validSolar=solarDay?.takeIf{gpsEnabled && it.matches(zonedNow)}
+  val updateSolar:(android.location.Location)->Unit={fix->
+   val instant=ZonedDateTime.now()
+   val minute=instant.toEpochSecond()/60L
+   if(gpsEnabled && (solarMinute!=minute || solarDay?.matches(instant)!=true)){
+    solarMinute=minute
+    solarDay=SolarTheme.calculate(instant,fix.latitude,fix.longitude)
+   }
+  }
+  val dark=SolarTheme.dark(mode,zonedNow,validSolar)
+  val accent by animateColorAsState(if(dark) Color(0xFFF06470) else Color(0xFFB91C30),animationSpec=tween(220),label="accent")
   val ink=if(dark) Color(0xFFF1F1F4) else Color(0xFF202126)
   val muted=if(dark) Color(0xFFB7B9BE) else Color(0xFF555961)
   val panel=if(dark) Color(0xFF1B1C20) else Color.White
   val bg=if(dark) Color(0xFF0E0E10) else Color(0xFFECEEF0)
-  val tint=if(dark) Color(0xFF49232A) else Color(0xFFF8DDE1)
+  val tint by animateColorAsState(if(dark) Color(0xFF49232A) else Color(0xFFF8DDE1),animationSpec=tween(220),label="tint")
   val colors=if(dark) darkColorScheme(primary=accent,onPrimary=Color(0xFF161014),secondary=muted,secondaryContainer=tint,onSecondaryContainer=accent,background=bg,onBackground=ink,surface=panel,onSurface=ink,onSurfaceVariant=muted,outline=Color(0xFF777981)) else lightColorScheme(primary=accent,onPrimary=Color.White,secondary=muted,secondaryContainer=tint,onSecondaryContainer=accent,background=bg,onBackground=ink,surface=panel,onSurface=ink,onSurfaceVariant=muted,outline=Color(0xFF777981))
   SideEffect {
    WindowCompat.getInsetsController(window,window.decorView).apply {
@@ -235,14 +250,14 @@ class MainActivity : ComponentActivity() {
       key(page) { when(page) {
        0 -> {
         if(expanded) {
-         OfflineNavigationPanel(Modifier.fillMaxSize(),archives,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,perspective,false,false,true,{expanded=false},pickMap)
+         OfflineNavigationPanel(Modifier.fillMaxSize(),archives,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,updateSolar,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,perspective,showSpeed,false,true,{expanded=false},pickMap)
         } else if(wide) Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-         OfflineNavigationPanel(Modifier.weight(1.25f).fillMaxHeight().padding(bottom=8.dp),archives,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,perspective,showSpeed && hasInstrumentSpace,showRpm && hasInstrumentSpace,false,{expanded=true},pickMap)
+         OfflineNavigationPanel(Modifier.weight(1.25f).fillMaxHeight().padding(bottom=8.dp),archives,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,updateSolar,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,perspective,showSpeed && hasInstrumentSpace,showRpm && hasInstrumentSpace,false,{expanded=true},pickMap)
          LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)) {
           item { RadioPanel() }; item { QuickActions(quickNavigate,quickMusic,quickPhone,quickVehicle) }
          }
         } else LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=4.dp)) {
-         item { OfflineNavigationPanel(Modifier.fillMaxWidth().height(portraitMapHeight),archives,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,perspective,showSpeed,showRpm,false,{expanded=true},pickMap) }
+         item { OfflineNavigationPanel(Modifier.fillMaxWidth().height(portraitMapHeight),archives,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,updateSolar,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,perspective,showSpeed,showRpm,false,{expanded=true},pickMap) }
          item { RadioPanel() }
          item { QuickActions(quickNavigate,quickMusic,quickPhone,quickVehicle) }
         }
@@ -291,6 +306,19 @@ class MainActivity : ComponentActivity() {
           Row(Modifier.fillMaxWidth().clickable { mode=option; prefs.edit().putString("theme",mode.name).apply() }.padding(4.dp),verticalAlignment=Alignment.CenterVertically) {
            RadioButton(selected=mode==option,onClick={mode=option;prefs.edit().putString("theme",mode.name).apply()})
            Text(stringResource(when(option){ThemeMode.AUTOMATIC->R.string.automatic;ThemeMode.LIGHT->R.string.light;ThemeMode.DARK->R.string.dark}))
+          }
+         }
+        }
+        if(mode==ThemeMode.AUTOMATIC) item {
+         val solar=validSolar
+         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+          Text(stringResource(if(solar!=null)R.string.solar_active else R.string.solar_fallback),color=muted,style=MaterialTheme.typography.bodySmall)
+          if(solar!=null) {
+           val fmt=DateTimeFormatter.ofPattern("HH:mm")
+           val rise=solar.sunrise?.atZone(solar.zone)?.format(fmt) ?: "—"
+           val set=solar.sunset?.atZone(solar.zone)?.format(fmt) ?: "—"
+           Text(stringResource(R.string.solar_times,rise,set),color=ink,style=MaterialTheme.typography.bodyMedium)
+           if(solar.transitions.isEmpty())Text(stringResource(if(solar.startsLight)R.string.solar_polar_day else R.string.solar_polar_night),color=muted,style=MaterialTheme.typography.bodySmall)
           }
          }
         }
@@ -366,7 +394,7 @@ class MainActivity : ComponentActivity() {
         item { SectionTitle(R.string.system) }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_HOME_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.default_home))} }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.android_settings))} }
-        item { Text("DriveHome 0.4.12",color=muted,style=MaterialTheme.typography.labelLarge) }
+        item { Text("DriveHome 0.4.13",color=muted,style=MaterialTheme.typography.labelLarge) }
        }
       }
      }

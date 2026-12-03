@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.13 — Solar Theme and Navigation HUD
+- Automatic day/night theme from approximate local sunrise/sunset calculated offline using existing foreground GPS fixes; daily derived schedule in RAM, fixed 07–19 fallback, manual themes unchanged.
+- Estimated sunrise/sunset displayed in Settings; accent/tint animate briefly while map and contrast-critical colors switch together.
+- Compact GPS speed overlay in expanded map, respecting the existing visibility and freshness policy. Retain map camera in memory during MapLibre theme reload.
+- Navigation polish only: all installed map archives and provider preferences preserved; next milestone is offline address search and routing.
+
 ## 0.4.12 — Unified Offline Maps
 - Load all existing local archives in a single map style, no country selector or redownload. GPS and gestures use the same local map.
 - Read archive bounds and indicate when the viewport center is outside all known detailed map bounds; bounds are approximate, not a guarantee of actual coverage.
