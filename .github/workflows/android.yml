@@ -86,7 +86,7 @@ jobs:
           trap 'rm -f "$RUNNER_TEMP/drivehome.jks"' EXIT
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/drivehome.jks"
           version=$(sed -nE 's/.*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts)
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+){0,2}$ ]]
           tools="$ANDROID_HOME/build-tools/35.0.0"
           "$tools/apksigner" sign --ks "$RUNNER_TEMP/drivehome.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "DriveHome-$version-test.apk" apk/app-debug.apk
           "$tools/apksigner" verify --verbose --print-certs "DriveHome-$version-test.apk" | tee "$RUNNER_TEMP/drivehome-cert.txt"
