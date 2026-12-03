@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.10 — Regional Offline Maps
+- Local PMTiles v3 vector archive import (Protomaps v4 / OpenMapTiles) plus existing MBTiles support; bounded metadata validation, 8 GB maximum subject to free space, atomic replacement.
+- Offline road hierarchy, town/street labels using bundled verified Latin glyphs, day/night colors and actual building-height extrusion where available. Overzoom vector tiles to z19.
+- Show imported archive name, schema, size and max zoom in Settings. Explicit external link to map provider; no automatic download or bundled regional data.
+- Sport Edition unchanged. Routing still unavailable; no new permissions or runtime network services.
+
 ## 0.4.9 — Sport Edition
 - Portrait-first sporty instrument strip, angular accent graphics, compact header and DriveWave player, larger map area, perspective toggle on compatible maps.
 - Home favorites replaced by Navigate, Music, Phone and Vehicle quick actions; favorites retained in Apps.

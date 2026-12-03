@@ -13,7 +13,7 @@ import java.nio.file.StandardCopyOption
 import kotlin.math.*
 
 data class MapPosition(val zoom:Int,val x:Int,val y:Int)
-data class MapInfo(val initial:MapPosition,val minZoom:Int,val maxZoom:Int,val attribution:String,val format:String="png")
+data class MapInfo(val initial:MapPosition,val minZoom:Int,val maxZoom:Int,val attribution:String,val format:String="png",val archive:String="mbtiles",val schema:String="openmaptiles",val layers:Set<String> = emptySet(),val name:String="",val bytes:Long=0L)
 fun tmsRow(zoom:Int,y:Int):Int = (1 shl zoom)-1-y
 fun mapPosition(lon:Double,lat:Double,zoom:Int):MapPosition {
  val n=1 shl zoom
@@ -30,7 +30,9 @@ fun zoomMap(p:MapPosition,target:Int):MapPosition {
  return MapPosition(target,((p.x+.5)*n/old).toInt().coerceIn(0,n-1),((p.y+.5)*n/old).toInt().coerceIn(0,n-1))
 }
 class OfflineMapStore(private val context:Context) {
- val file=File(context.filesDir,"offline-map.mbtiles")
+ private val legacy=File(context.filesDir,"offline-map.mbtiles")
+ private val archive=File(context.filesDir,"offline-map.archive")
+ val file:File get()=if(archive.isFile)archive else legacy
  private fun db(f:File)=SQLiteDatabase.openDatabase(f.path,null,SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS)
  @Synchronized fun importFile(uri:Uri):Boolean {
   val temp=File(context.filesDir,"offline-map-import.tmp")
@@ -38,26 +40,26 @@ class OfflineMapStore(private val context:Context) {
    context.contentResolver.openInputStream(uri)?.use { input ->
     temp.outputStream().use { out ->
      val buffer=ByteArray(65536);var total=0L
-     while(true) { val n=input.read(buffer);if(n<0)break;total+=n;require(total<=256L*1024*1024);out.write(buffer,0,n) }
+     while(true) { val n=input.read(buffer);if(n<0)break;total+=n;require(total<=8L*1024*1024*1024);require(context.filesDir.usableSpace>=64L*1024*1024+n);out.write(buffer,0,n) }
     }
    } ?: return false
    require(readInfo(temp)!=null)
-   Files.move(temp.toPath(),file.toPath(),StandardCopyOption.REPLACE_EXISTING)
+   Files.move(temp.toPath(),archive.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING)
+   legacy.delete()
    true
   } catch(_:Exception){false} finally {temp.delete()}
  }
- @Synchronized fun remove(){file.delete()}
+ @Synchronized fun remove(){legacy.delete();archive.delete()}
  @Synchronized fun info():MapInfo?=readInfo(file)
  private fun readInfo(f:File):MapInfo?=runCatching {
   if(!f.isFile)return null
+  if(PmtilesHeader.hasMagic(f))return readPmtilesInfo(f)
   db(f).use { d ->
    fun meta(key:String):String?=d.rawQuery("SELECT value FROM metadata WHERE name=? LIMIT 1",arrayOf(key)).use{if(it.moveToFirst())it.getString(0) else null}
    val format=meta("format")?.lowercase() ?: error("Missing format")
    require(format in setOf("png","jpg","jpeg","webp","pbf"))
-   if(format=="pbf") {
-    val layers=org.json.JSONObject(meta("json") ?: "{}").optJSONArray("vector_layers") ?: error("Missing vector schema")
-    require((0 until layers.length()).any{layers.optJSONObject(it)?.optString("id")=="transportation"})
-   }
+   val layers=if(format=="pbf") vectorLayers(org.json.JSONObject(meta("json") ?: "{}")) else emptySet()
+   val schema=if(format=="pbf") vectorSchema(layers) else "raster"
    val z=d.rawQuery("SELECT MIN(zoom_level), MAX(zoom_level) FROM tiles",null).use{require(it.moveToFirst()&&!it.isNull(0));it.getInt(0) to it.getInt(1)}
    require(z.first in 0..20 && z.second in z.first..20)
    val center=meta("center")?.split(",")?.mapNotNull{it.toDoubleOrNull()}
@@ -68,11 +70,11 @@ class OfflineMapStore(private val context:Context) {
     val y=tmsRow(z.first,((it.getLong(2)+it.getLong(3))/2).coerceIn(0L,n.toLong()).toInt())
     MapPosition(z.first,x,y)
    }
-   MapInfo(initial,z.first,z.second,meta("attribution")?.take(250).orEmpty().replace(Regex("<[^>]*>"),""),format)
+   MapInfo(initial,z.first,z.second,cleanAttribution(meta("attribution").orEmpty()),format,"mbtiles",schema,layers,meta("name").orEmpty().take(80),f.length())
   }
  }.getOrNull()
  @Synchronized fun render(p:MapPosition,background:Int):Bitmap?=runCatching {
-  if(!file.isFile)return null
+  if(!file.isFile || PmtilesHeader.hasMagic(file))return null
   val out=Bitmap.createBitmap(768,768,Bitmap.Config.ARGB_8888)
   val canvas=Canvas(out);canvas.drawColor(background)
   var count=0
@@ -92,4 +94,23 @@ class OfflineMapStore(private val context:Context) {
   }
   if(count==0){out.recycle();null}else out
  }.getOrNull()
+}
+
+private fun cleanAttribution(value:String)=value.replace(Regex("<[^>]*>"),"").take(250)
+private fun vectorLayers(meta:org.json.JSONObject):Set<String> {
+ val layers=meta.optJSONArray("vector_layers") ?: error("Missing vector schema")
+ require(layers.length() in 1..128)
+ return (0 until layers.length()).mapNotNull{layers.optJSONObject(it)?.optString("id")?.takeIf{v->v.isNotBlank()}}.toSet()
+}
+private fun vectorSchema(layers:Set<String>):String=when{
+ "roads" in layers && "places" in layers -> "protomaps"
+ "transportation" in layers -> "openmaptiles"
+ else -> error("Unsupported vector schema")
+}
+private fun readPmtilesInfo(f:File):MapInfo{
+ val h=PmtilesHeader.read(f)
+ val meta=org.json.JSONObject(h.metadata)
+ val layers=vectorLayers(meta)
+ val schema=vectorSchema(layers)
+ return MapInfo(mapPosition(h.centerLon,h.centerLat,h.centerZoom),h.minZoom,h.maxZoom,cleanAttribution(meta.optString("attribution")),"pbf","pmtiles",schema,layers,meta.optString("name").take(80),f.length())
 }

@@ -56,35 +56,6 @@ private fun initialCenter(p:MapPosition):LatLng {
  return LatLng(Math.toDegrees(atan(sinh(PI*(1-2*(p.y+.5)/n)))),(p.x+.5)/n*360-180)
 }
 
-private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
- val sources=JSONObject()
- val layers=JSONArray()
- fun layer(id:String,type:String,paint:JSONObject,sourceLayer:String?=null,source:String?=null) {
-  val obj=JSONObject().put("id",id).put("type",type).put("paint",paint)
-  if(source!=null)obj.put("source",source)
-  if(sourceLayer!=null)obj.put("source-layer",sourceLayer)
-  layers.put(obj)
- }
- fun paint(key:String,value:Any)=JSONObject().put(key,value)
- layer("base","background",paint("background-color",if(dark)"#22292e" else "#e9e7df"))
- if(path!=null && info!=null) {
-  val vector=info.format=="pbf"
-  sources.put("local",JSONObject().put("type",if(vector)"vector" else "raster").put("url","mbtiles://"+path).put("minzoom",info.minZoom).put("maxzoom",info.maxZoom).put("attribution",info.attribution.ifBlank{if(vector)"© OpenStreetMap contributors" else "Imported map"}).apply{if(!vector)put("tileSize",256)})
-  if(vector) {
-   layer("land","fill",paint("fill-color",if(dark)"#29372e" else "#d7e5cd"),"landcover","local")
-   layer("water","fill",paint("fill-color",if(dark)"#28465e" else "#a5cfe3"),"water","local")
-   layer("building","fill",paint("fill-color",if(dark)"#43474b" else "#d4c9bf"),"building","local")
-   layer("road-edge","line",JSONObject().put("line-color",if(dark)"#101519" else "#b1a99e").put("line-width",5),"transportation","local")
-   layer("road","line",JSONObject().put("line-color",if(dark)"#c2bbb0" else "#ffffff").put("line-width",3),"transportation","local")
-  } else layer("raster","raster",JSONObject().put("raster-opacity",1.0),source="local")
- }
- sources.put("gps-accuracy",JSONObject().put("type","geojson").put("data",JSONObject().put("type","FeatureCollection").put("features",JSONArray())))
- layer("gps-accuracy","fill",JSONObject().put("fill-color","#3b91ef").put("fill-opacity",0.18),source="gps-accuracy")
- sources.put("gps",JSONObject().put("type","geojson").put("data",JSONObject().put("type","FeatureCollection").put("features",JSONArray())))
- layer("position","circle",JSONObject().put("circle-radius",8).put("circle-color","#3b91ef").put("circle-stroke-color","#ffffff").put("circle-stroke-width",2),source="gps")
- return JSONObject().put("version",8).put("sources",sources).put("layers",layers).toString()
-}
-
 @Composable fun OfflineNavigationPanel(modifier:Modifier,store:OfflineMapStore,info:MapInfo?,revision:Int,busy:Boolean,error:Boolean,dark:Boolean,gpsEnabled:Boolean,setGps:(Boolean)->Unit,online:Boolean,googleMap:Boolean,assisted:Boolean,google:Boolean,headingUp:Boolean,autoZoom:Boolean,perspective:Boolean,showSpeed:Boolean,showRpm:Boolean,expanded:Boolean,onExpand:()->Unit,pick:()->Unit) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
@@ -241,7 +212,7 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
      if(reason==MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE){currentGesture()}
     }
     m.moveCamera(CameraUpdateFactory.newLatLngZoom(if(online)LatLng(42.5,12.5)else info?.let{initialCenter(it.initial)} ?: LatLng(0.0,0.0),if(online)5.0 else info?.initial?.zoom?.toDouble() ?: 1.0))
-    val builder=if(online)Style.Builder().fromUri(if(dark)"https://tiles.openfreemap.org/styles/fiord" else "https://tiles.openfreemap.org/styles/liberty") else Style.Builder().fromJson(localStyle(if(info!=null)store.file.absolutePath else null,info,dark))
+    val builder=if(online)Style.Builder().fromUri(if(dark)"https://tiles.openfreemap.org/styles/fiord" else "https://tiles.openfreemap.org/styles/liberty") else Style.Builder().fromJson(offlineStyle(if(info!=null)store.file.absolutePath else null,info,dark))
     m.setStyle(builder) { s->
      if(!disposed) {
       if(online) {
@@ -299,7 +270,7 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
   val start=old ?: target
   val cameraStart=m.cameraPosition
   val desiredZoom=MotionPolicy.navigationZoom(if(l.hasSpeed())l.speed else null,autoZoom)
-  val zoomLimit=if(online)19.0 else (info?.maxZoom?.toDouble() ?: 16.0)
+  val zoomLimit=if(online || info?.format=="pbf")19.0 else (info?.maxZoom?.toDouble() ?: 16.0)
   val finalZoom=if(recentering || (autoZoom && follow))desiredZoom.coerceAtMost(zoomLimit) else cameraStart.zoom
   val targetTilt=if(perspective && (online || info?.format=="pbf"))35.0 else 0.0
   val oldDirection=renderedBearing

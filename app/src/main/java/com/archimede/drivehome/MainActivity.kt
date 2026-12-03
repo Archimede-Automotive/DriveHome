@@ -283,13 +283,15 @@ class MainActivity : ComponentActivity() {
         if(gpsEnabled) item { OutlinedButton(onClick={setGpsEnabled(false)},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.gps_disable))} }
         item { SectionTitle(R.string.offline_map) }
         item { Text(stringResource(R.string.map_privacy),color=muted) }
+        mapInfo?.let { info -> item { Text(stringResource(R.string.map_installed,info.name.ifBlank{info.archive.uppercase(java.util.Locale.ROOT)},info.schema,info.bytes/1048576L,info.maxZoom),color=muted) } }
+        item { TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("https://maps.protomaps.com/")))}){Text(stringResource(R.string.map_get_data))} }
         item { OutlinedButton(onClick=pickMap,enabled=!mapBusy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.import_map))} }
         if(mapInfo!=null) item { OutlinedButton(onClick={ mapBusy=true;scope.launch { withContext(Dispatchers.IO){mapStore.remove()};mapRevision++;mapBusy=false } },enabled=!mapBusy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.remove_map))} }
         if(mapError) item { Text(stringResource(R.string.map_invalid),color=accent) }
         item { SectionTitle(R.string.system) }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_HOME_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.default_home))} }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.android_settings))} }
-        item { Text("DriveHome 0.4.9",color=muted,style=MaterialTheme.typography.labelLarge) }
+        item { Text("DriveHome 0.4.10",color=muted,style=MaterialTheme.typography.labelLarge) }
        }
       }
      }
