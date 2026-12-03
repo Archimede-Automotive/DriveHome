@@ -2,7 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id(
 android {
  namespace = "com.archimede.drivehome"
  compileSdk = 35
- defaultConfig { applicationId = "com.archimede.drivehome"; minSdk = 26; targetSdk = 35; versionCode = 8; versionName = "0.4.3" }
+ defaultConfig { applicationId = "com.archimede.drivehome"; minSdk = 26; targetSdk = 35; versionCode = 9; versionName = "0.4.4" }
  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
  kotlinOptions { jvmTarget = "17" }
  buildFeatures { compose = true }
@@ -16,5 +16,6 @@ dependencies {
  implementation("androidx.media3:media3-session:1.5.1")
  implementation("org.maplibre.gl:android-sdk:11.11.0")
  implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+ implementation("com.google.android.gms:play-services-location:21.3.0")
  testImplementation("junit:junit:4.13.2")
 }

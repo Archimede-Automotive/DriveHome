@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.4 — Persistent navigation preferences and positioning
+- Persist map mode, GPS enablement, chosen location provider and preferred zoom; never store coordinates in preferences.
+- Optional Google Play Services location with explicit separate consent, recent fix and current request; Android/GNSS fallback.
+- GPS accuracy circle, compact controls below map, map settings in Settings, taller map, Fiord night style, transparent logo.
+- Foreground only, cancel location requests on pause, advertising/activity permissions blocked. Device performance and network behavior not yet verified.
+
 ## 0.4.3 — Optional online street maps and faster positioning
 - OpenFreeMap Liberty/Dark with explicit in-app disclosure, disabled by default; local MBTiles retained.
 - Optional Android fused location provider (API 31+, when available), satellite fallback, recent bounded-age fix, accuracy display, throttled camera movement.

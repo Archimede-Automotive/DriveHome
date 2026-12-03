@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -37,6 +38,7 @@ import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.PropertyFactory
 import kotlin.math.*
 
@@ -67,23 +69,22 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
    layer("road","line",JSONObject().put("line-color",if(dark)"#c2bbb0" else "#ffffff").put("line-width",3),"transportation","local")
   } else layer("raster","raster",JSONObject().put("raster-opacity",1.0),source="local")
  }
+ sources.put("gps-accuracy",JSONObject().put("type","geojson").put("data",JSONObject().put("type","FeatureCollection").put("features",JSONArray())))
+ layer("gps-accuracy","fill",JSONObject().put("fill-color","#3b91ef").put("fill-opacity",0.18),source="gps-accuracy")
  sources.put("gps",JSONObject().put("type","geojson").put("data",JSONObject().put("type","FeatureCollection").put("features",JSONArray())))
  layer("position","circle",JSONObject().put("circle-radius",8).put("circle-color","#3b91ef").put("circle-stroke-color","#ffffff").put("circle-stroke-width",2),source="gps")
  return JSONObject().put("version",8).put("sources",sources).put("layers",layers).toString()
 }
 
-@Composable fun OfflineNavigationPanel(modifier:Modifier,label:String,store:OfflineMapStore,info:MapInfo?,revision:Int,busy:Boolean,error:Boolean,dark:Boolean,gpsEnabled:Boolean,setGps:(Boolean)->Unit,online:Boolean,setOnline:(Boolean)->Unit,assisted:Boolean,setAssisted:(Boolean)->Unit,pick:()->Unit,navigate:()->Unit) {
+@Composable fun OfflineNavigationPanel(modifier:Modifier,label:String,store:OfflineMapStore,info:MapInfo?,revision:Int,busy:Boolean,error:Boolean,dark:Boolean,gpsEnabled:Boolean,setGps:(Boolean)->Unit,online:Boolean,assisted:Boolean,google:Boolean,preferredZoom:Float,onZoom:(Float)->Unit,openSettings:()->Unit,pick:()->Unit,navigate:()->Unit) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  var location by remember { mutableStateOf<Location?>(null) }
  var status by remember { mutableIntStateOf(R.string.gps_off) }
- var follow by remember { mutableStateOf(false) }
- var onlineConsent by remember { mutableStateOf(false) }
- var assistedConsent by remember { mutableStateOf(false) }
+ var follow by remember { mutableStateOf(gpsEnabled) }
  var cachedFix by remember { mutableStateOf(false) }
+ var googleFix by remember { mutableStateOf(false) }
  var recenter by remember { mutableIntStateOf(0) }
- if(onlineConsent) AlertDialog(onDismissRequest={onlineConsent=false},title={Text(stringResource(R.string.map_online_mode))},text={Text(stringResource(R.string.online_disclosure))},confirmButton={TextButton(onClick={onlineConsent=false;setOnline(true)}){Text(stringResource(R.string.consent_enable))}},dismissButton={TextButton(onClick={onlineConsent=false}){Text(stringResource(android.R.string.cancel))}})
- if(assistedConsent) AlertDialog(onDismissRequest={assistedConsent=false},title={Text(stringResource(R.string.gps_assisted))},text={Text(stringResource(R.string.assisted_disclosure))},confirmButton={TextButton(onClick={assistedConsent=false;setAssisted(true)}){Text(stringResource(R.string.consent_enable))}},dismissButton={TextButton(onClick={assistedConsent=false}){Text(stringResource(android.R.string.cancel))}})
  val permissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
   val granted=result[Manifest.permission.ACCESS_FINE_LOCATION]==true
   setGps(granted);follow=granted
@@ -93,17 +94,19 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
   if(ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED) {setGps(true);follow=true}
   else permissions.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION))
  }
- DisposableEffect(gpsEnabled,assisted,lifecycle) {
+ DisposableEffect(gpsEnabled,assisted,google,lifecycle) {
   val manager=context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
   var listening=false
   var foreground=false
+  var googleSession:GooglePositionSession?=null
   fun age(value:Location):Long=(SystemClock.elapsedRealtimeNanos()-value.elapsedRealtimeNanos)/1_000_000L
-  fun accept(value:Location,cached:Boolean=false) {
+  fun accept(value:Location,cached:Boolean=false,fromGoogle:Boolean=false) {
    if(!foreground || !gpsEnabled || !value.hasAccuracy() || !value.accuracy.isFinite() || value.accuracy<=0f)return
    if(!LocationPolicy.usable(age(value),value.accuracy,cached))return
    val previous=location
+   if(previous!=null && value.elapsedRealtimeNanos<previous.elapsedRealtimeNanos)return
    if(previous!=null && age(previous)<10_000L && value.accuracy>previous.accuracy*2 && age(value)>age(previous)-2000L)return
-   location=Location(value);cachedFix=cached;status=R.string.gps_active
+   location=Location(value);cachedFix=cached;googleFix=fromGoogle;status=R.string.gps_active
   }
   val listener=object:LocationListener {
    override fun onLocationChanged(value:Location) { accept(value) }
@@ -112,14 +115,14 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
    override fun onProviderEnabled(provider:String) {if(location==null)status=R.string.gps_wait}
    override fun onProviderDisabled(provider:String) {if(location==null)status=R.string.gps_unavailable}
   }
-  fun stop() {foreground=false;if(listening)runCatching{manager.removeUpdates(listener)};listening=false;location=null;cachedFix=false}
+  fun stop() {foreground=false;googleSession?.stop();googleSession=null;if(listening)runCatching{manager.removeUpdates(listener)};listening=false;location=null;cachedFix=false;googleFix=false}
   fun start() {
-   if(!gpsEnabled || listening)return
+   if(!gpsEnabled || foreground)return
    if(ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED) {status=R.string.gps_precise_required;return}
    foreground=true
    status=R.string.gps_wait
    val providers=buildList {
-    if(assisted && Build.VERSION.SDK_INT>=31 && manager.allProviders.contains(LocationManager.FUSED_PROVIDER))add(LocationManager.FUSED_PROVIDER)
+    if((assisted || google) && Build.VERSION.SDK_INT>=31 && manager.allProviders.contains(LocationManager.FUSED_PROVIDER))add(LocationManager.FUSED_PROVIDER)
     add(LocationManager.GPS_PROVIDER)
    }
    for(provider in providers) {
@@ -130,7 +133,11 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
      listening=true
     } catch(_:SecurityException){status=R.string.gps_precise_required} catch(_:IllegalArgumentException){ }
    }
-   if(!listening){foreground=false;if(location==null)status=R.string.gps_unavailable}
+   if(google) {
+    val session=GooglePositionSession(context) { value,cached -> accept(value,cached,true) }
+    if(session.start())googleSession=session
+   }
+   if(!listening && googleSession==null){foreground=false;if(location==null)status=R.string.gps_unavailable}
   }
   val observer=LifecycleEventObserver { _,event -> when(event) {Lifecycle.Event.ON_RESUME->start();Lifecycle.Event.ON_PAUSE,Lifecycle.Event.ON_STOP->stop();else->Unit} }
   lifecycle.addObserver(observer)
@@ -142,7 +149,7 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
   val fix=location
   if(gpsEnabled && fix!=null) {
    kotlinx.coroutines.delay((30_000L-(SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L).coerceIn(0L,30_000L))
-   if(location===fix){location=null;cachedFix=false;status=R.string.gps_wait}
+   if(location===fix){location=null;cachedFix=false;googleFix=false;status=R.string.gps_wait}
   }
  }
 
@@ -154,38 +161,38 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
    }
    Box(Modifier.weight(1f).fillMaxWidth()) {
     key(revision,dark,info,online) {
-     LocalMap(Modifier.fillMaxSize(),store,info,dark,online,location,follow,recenter,{follow=false})
-    }
-    FilledTonalButton(onClick={if(online)setOnline(false)else onlineConsent=true},modifier=Modifier.align(Alignment.TopStart).padding(4.dp),contentPadding=PaddingValues(horizontal=12.dp,vertical=0.dp)) {
-     Text(stringResource(if(online)R.string.map_online_mode else R.string.map_offline_mode))
-    }
-    if(Build.VERSION.SDK_INT>=31 && gpsEnabled) FilledTonalButton(onClick={if(assisted)setAssisted(false)else assistedConsent=true},modifier=Modifier.align(Alignment.TopEnd).padding(4.dp),contentPadding=PaddingValues(horizontal=8.dp,vertical=0.dp)) {
-     Text(stringResource(if(assisted)R.string.gps_satellite_only else R.string.gps_assisted),style=MaterialTheme.typography.labelSmall)
+     LocalMap(Modifier.fillMaxSize(),store,info,dark,online,location,follow,recenter,preferredZoom,onZoom,{follow=false})
     }
     if(info==null && !online) Column(Modifier.align(Alignment.Center).padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally) {
      if(busy) CircularProgressIndicator(Modifier.size(26.dp))
      else FilledTonalButton(onClick=pick){Text(stringResource(R.string.import_map))}
      if(error) Text(stringResource(R.string.map_invalid),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.labelSmall)
     }
-    Row(Modifier.align(Alignment.BottomEnd).padding(4.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-     if(gpsEnabled) FilledTonalButton(onClick={setGps(false);follow=false}) {Text(stringResource(R.string.gps_off))}
-     FilledTonalButton(onClick={if(gpsEnabled){follow=true;recenter++}else startGps()}){Text(stringResource(if(gpsEnabled)R.string.gps_center else R.string.gps_enable))}
-    }
    }
-   Row(verticalAlignment=Alignment.CenterVertically) {
-    val fix=location
-    val description=if(fix!=null)stringResource(if(cachedFix) R.string.gps_cached_accuracy else R.string.gps_accuracy,fix.accuracy.roundToInt()) else stringResource(status)
-    Text(description,modifier=Modifier.weight(1f),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.weight(1f)) {
+     val fix=location
+     val description=if(fix!=null)stringResource(if(cachedFix) R.string.gps_cached_accuracy else R.string.gps_accuracy,fix.accuracy.roundToInt()) else stringResource(status)
+     Text(description,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+     Text(stringResource(if(online)R.string.map_online_mode else R.string.map_offline_mode)+(if(googleFix)" · Google" else ""),style=MaterialTheme.typography.labelSmall)
+    }
+    if(gpsEnabled) IconButton(onClick={setGps(false);follow=false}) {Icon(painterResource(R.drawable.ic_gps_power),contentDescription=stringResource(R.string.gps_disable))}
+    FilledTonalIconButton(onClick={
+     if(gpsEnabled && ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED){follow=true;recenter++}
+     else startGps()
+    }) {Icon(painterResource(R.drawable.ic_locate),contentDescription=stringResource(if(gpsEnabled)R.string.gps_center else R.string.gps_enable))}
+    IconButton(onClick=openSettings){Icon(painterResource(R.drawable.ic_map_settings),contentDescription=stringResource(R.string.map_settings))}
    }
    Text(if(online)"© OpenStreetMap · OpenFreeMap · OpenMapTiles" else if(info==null)stringResource(R.string.map_empty) else info.attribution.ifBlank{if(info.format=="pbf")"© OpenStreetMap contributors" else stringResource(R.string.map_source)},maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelSmall)
   }
  }
 }
 
-@Composable private fun LocalMap(modifier:Modifier,store:OfflineMapStore,info:MapInfo?,dark:Boolean,online:Boolean,location:Location?,follow:Boolean,recenter:Int,onGesture:()->Unit) {
+@Composable private fun LocalMap(modifier:Modifier,store:OfflineMapStore,info:MapInfo?,dark:Boolean,online:Boolean,location:Location?,follow:Boolean,recenter:Int,preferredZoom:Float,onZoom:(Float)->Unit,onGesture:()->Unit) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentGesture by rememberUpdatedState(onGesture)
+ val currentOnZoom by rememberUpdatedState(onZoom)
  var map by remember { mutableStateOf<MapLibreMap?>(null) }
  var style by remember { mutableStateOf<Style?>(null) }
  var failed by remember { mutableStateOf(false) }
@@ -212,12 +219,18 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
   view.getMapAsync { m ->
    if(!disposed) {
     map=m
-    m.addOnCameraMoveStartedListener { reason -> if(reason==MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE)currentGesture() }
+    var gesture=false
+    m.addOnCameraMoveStartedListener { reason ->
+     if(reason==MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE){gesture=true;currentGesture()}
+    }
+    m.addOnCameraIdleListener { if(gesture){gesture=false;currentOnZoom(m.cameraPosition.zoom.toFloat())} }
     m.moveCamera(CameraUpdateFactory.newLatLngZoom(if(online)LatLng(42.5,12.5)else info?.let{initialCenter(it.initial)} ?: LatLng(0.0,0.0),if(online)5.0 else info?.initial?.zoom?.toDouble() ?: 1.0))
-    val builder=if(online)Style.Builder().fromUri(if(dark)"https://tiles.openfreemap.org/styles/dark" else "https://tiles.openfreemap.org/styles/liberty") else Style.Builder().fromJson(localStyle(if(info!=null)store.file.absolutePath else null,info,dark))
+    val builder=if(online)Style.Builder().fromUri(if(dark)"https://tiles.openfreemap.org/styles/fiord" else "https://tiles.openfreemap.org/styles/liberty") else Style.Builder().fromJson(localStyle(if(info!=null)store.file.absolutePath else null,info,dark))
     m.setStyle(builder) { s->
      if(!disposed) {
       if(online) {
+       s.addSource(GeoJsonSource("gps-accuracy","{\"type\":\"FeatureCollection\",\"features\":[]}"))
+       s.addLayer(FillLayer("drivehome-accuracy","gps-accuracy").withProperties(PropertyFactory.fillColor(android.graphics.Color.rgb(59,145,239)),PropertyFactory.fillOpacity(0.18f)))
        s.addSource(GeoJsonSource("gps","{\"type\":\"FeatureCollection\",\"features\":[]}"))
        s.addLayer(CircleLayer("drivehome-position","gps").withProperties(PropertyFactory.circleRadius(8f),PropertyFactory.circleColor(android.graphics.Color.rgb(59,145,239)),PropertyFactory.circleStrokeColor(android.graphics.Color.WHITE),PropertyFactory.circleStrokeWidth(2f)))
       }
@@ -233,6 +246,7 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
   val l=location
   val json=if(l==null) "{\"type\":\"FeatureCollection\",\"features\":[]}" else JSONObject().put("type","Feature").put("geometry",JSONObject().put("type","Point").put("coordinates",JSONArray().put(l.longitude).put(l.latitude))).put("properties",JSONObject()).toString()
   s.getSourceAs<GeoJsonSource>("gps")?.setGeoJson(json)
+  s.getSourceAs<GeoJsonSource>("gps-accuracy")?.setGeoJson(accuracyGeoJson(l))
   if(l==null){lastCameraFix=null;lastRecenter=-1}
   if(l!=null && follow) {
    val m=map ?: return@LaunchedEffect
@@ -240,7 +254,10 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
    val force=prior==null || lastRecenter!=recenter
    if(force || (prior!=null && LocationPolicy.shouldMove(l.distanceTo(prior),(l.elapsedRealtimeNanos-prior.elapsedRealtimeNanos)/1_000_000L))) {
     lastCameraFix=Location(l);lastRecenter=recenter
-    if(force)m.easeCamera(CameraUpdateFactory.newLatLngZoom(LatLng(l.latitude,l.longitude),max(15.0,m.cameraPosition.zoom)),450)
+    if(force){
+     val zoom=max(15.0,preferredZoom.toDouble()).coerceAtMost(if(online)19.0 else (info?.maxZoom?.toDouble() ?: 16.0))
+     m.easeCamera(CameraUpdateFactory.newLatLngZoom(LatLng(l.latitude,l.longitude),zoom),450)
+    }
     else m.easeCamera(CameraUpdateFactory.newLatLng(LatLng(l.latitude,l.longitude)),350)
    }
   }
@@ -249,4 +266,19 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
   AndroidView(factory={view},modifier=Modifier.fillMaxSize())
   if(failed) Text(stringResource(R.string.map_render_failed),modifier=Modifier.align(Alignment.Center),color=MaterialTheme.colorScheme.error)
  }
+}
+
+private fun accuracyGeoJson(location:Location?):String {
+ if(location==null || !location.hasAccuracy())return "{\"type\":\"FeatureCollection\",\"features\":[]}"
+ val radius=location.accuracy.toDouble()/6371000.0
+ val latitude=Math.toRadians(location.latitude)
+ val longitude=Math.toRadians(location.longitude)
+ val ring=JSONArray()
+ for(i in 0..48) {
+  val theta=2*PI*(i%48)/48
+  val lat=asin((sin(latitude)*cos(radius)+cos(latitude)*sin(radius)*cos(theta)).coerceIn(-1.0,1.0))
+  val lon=longitude+atan2(sin(theta)*sin(radius)*cos(latitude),cos(radius)-sin(latitude)*sin(lat))
+  ring.put(JSONArray().put(Math.toDegrees(lon)).put(Math.toDegrees(lat)))
+ }
+ return JSONObject().put("type","Feature").put("properties",JSONObject()).put("geometry",JSONObject().put("type","Polygon").put("coordinates",JSONArray().put(ring))).toString()
 }

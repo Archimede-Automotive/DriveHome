@@ -88,9 +88,21 @@ class MainActivity : ComponentActivity() {
   val mapStore=remember { OfflineMapStore(this) }
   var mapRevision by remember { mutableIntStateOf(0) }
   var mapBusy by remember { mutableStateOf(false) }
-  var gpsEnabled by rememberSaveable { mutableStateOf(false) }
-  var onlineMap by rememberSaveable { mutableStateOf(false) }
-  var assistedGps by rememberSaveable { mutableStateOf(false) }
+  var gpsEnabled by remember { mutableStateOf(prefs.getBoolean("gps_enabled",false)) }
+  var onlineMap by remember { mutableStateOf(prefs.getBoolean("online_map",false)) }
+  var assistedGps by remember { mutableStateOf(prefs.getBoolean("assisted_gps",false)) }
+  var googleGps by remember { mutableStateOf(prefs.getBoolean("google_gps",false)) }
+  var mapZoom by remember { mutableStateOf(prefs.getFloat("map_zoom",16f).coerceIn(2f,19f)) }
+  var consent by remember { mutableIntStateOf(0) }
+  val setGpsEnabled:(Boolean)->Unit={gpsEnabled=it;prefs.edit().putBoolean("gps_enabled",it).apply()}
+  val setOnlineMap:(Boolean)->Unit={onlineMap=it;prefs.edit().putBoolean("online_map",it).apply()}
+  val setProvider:(Int)->Unit={ provider ->
+   assistedGps=provider==1;googleGps=provider==2
+   prefs.edit().putBoolean("assisted_gps",assistedGps).putBoolean("google_gps",googleGps).apply()
+  }
+  val setMapZoom:(Float)->Unit={value->if(value.isFinite()){mapZoom=value.coerceIn(2f,19f);prefs.edit().putFloat("map_zoom",mapZoom).apply()}}
+  val mapSettings:()->Unit={page=2}
+
   var favoriteOnly by rememberSaveable { mutableStateOf(false) }
   var mapError by remember { mutableStateOf(false) }
   val scope=rememberCoroutineScope()
@@ -138,6 +150,12 @@ class MainActivity : ComponentActivity() {
   }
   BackHandler(page!=0) { page=0 }
   MaterialTheme(colorScheme=colors) {
+   if(consent!=0) AlertDialog(
+    onDismissRequest={consent=0},
+    title={Text(stringResource(when(consent){1->R.string.map_online_mode;2->R.string.gps_assisted;else->R.string.gps_google}))},
+    text={Text(stringResource(when(consent){1->R.string.online_disclosure;2->R.string.assisted_disclosure;else->R.string.google_disclosure}))},
+    confirmButton={TextButton(onClick={when(consent){1->setOnlineMap(true);2->setProvider(1);3->setProvider(2)};consent=0}){Text(stringResource(R.string.consent_enable))}},
+    dismissButton={TextButton(onClick={consent=0}){Text(stringResource(android.R.string.cancel))}})
    Surface(Modifier.fillMaxSize(),color=bg) {
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal=14.dp)) {
      Row(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -151,13 +169,13 @@ class MainActivity : ComponentActivity() {
        0 -> {
         val pinned=apps.filter{it.id in favorites && it.id !in hidden}
         if(wide) Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-         OfflineNavigationPanel(Modifier.weight(1.25f).fillMaxHeight().padding(bottom=8.dp),navLabel,mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,{gpsEnabled=it},onlineMap,{onlineMap=it},assistedGps,{assistedGps=it},pickMap){navigate(navigator)}
+         OfflineNavigationPanel(Modifier.weight(1.25f).fillMaxHeight().padding(bottom=8.dp),navLabel,mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,assistedGps,googleGps,mapZoom,setMapZoom,mapSettings,pickMap){navigate(navigator)}
          LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)) {
           item { DatePanel(now) }; item { RadioPanel() }; item { FavoritePanel(pinned){favoriteOnly=true;page=1} }
          }
         } else LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=10.dp)) {
          item { DatePanel(now) }
-         item { OfflineNavigationPanel(Modifier.fillMaxWidth().height(252.dp),navLabel,mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,{gpsEnabled=it},onlineMap,{onlineMap=it},assistedGps,{assistedGps=it},pickMap){navigate(navigator)} }
+         item { OfflineNavigationPanel(Modifier.fillMaxWidth().height(286.dp),navLabel,mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,assistedGps,googleGps,mapZoom,setMapZoom,mapSettings,pickMap){navigate(navigator)} }
          item { RadioPanel() }
          item { FavoritePanel(pinned){favoriteOnly=true;page=1} }
         }
@@ -204,12 +222,16 @@ class MainActivity : ComponentActivity() {
          }
         }
         item { SectionTitle(R.string.map_settings) }
-        item { Text(stringResource(R.string.online_disclosure),color=muted) }
-        if(onlineMap) item { OutlinedButton(onClick={onlineMap=false},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.map_offline_mode))} }
-        if(assistedGps) item { OutlinedButton(onClick={assistedGps=false},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.gps_satellite_only))} }
+        item { NavigatorChoice(stringResource(R.string.map_offline_mode),!onlineMap){setOnlineMap(false)} }
+        item { NavigatorChoice(stringResource(R.string.map_online_mode),onlineMap){if(!onlineMap)consent=1} }
+        item { Text(stringResource(R.string.online_disclosure),color=muted,style=MaterialTheme.typography.bodySmall) }
+        item { SectionTitle(R.string.gps_provider) }
+        item { NavigatorChoice(stringResource(R.string.gps_satellite_only),!assistedGps && !googleGps){setProvider(0)} }
+        item { NavigatorChoice(stringResource(R.string.gps_assisted),assistedGps){if(!assistedGps)consent=2} }
+        item { NavigatorChoice(stringResource(R.string.gps_google),googleGps){if(!googleGps)consent=3} }
+        item { Text(stringResource(R.string.gps_privacy),color=muted,style=MaterialTheme.typography.bodySmall) }
+        if(gpsEnabled) item { OutlinedButton(onClick={setGpsEnabled(false)},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.gps_disable))} }
         item { SectionTitle(R.string.offline_map) }
-        item { Text(stringResource(R.string.gps_privacy),color=muted) }
-        if(gpsEnabled) item { OutlinedButton(onClick={gpsEnabled=false},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.gps_off))} }
         item { Text(stringResource(R.string.map_privacy),color=muted) }
         item { OutlinedButton(onClick=pickMap,enabled=!mapBusy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.import_map))} }
         if(mapInfo!=null) item { OutlinedButton(onClick={ mapBusy=true;scope.launch { withContext(Dispatchers.IO){mapStore.remove()};mapRevision++;mapBusy=false } },enabled=!mapBusy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.remove_map))} }
@@ -217,7 +239,7 @@ class MainActivity : ComponentActivity() {
         item { SectionTitle(R.string.system) }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_HOME_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.default_home))} }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.android_settings))} }
-        item { Text("DriveHome 0.4.3",color=muted,style=MaterialTheme.typography.labelLarge) }
+        item { Text("DriveHome 0.4.4",color=muted,style=MaterialTheme.typography.labelLarge) }
        }
       }
      }
