@@ -40,6 +40,14 @@ import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.FillLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.expressions.Expression
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
 import org.maplibre.android.style.layers.PropertyFactory
 import kotlin.math.*
 
@@ -77,7 +85,7 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
  return JSONObject().put("version",8).put("sources",sources).put("layers",layers).toString()
 }
 
-@Composable fun OfflineNavigationPanel(modifier:Modifier,label:String,store:OfflineMapStore,info:MapInfo?,revision:Int,busy:Boolean,error:Boolean,dark:Boolean,gpsEnabled:Boolean,setGps:(Boolean)->Unit,online:Boolean,assisted:Boolean,google:Boolean,headingUp:Boolean,preferredZoom:Float,onZoom:(Float)->Unit,openSettings:()->Unit,pick:()->Unit,navigate:()->Unit) {
+@Composable fun OfflineNavigationPanel(modifier:Modifier,label:String,navigator:String,navOptions:List<Pair<String,String>>,selectNavigator:(String)->Unit,store:OfflineMapStore,info:MapInfo?,revision:Int,busy:Boolean,error:Boolean,dark:Boolean,gpsEnabled:Boolean,setGps:(Boolean)->Unit,online:Boolean,assisted:Boolean,google:Boolean,headingUp:Boolean,autoZoom:Boolean,expanded:Boolean,onExpand:()->Unit,openSettings:()->Unit,pick:()->Unit,navigate:()->Unit) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  var location by remember { mutableStateOf<Location?>(null) }
@@ -86,6 +94,7 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
  var cachedFix by remember { mutableStateOf(false) }
  var googleFix by remember { mutableStateOf(false) }
  var recenter by remember { mutableIntStateOf(0) }
+ var navMenu by remember { mutableStateOf(false) }
  val permissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
   val granted=result[Manifest.permission.ACCESS_FINE_LOCATION]==true
   setGps(granted);follow=granted
@@ -159,11 +168,18 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
   Column(Modifier.fillMaxSize().padding(10.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
    Row(verticalAlignment=Alignment.CenterVertically) {
     Text(stringResource(R.string.navigation),modifier=Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
-    TextButton(onClick=navigate){Text(label,maxLines=1,overflow=TextOverflow.Ellipsis)}
+    Box {
+     TextButton(onClick={navMenu=true}){Text(label+" ▾",maxLines=1,overflow=TextOverflow.Ellipsis)}
+     DropdownMenu(expanded=navMenu,onDismissRequest={navMenu=false}) {
+      navOptions.forEach { (id,name) ->
+       DropdownMenuItem(text={Text((if(id==navigator)"✓  " else "")+name)},onClick={navMenu=false;selectNavigator(id)})
+      }
+     }
+    }
    }
    Box(Modifier.weight(1f).fillMaxWidth()) {
     key(revision,dark,info,online) {
-     LocalMap(Modifier.fillMaxSize(),store,info,dark,online,location,follow,recenter,headingUp,preferredZoom,onZoom,{follow=false})
+     LocalMap(Modifier.fillMaxSize(),store,info,dark,online,location,follow,recenter,headingUp,autoZoom,{follow=false})
     }
     if(info==null && !online) Column(Modifier.align(Alignment.Center).padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally) {
      if(busy) CircularProgressIndicator(Modifier.size(26.dp))
@@ -171,30 +187,36 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
      if(error) Text(stringResource(R.string.map_invalid),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.labelSmall)
     }
    }
-   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+   if(navigator!="drivehome") TextButton(onClick=navigate,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.launch_external,label),maxLines=1,overflow=TextOverflow.Ellipsis)}
+   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
     Column(Modifier.weight(1f)) {
      val fix=location
      val description=if(fix!=null)stringResource(if(cachedFix) R.string.gps_cached_accuracy else R.string.gps_accuracy,fix.accuracy.roundToInt()) else stringResource(status)
      Text(description,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-     Text(stringResource(if(online)R.string.map_online_mode else R.string.map_offline_mode)+(if(googleFix)" · Google" else ""),style=MaterialTheme.typography.labelSmall)
+     Text("DriveHome · "+stringResource(if(online)R.string.map_online_mode else R.string.map_offline_mode)+(if(googleFix)" · GPS Google" else ""),style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
     }
-    if(gpsEnabled) IconButton(onClick={setGps(false);follow=false}) {Icon(painterResource(R.drawable.ic_gps_power),contentDescription=stringResource(R.string.gps_disable))}
-    FilledTonalIconButton(onClick={
+    val center:()->Unit={
      if(gpsEnabled && ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED){follow=true;recenter++}
      else startGps()
-    }) {Icon(painterResource(R.drawable.ic_locate),contentDescription=stringResource(if(gpsEnabled)R.string.gps_center else R.string.gps_enable))}
+    }
+    if(!gpsEnabled || !follow) FilledTonalButton(onClick=center,contentPadding=PaddingValues(horizontal=10.dp)) {
+     Text(stringResource(if(gpsEnabled)R.string.recenter else R.string.gps_enable),maxLines=1)
+    } else FilledTonalIconButton(onClick=center) {
+     Icon(painterResource(R.drawable.ic_locate),contentDescription=stringResource(R.string.gps_center))
+    }
+    IconButton(onClick=onExpand){Icon(painterResource(if(expanded)R.drawable.ic_collapse_map else R.drawable.ic_expand_map),contentDescription=stringResource(if(expanded)R.string.collapse_map else R.string.expand_map))}
     IconButton(onClick=openSettings){Icon(painterResource(R.drawable.ic_map_settings),contentDescription=stringResource(R.string.map_settings))}
    }
+   if(navigator=="drivehome") Text(stringResource(R.string.internal_map_preview),style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
    Text(if(online)"© OpenStreetMap · OpenFreeMap · OpenMapTiles" else if(info==null)stringResource(R.string.map_empty) else info.attribution.ifBlank{if(info.format=="pbf")"© OpenStreetMap contributors" else stringResource(R.string.map_source)},maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelSmall)
   }
  }
 }
 
-@Composable private fun LocalMap(modifier:Modifier,store:OfflineMapStore,info:MapInfo?,dark:Boolean,online:Boolean,location:Location?,follow:Boolean,recenter:Int,headingUp:Boolean,preferredZoom:Float,onZoom:(Float)->Unit,onGesture:()->Unit) {
+@Composable private fun LocalMap(modifier:Modifier,store:OfflineMapStore,info:MapInfo?,dark:Boolean,online:Boolean,location:Location?,follow:Boolean,recenter:Int,headingUp:Boolean,autoZoom:Boolean,onGesture:()->Unit) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentGesture by rememberUpdatedState(onGesture)
- val currentOnZoom by rememberUpdatedState(onZoom)
  var map by remember { mutableStateOf<MapLibreMap?>(null) }
  var style by remember { mutableStateOf<Style?>(null) }
  var failed by remember { mutableStateOf(false) }
@@ -203,6 +225,7 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
  var lastFollow by remember { mutableStateOf(false) }
  var lastHeadingMode by remember { mutableStateOf(false) }
  var lastRecenter by remember { mutableIntStateOf(-1) }
+ var renderedBearing by remember { mutableStateOf<Double?>(null) }
  val view=remember {
   MapLibre.getInstance(context)
   MapLibre.setConnected(false)
@@ -224,11 +247,9 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
   view.getMapAsync { m ->
    if(!disposed) {
     map=m
-    var gesture=false
     m.addOnCameraMoveStartedListener { reason ->
-     if(reason==MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE){gesture=true;currentGesture()}
+     if(reason==MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE){currentGesture()}
     }
-    m.addOnCameraIdleListener { if(gesture){gesture=false;currentOnZoom(m.cameraPosition.zoom.toFloat())} }
     m.moveCamera(CameraUpdateFactory.newLatLngZoom(if(online)LatLng(42.5,12.5)else info?.let{initialCenter(it.initial)} ?: LatLng(0.0,0.0),if(online)5.0 else info?.initial?.zoom?.toDouble() ?: 1.0))
     val builder=if(online)Style.Builder().fromUri(if(dark)"https://tiles.openfreemap.org/styles/fiord" else "https://tiles.openfreemap.org/styles/liberty") else Style.Builder().fromJson(localStyle(if(info!=null)store.file.absolutePath else null,info,dark))
     m.setStyle(builder) { s->
@@ -239,6 +260,18 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
        s.addSource(GeoJsonSource("gps","{\"type\":\"FeatureCollection\",\"features\":[]}"))
        s.addLayer(CircleLayer("drivehome-position","gps").withProperties(PropertyFactory.circleRadius(8f),PropertyFactory.circleColor(android.graphics.Color.rgb(59,145,239)),PropertyFactory.circleStrokeColor(android.graphics.Color.WHITE),PropertyFactory.circleStrokeWidth(2f)))
       }
+      // Same marker layers for local and online styles. No remote marker assets.
+      s.addImage("drivehome-arrow-icon",directionBitmap())
+      s.addSource(GeoJsonSource("gps-direction","{\"type\":\"FeatureCollection\",\"features\":[]}"))
+      s.addLayer(SymbolLayer("drivehome-arrow","gps-direction").withProperties(
+       PropertyFactory.iconImage("drivehome-arrow-icon"),
+       PropertyFactory.iconSize(0.75f),
+       PropertyFactory.iconAllowOverlap(true),
+       PropertyFactory.iconIgnorePlacement(true),
+       PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+       PropertyFactory.iconRotate(Expression.get("bearing"))
+      ))
+      if(online && dark) improveNightRoads(s)
       failed=false;style=s
      }
     }
@@ -246,18 +279,20 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
   }
   onDispose {disposed=true;lifecycle.removeObserver(observer);stop();view.onDestroy()}
  }
- LaunchedEffect(style,map,location,follow,recenter,headingUp) {
+ LaunchedEffect(style,map,location,follow,recenter,headingUp,autoZoom) {
   val s=style ?: return@LaunchedEffect
   val m=map ?: return@LaunchedEffect
   val l=location
-  fun render(point:Location?) {
-   val json=if(point==null) "{\"type\":\"FeatureCollection\",\"features\":[]}" else JSONObject().put("type","Feature").put("geometry",JSONObject().put("type","Point").put("coordinates",JSONArray().put(point.longitude).put(point.latitude))).put("properties",JSONObject()).toString()
-   s.getSourceAs<GeoJsonSource>("gps")?.setGeoJson(json)
+  fun render(point:Location?,direction:Double?) {
+   val empty="{\"type\":\"FeatureCollection\",\"features\":[]}"
+   val json=if(point==null) empty else JSONObject().put("type","Feature").put("geometry",JSONObject().put("type","Point").put("coordinates",JSONArray().put(point.longitude).put(point.latitude))).put("properties",JSONObject().apply{if(direction!=null)put("bearing",(direction+360.0)%360.0)}).toString()
+   s.getSourceAs<GeoJsonSource>("gps")?.setGeoJson(if(direction==null)json else empty)
+   s.getSourceAs<GeoJsonSource>("gps-direction")?.setGeoJson(if(direction!=null)json else empty)
    s.getSourceAs<GeoJsonSource>("gps-accuracy")?.setGeoJson(accuracyGeoJson(point))
   }
   if(l==null){
    rendered=null;lastTarget=null;lastRecenter=-1;lastFollow=false
-   render(null)
+   renderedBearing=null;render(null,null)
    return@LaunchedEffect
   }
   if(!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))return@LaunchedEffect
@@ -273,9 +308,13 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
   }
   val start=old ?: target
   val cameraStart=m.cameraPosition
-  val requestedZoom=if(recenter>0)max(15.0,preferredZoom.toDouble()) else preferredZoom.toDouble()
-  val finalZoom=if(recentering)requestedZoom.coerceAtMost(if(online)19.0 else (info?.maxZoom?.toDouble() ?: 16.0)) else cameraStart.zoom
-  val bearing=if(!headingUp)0.0 else if(l.hasSpeed() && l.hasBearing() && l.hasBearingAccuracy() && MotionPolicy.reliableBearing(l.speed,l.bearingAccuracyDegrees))l.bearing.toDouble() else if(modeChanged)0.0 else cameraStart.bearing
+  val desiredZoom=MotionPolicy.navigationZoom(if(l.hasSpeed())l.speed else null,autoZoom)
+  val zoomLimit=if(online)19.0 else (info?.maxZoom?.toDouble() ?: 16.0)
+  val finalZoom=if(recentering || (autoZoom && follow))desiredZoom.coerceAtMost(zoomLimit) else cameraStart.zoom
+  val oldDirection=renderedBearing
+  val measuredDirection=if(l.hasSpeed() && l.hasBearing() && l.hasBearingAccuracy() && MotionPolicy.reliableBearing(l.speed,l.bearingAccuracyDegrees) && l.bearing.isFinite())l.bearing.toDouble() else null
+  val targetDirection=measuredDirection ?: if(l.hasSpeed() && l.speed<=0.8f)oldDirection else null
+  val bearing=if(!headingUp)0.0 else targetDirection ?: if(modeChanged)0.0 else cameraStart.bearing
   val duration=if(old==null || recentering || modeChanged)0L else MotionPolicy.duration(previousTarget?.let{(l.elapsedRealtimeNanos-it.elapsedRealtimeNanos)/1_000_000L} ?: 1000L)
   fun frame(f:Double) {
    val point=Location(target).apply {
@@ -283,10 +322,12 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
     longitude=MotionPolicy.interpolateAngle(start.longitude,target.longitude,f)
    }
    rendered=point
-   render(point)
+   val direction=targetDirection?.let{ if(oldDirection==null)it else MotionPolicy.interpolateAngle(oldDirection,it,f) }
+   renderedBearing=direction
+   render(point,direction)
    if(follow) {
     val angle=MotionPolicy.interpolateAngle(cameraStart.bearing,bearing,f)
-    m.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(point.latitude,point.longitude)).zoom(finalZoom).bearing((angle+360.0)%360.0).tilt(cameraStart.tilt).build()))
+    m.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(point.latitude,point.longitude)).zoom(cameraStart.zoom+(finalZoom-cameraStart.zoom)*f).bearing((angle+360.0)%360.0).tilt(cameraStart.tilt).build()))
    }
   }
   if(duration==0L)frame(1.0)
@@ -323,4 +364,28 @@ private fun accuracyGeoJson(location:Location?):String {
   ring.put(JSONArray().put(Math.toDegrees(lon)).put(Math.toDegrees(lat)))
  }
  return JSONObject().put("type","Feature").put("properties",JSONObject()).put("geometry",JSONObject().put("type","Polygon").put("coordinates",JSONArray().put(ring))).toString()
+}
+
+private fun directionBitmap():Bitmap {
+ val bitmap=Bitmap.createBitmap(48,48,Bitmap.Config.ARGB_8888)
+ bitmap.density=Bitmap.DENSITY_NONE
+ val canvas=Canvas(bitmap)
+ val path=Path().apply {moveTo(24f,4f);lineTo(42f,42f);lineTo(24f,33f);lineTo(6f,42f);close()}
+ val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply {color=android.graphics.Color.rgb(36,121,219);style=Paint.Style.FILL}
+ canvas.drawPath(path,paint)
+ paint.color=android.graphics.Color.WHITE;paint.style=Paint.Style.STROKE;paint.strokeWidth=3f;paint.strokeJoin=Paint.Join.ROUND
+ canvas.drawPath(path,paint)
+ return bitmap
+}
+
+private fun improveNightRoads(style:Style) {
+ // Keep the upstream geometry, widths and filters. Only adjust selected road fills.
+ style.layers.filterIsInstance<LineLayer>().forEach { layer ->
+  val id=layer.id.lowercase(java.util.Locale.ROOT)
+  if(layer.sourceLayer=="transportation" && listOf("road","highway","bridge","tunnel").any{id.contains(it)} &&
+   listOf("case","casing","rail","ferry","path","track","pedestrian","dash","outline").none{id.contains(it)}) {
+   val color=if(listOf("motorway","trunk","primary").any{id.contains(it)})"#9DA6B3" else "#718095"
+   layer.setProperties(PropertyFactory.lineColor(color))
+  }
+ }
 }

@@ -1,6 +1,10 @@
 package com.archimede.drivehome
 
 internal object MotionPolicy {
+ fun navigationZoom(speed:Float?,automatic:Boolean):Double {
+  if(!automatic || speed==null || !speed.isFinite() || speed<0f)return 16.0
+  return (17.0-speed.toDouble()/16.0).coerceIn(14.5,17.0)
+ }
  // Never extrapolate beyond a received fix. Animation is deliberately bounded.
  fun duration(intervalMs:Long):Long=(intervalMs.coerceIn(250L,1000L)*3/4).coerceIn(180L,750L)
  fun interpolateAngle(from:Double,to:Double,fraction:Double):Double {

@@ -84,7 +84,7 @@ class MainActivity : ComponentActivity() {
   var mode by remember { mutableStateOf(runCatching{ThemeMode.valueOf(prefs.getString("theme","AUTOMATIC")!!)}.getOrDefault(ThemeMode.AUTOMATIC)) }
   var favorites by remember { mutableStateOf(prefs.getStringSet("favorites",emptySet())?.toSet() ?: emptySet()) }
   var hidden by remember { mutableStateOf(prefs.getStringSet("hidden",emptySet())?.toSet() ?: emptySet()) }
-  var navigator by remember { mutableStateOf(prefs.getString("navigator","").orEmpty()) }
+  var navigator by remember { mutableStateOf(prefs.getString("navigator","drivehome").orEmpty()) }
   val mapStore=remember { OfflineMapStore(this) }
   var mapRevision by remember { mutableIntStateOf(0) }
   var mapBusy by remember { mutableStateOf(false) }
@@ -93,7 +93,8 @@ class MainActivity : ComponentActivity() {
   var assistedGps by remember { mutableStateOf(prefs.getBoolean("assisted_gps",false)) }
   var googleGps by remember { mutableStateOf(prefs.getBoolean("google_gps",false)) }
   var headingUp by remember { mutableStateOf(prefs.getBoolean("heading_up",false)) }
-  var mapZoom by remember { mutableStateOf(prefs.getFloat("map_zoom",16f).coerceIn(2f,19f)) }
+  var autoZoom by remember { mutableStateOf(prefs.getBoolean("auto_zoom",false)) }
+  var expanded by rememberSaveable { mutableStateOf(false) }
   var consent by remember { mutableIntStateOf(0) }
   val setGpsEnabled:(Boolean)->Unit={gpsEnabled=it;prefs.edit().putBoolean("gps_enabled",it).apply()}
   val setOnlineMap:(Boolean)->Unit={onlineMap=it;prefs.edit().putBoolean("online_map",it).apply()}
@@ -101,8 +102,8 @@ class MainActivity : ComponentActivity() {
    assistedGps=provider==1;googleGps=provider==2
    prefs.edit().putBoolean("assisted_gps",assistedGps).putBoolean("google_gps",googleGps).apply()
   }
-  val setMapZoom:(Float)->Unit={value->if(value.isFinite()){mapZoom=value.coerceIn(2f,19f);prefs.edit().putFloat("map_zoom",mapZoom).apply()}}
-  val mapSettings:()->Unit={page=2}
+  val mapSettings:()->Unit={expanded=false;page=2}
+  val selectNavigator:(String)->Unit={navigator=it;prefs.edit().putString("navigator",it).apply()}
 
   var favoriteOnly by rememberSaveable { mutableStateOf(false) }
   var mapError by remember { mutableStateOf(false) }
@@ -140,7 +141,8 @@ class MainActivity : ComponentActivity() {
   }
   val available=apps.filter{isNavigator(it.pkg)}.distinctBy{it.pkg}
   val chosen=available.firstOrNull{it.pkg==navigator}
-  val navLabel=chosen?.label ?: stringResource(if(navigator.isEmpty()) R.string.android_default else R.string.not_installed)
+  val navLabel=if(navigator=="drivehome") "DriveHome" else chosen?.label ?: stringResource(if(navigator.isEmpty()) R.string.android_default else R.string.not_installed)
+  val navOptions=listOf("drivehome" to "DriveHome","" to stringResource(R.string.android_default))+available.map{it.pkg to it.label}
   val toggleFavorite: (LaunchApp)->Unit = { app ->
    favorites=if(app.id in favorites) favorites-app.id else favorites+app.id
    prefs.edit().putStringSet("favorites",favorites).apply()
@@ -149,7 +151,7 @@ class MainActivity : ComponentActivity() {
    hidden=if(app.id in hidden) hidden-app.id else hidden+app.id
    prefs.edit().putStringSet("hidden",hidden).apply()
   }
-  BackHandler(page!=0) { page=0 }
+  BackHandler(page!=0 || expanded) { expanded=false;page=0 }
   MaterialTheme(colorScheme=colors) {
    if(consent!=0) AlertDialog(
     onDismissRequest={consent=0},
@@ -159,7 +161,7 @@ class MainActivity : ComponentActivity() {
     dismissButton={TextButton(onClick={consent=0}){Text(stringResource(android.R.string.cancel))}})
    Surface(Modifier.fillMaxSize(),color=bg) {
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal=14.dp)) {
-     Row(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+     if(!expanded || page!=0) Row(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
       Image(painterResource(R.drawable.ic_drivehome),contentDescription=null,modifier=Modifier.size(34.dp))
       Text("DriveHome",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Medium,modifier=Modifier.weight(1f))
       if(page!=0) Text(now.format(DateTimeFormatter.ofPattern("HH:mm")),color=muted)
@@ -169,14 +171,16 @@ class MainActivity : ComponentActivity() {
       key(page) { when(page) {
        0 -> {
         val pinned=apps.filter{it.id in favorites && it.id !in hidden}
-        if(wide) Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-         OfflineNavigationPanel(Modifier.weight(1.25f).fillMaxHeight().padding(bottom=8.dp),navLabel,mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,assistedGps,googleGps,headingUp,mapZoom,setMapZoom,mapSettings,pickMap){navigate(navigator)}
+        if(expanded) {
+         OfflineNavigationPanel(Modifier.fillMaxSize(),navLabel,navigator,navOptions,selectNavigator,mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,assistedGps,googleGps,headingUp,autoZoom,true,{expanded=false},mapSettings,pickMap){if(navigator!="drivehome")navigate(navigator)}
+        } else if(wide) Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+         OfflineNavigationPanel(Modifier.weight(1.25f).fillMaxHeight().padding(bottom=8.dp),navLabel,navigator,navOptions,selectNavigator,mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,assistedGps,googleGps,headingUp,autoZoom,false,{expanded=true},mapSettings,pickMap){if(navigator!="drivehome")navigate(navigator)}
          LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)) {
           item { DatePanel(now) }; item { RadioPanel() }; item { FavoritePanel(pinned){favoriteOnly=true;page=1} }
          }
         } else LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=10.dp)) {
          item { DatePanel(now) }
-         item { OfflineNavigationPanel(Modifier.fillMaxWidth().height(286.dp),navLabel,mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,assistedGps,googleGps,headingUp,mapZoom,setMapZoom,mapSettings,pickMap){navigate(navigator)} }
+         item { OfflineNavigationPanel(Modifier.fillMaxWidth().height(286.dp),navLabel,navigator,navOptions,selectNavigator,mapStore,mapInfo,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,onlineMap,assistedGps,googleGps,headingUp,autoZoom,false,{expanded=true},mapSettings,pickMap){if(navigator!="drivehome")navigate(navigator)} }
          item { RadioPanel() }
          item { FavoritePanel(pinned){favoriteOnly=true;page=1} }
         }
@@ -209,10 +213,11 @@ class MainActivity : ComponentActivity() {
          }
         }
         item { SectionTitle(R.string.preferred_nav) }
+        item { NavigatorChoice("DriveHome",navigator=="drivehome"){selectNavigator("drivehome")} }
         item { NavigatorChoice(stringResource(R.string.android_default),navigator.isEmpty()){navigator="";prefs.edit().putString("navigator","").apply()} }
         items(available,key={it.pkg}) { app -> NavigatorChoice(app.label,navigator==app.pkg){navigator=app.pkg;prefs.edit().putString("navigator",navigator).apply()} }
         if(available.isEmpty()) item { Text(stringResource(R.string.no_nav),color=muted) }
-        if(navigator.isNotEmpty() && chosen==null) item { Text(stringResource(R.string.not_installed),color=accent) }
+        if(navigator.isNotEmpty() && navigator!="drivehome" && chosen==null) item { Text(stringResource(R.string.not_installed),color=accent) }
         item { SectionTitle(R.string.hidden_apps) }
         val hiddenApps=apps.filter{it.id in hidden}
         if(hiddenApps.isEmpty()) item { Text(stringResource(R.string.no_hidden_apps),color=muted) }
@@ -230,6 +235,8 @@ class MainActivity : ComponentActivity() {
         item { NavigatorChoice(stringResource(R.string.north_up),!headingUp){headingUp=false;prefs.edit().putBoolean("heading_up",false).apply()} }
         item { NavigatorChoice(stringResource(R.string.heading_up),headingUp){headingUp=true;prefs.edit().putBoolean("heading_up",true).apply()} }
         item { Text(stringResource(R.string.heading_explanation),color=muted,style=MaterialTheme.typography.bodySmall) }
+        item { Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.auto_zoom),modifier=Modifier.weight(1f));Switch(checked=autoZoom,onCheckedChange={autoZoom=it;prefs.edit().putBoolean("auto_zoom",it).apply()})} }
+        item { Text(stringResource(R.string.auto_zoom_explanation),color=muted,style=MaterialTheme.typography.bodySmall) }
         item { SectionTitle(R.string.gps_provider) }
         item { NavigatorChoice(stringResource(R.string.gps_satellite_only),!assistedGps && !googleGps){setProvider(0)} }
         item { NavigatorChoice(stringResource(R.string.gps_assisted),assistedGps){if(!assistedGps)consent=2} }
@@ -244,12 +251,12 @@ class MainActivity : ComponentActivity() {
         item { SectionTitle(R.string.system) }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_HOME_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.default_home))} }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.android_settings))} }
-        item { Text("DriveHome 0.4.5",color=muted,style=MaterialTheme.typography.labelLarge) }
+        item { Text("DriveHome 0.4.6",color=muted,style=MaterialTheme.typography.labelLarge) }
        }
       }
      }
      }
-     NavigationBar(containerColor=panel,tonalElevation=0.dp,windowInsets=WindowInsets(0,0,0,0)) {
+     if(!expanded || page!=0) NavigationBar(containerColor=panel,tonalElevation=0.dp,windowInsets=WindowInsets(0,0,0,0)) {
       listOf(R.string.home,R.string.apps,R.string.settings).forEachIndexed { index,label ->
        NavigationBarItem(selected=page==index,onClick={page=index},icon={Text(listOf("⌂","▦","⚙")[index],fontSize=24.sp)},label={Text(stringResource(label))},
         colors=NavigationBarItemDefaults.colors(selectedIconColor=accent,selectedTextColor=accent,indicatorColor=tint,unselectedIconColor=muted,unselectedTextColor=muted))

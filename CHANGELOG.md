@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.6 — Navigation UI
+- Directional arrow on reliable GPS bearing, circle when unavailable; interpolated rotation.
+- Explicit Recenter after map gestures; fixed navigation zoom 16, optional speed-dependent zoom, no persistence of temporary browsing zoom.
+- GPS off action remains in Settings, removed from Home; expand map to full app screen.
+- Persistent quick navigator selection, external launch explicitly labeled; DriveHome integrated map preview does not calculate routes yet.
+- Adjust selected Fiord road colors for contrast. No new permissions or network providers.
+
 ## 0.4.5 — GPS motion and offline navigator shortcut
 - Animate between measured fixes (bounded to 750 ms), synchronize marker and camera, suppress limited stationary jitter and prefer recent Google fixes with fallback.
 - Optional travel-direction orientation with reliable speed/bearing accuracy, north-up default.

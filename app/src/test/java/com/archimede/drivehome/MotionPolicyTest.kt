@@ -4,6 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MotionPolicyTest {
+ @Test fun navigationZoomIsBounded() {
+  assertEquals(16.0,MotionPolicy.navigationZoom(30f,false),0.0001)
+  assertEquals(16.0,MotionPolicy.navigationZoom(null,true),0.0001)
+  assertEquals(17.0,MotionPolicy.navigationZoom(0f,true),0.0001)
+  assertEquals(16.0,MotionPolicy.navigationZoom(16f,true),0.0001)
+  assertEquals(14.5,MotionPolicy.navigationZoom(90f,true),0.0001)
+ }
  @Test fun motionBounded() {
   assertEquals(750L,MotionPolicy.duration(9000))
   assertEquals(187L,MotionPolicy.duration(10))
