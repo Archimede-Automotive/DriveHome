@@ -85,7 +85,7 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
  return JSONObject().put("version",8).put("sources",sources).put("layers",layers).toString()
 }
 
-@Composable fun OfflineNavigationPanel(modifier:Modifier,label:String,navigator:String,navOptions:List<Pair<String,String>>,selectNavigator:(String)->Unit,store:OfflineMapStore,info:MapInfo?,revision:Int,busy:Boolean,error:Boolean,dark:Boolean,gpsEnabled:Boolean,setGps:(Boolean)->Unit,online:Boolean,assisted:Boolean,google:Boolean,headingUp:Boolean,autoZoom:Boolean,expanded:Boolean,onExpand:()->Unit,openSettings:()->Unit,pick:()->Unit,navigate:()->Unit) {
+@Composable fun OfflineNavigationPanel(modifier:Modifier,store:OfflineMapStore,info:MapInfo?,revision:Int,busy:Boolean,error:Boolean,dark:Boolean,gpsEnabled:Boolean,setGps:(Boolean)->Unit,online:Boolean,googleMap:Boolean,assisted:Boolean,google:Boolean,headingUp:Boolean,autoZoom:Boolean,expanded:Boolean,onExpand:()->Unit,openSettings:()->Unit,pick:()->Unit) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  var location by remember { mutableStateOf<Location?>(null) }
@@ -94,7 +94,6 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
  var cachedFix by remember { mutableStateOf(false) }
  var googleFix by remember { mutableStateOf(false) }
  var recenter by remember { mutableIntStateOf(0) }
- var navMenu by remember { mutableStateOf(false) }
  val permissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
   val granted=result[Manifest.permission.ACCESS_FINE_LOCATION]==true
   setGps(granted);follow=granted
@@ -166,26 +165,19 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
 
  Card(modifier,shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
   Column(Modifier.fillMaxSize().padding(10.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
-   Row(verticalAlignment=Alignment.CenterVertically) {
-    Text(stringResource(R.string.navigation),modifier=Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
-    Box(Modifier.widthIn(max=140.dp)) {
-     TextButton(onClick={navMenu=true},contentPadding=PaddingValues(horizontal=4.dp)){Text(label+" ▾",maxLines=1,overflow=TextOverflow.Ellipsis)}
-     DropdownMenu(expanded=navMenu,onDismissRequest={navMenu=false}) {
-      navOptions.forEach { (id,name) ->
-       DropdownMenuItem(text={Text((if(id==navigator)"✓  " else "")+name)},onClick={navMenu=false;selectNavigator(id)})
-      }
-     }
-    }
-    if(navigator!="drivehome") TextButton(onClick=navigate,contentPadding=PaddingValues(horizontal=4.dp)){Text(stringResource(R.string.open_external_app),maxLines=1)}
-   }
+   Text(stringResource(R.string.navigation),style=MaterialTheme.typography.titleMedium,modifier=Modifier.padding(vertical=8.dp))
    Box(Modifier.weight(1f).fillMaxWidth()) {
-    key(revision,dark,info,online) {
-     LocalMap(Modifier.fillMaxSize(),store,info,dark,online,location,follow,recenter,headingUp,autoZoom,{follow=false})
-    }
-    if(info==null && !online) Column(Modifier.align(Alignment.Center).padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-     if(busy) CircularProgressIndicator(Modifier.size(26.dp))
-     else FilledTonalButton(onClick=pick){Text(stringResource(R.string.import_map))}
-     if(error) Text(stringResource(R.string.map_invalid),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.labelSmall)
+    if(googleMap) {
+     GoogleHomeMap(Modifier.fillMaxSize(),dark,location,follow,recenter,headingUp,autoZoom){follow=false}
+    } else {
+     key(revision,dark,info,online) {
+      LocalMap(Modifier.fillMaxSize(),store,info,dark,online,location,follow,recenter,headingUp,autoZoom,{follow=false})
+     }
+     if(info==null && !online) Column(Modifier.align(Alignment.Center).padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+      if(busy) CircularProgressIndicator(Modifier.size(26.dp))
+      else FilledTonalButton(onClick=pick){Text(stringResource(R.string.import_map))}
+      if(error) Text(stringResource(R.string.map_invalid),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.labelSmall)
+     }
     }
    }
    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
@@ -193,7 +185,7 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
      val fix=location
      val description=if(fix!=null)stringResource(if(cachedFix) R.string.gps_cached_accuracy else R.string.gps_accuracy,fix.accuracy.roundToInt()) else stringResource(status)
      Text(description,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-     Text("DriveHome · "+stringResource(if(online)R.string.map_online_mode else R.string.map_offline_mode)+(if(googleFix)" · GPS Google" else ""),style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+     Text(stringResource(if(online || googleMap)R.string.map_online_mode else R.string.map_offline_mode),style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
     }
     val center:()->Unit={
      if(gpsEnabled && ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED){follow=true;recenter++}
@@ -207,8 +199,8 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
     IconButton(onClick=onExpand){Icon(painterResource(if(expanded)R.drawable.ic_collapse_map else R.drawable.ic_expand_map),contentDescription=stringResource(if(expanded)R.string.collapse_map else R.string.expand_map))}
     IconButton(onClick=openSettings){Icon(painterResource(R.drawable.ic_map_settings),contentDescription=stringResource(R.string.map_settings))}
    }
-   if(navigator=="drivehome") Text(stringResource(R.string.internal_map_preview),style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
-   Text(if(online)"© OpenStreetMap · OpenFreeMap · OpenMapTiles" else if(info==null)stringResource(R.string.map_empty) else info.attribution.ifBlank{if(info.format=="pbf")"© OpenStreetMap contributors" else stringResource(R.string.map_source)},maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelSmall)
+   Text(stringResource(R.string.internal_map_preview),style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+   if(!googleMap) Text(if(online)"© OpenStreetMap · OpenFreeMap · OpenMapTiles" else if(info==null)stringResource(R.string.map_empty) else info.attribution.ifBlank{if(info.format=="pbf")"© OpenStreetMap contributors" else stringResource(R.string.map_source)},maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelSmall)
   }
  }
 }
@@ -366,7 +358,7 @@ private fun accuracyGeoJson(location:Location?):String {
  return JSONObject().put("type","Feature").put("properties",JSONObject()).put("geometry",JSONObject().put("type","Polygon").put("coordinates",JSONArray().put(ring))).toString()
 }
 
-private fun directionBitmap():Bitmap {
+internal fun directionBitmap():Bitmap {
  val bitmap=Bitmap.createBitmap(48,48,Bitmap.Config.ARGB_8888)
  bitmap.density=android.util.DisplayMetrics.DENSITY_DEFAULT
  val canvas=Canvas(bitmap)

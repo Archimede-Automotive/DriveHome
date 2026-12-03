@@ -26,7 +26,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon --stacktrace
+      - name: Build and test
+        env:
+          DRIVEHOME_MAPS_API_KEY: ${{ github.ref == 'refs/heads/main' && secrets.DRIVEHOME_MAPS_API_KEY || '' }}
+        run: gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon --stacktrace
       - name: Check APK for sensitive access
         shell: bash
         run: |

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.7 — Clean Home and optional Google map
+- Remove navigator names, selector and external launch shortcut from Home. Waze and other installed apps remain in Apps/Favorites.
+- Home map provider selected only in Settings: local DriveHome (new default), OpenFreeMap online, Google Maps SDK online.
+- Google Maps requires an explicitly configured restricted Android API key and separate user consent. No key bundled by default. Existing GPS reused; provider-specific logo/attribution retained.
+- Regional offline vector data and routing not included in this increment.
+
 ## 0.4.6 — Navigation UI
 - Directional arrow on reliable GPS bearing, circle when unavailable; interpolated rotation.
 - Explicit Recenter after map gestures; fixed navigation zoom 16, optional speed-dependent zoom, no persistence of temporary browsing zoom.
