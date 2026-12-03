@@ -255,7 +255,8 @@ private fun localStyle(path:String?,info:MapInfo?,dark:Boolean):String {
    if(force || (prior!=null && LocationPolicy.shouldMove(l.distanceTo(prior),(l.elapsedRealtimeNanos-prior.elapsedRealtimeNanos)/1_000_000L))) {
     lastCameraFix=Location(l);lastRecenter=recenter
     if(force){
-     val zoom=max(15.0,preferredZoom.toDouble()).coerceAtMost(if(online)19.0 else (info?.maxZoom?.toDouble() ?: 16.0))
+     val requestedZoom=if(recenter>0)max(15.0,preferredZoom.toDouble()) else preferredZoom.toDouble()
+     val zoom=requestedZoom.coerceAtMost(if(online)19.0 else (info?.maxZoom?.toDouble() ?: 16.0))
      m.easeCamera(CameraUpdateFactory.newLatLngZoom(LatLng(l.latitude,l.longitude),zoom),450)
     }
     else m.easeCamera(CameraUpdateFactory.newLatLng(LatLng(l.latitude,l.longitude)),350)
