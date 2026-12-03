@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.11 — Country map library
+- Separate Italy, Morocco and custom offline archives, persistent manual selection, manual download/update/remove.
+- Shortbread vector style, ZIP extraction with CRC and bounded storage, preserve old map on failed downloads.
+- Opt-in HTTPS download from public BBBike extracts with progress/cancellation; no scheduled update or GPS transmission.
+- Additional offline glyph ranges for Arabic, rendering pending device validation. Routing still pending.
+
 ## 0.4.10 — Regional Offline Maps
 - Local PMTiles v3 vector archive import (Protomaps v4 / OpenMapTiles) plus existing MBTiles support; bounded metadata validation, 8 GB maximum subject to free space, atomic replacement.
 - Offline road hierarchy, town/street labels using bundled verified Latin glyphs, day/night colors and actual building-height extrusion where available. Overzoom vector tiles to z19.

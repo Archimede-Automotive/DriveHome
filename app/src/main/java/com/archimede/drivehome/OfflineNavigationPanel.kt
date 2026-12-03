@@ -141,7 +141,7 @@ private fun initialCenter(p:MapPosition):LatLng {
     if(googleMap) {
      GoogleHomeMap(Modifier.fillMaxSize(),dark,location,follow,recenter,headingUp,autoZoom,perspective){follow=false}
     } else {
-     key(revision,dark,info,online) {
+     key(store.slot,revision,dark,info,online) {
       LocalMap(Modifier.fillMaxSize(),store,info,dark,online,location,follow,recenter,headingUp,autoZoom,perspective,{follow=false})
      }
      if(info==null && !online) Column(Modifier.align(Alignment.Center).padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally) {

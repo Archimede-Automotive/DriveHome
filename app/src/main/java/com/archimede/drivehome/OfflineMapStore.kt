@@ -29,26 +29,77 @@ fun zoomMap(p:MapPosition,target:Int):MapPosition {
  val old=1 shl p.zoom
  return MapPosition(target,((p.x+.5)*n/old).toInt().coerceIn(0,n-1),((p.y+.5)*n/old).toInt().coerceIn(0,n-1))
 }
-class OfflineMapStore(private val context:Context) {
- private val legacy=File(context.filesDir,"offline-map.mbtiles")
- private val archive=File(context.filesDir,"offline-map.archive")
+class OfflineMapStore(private val context:Context,val slot:String="custom") {
+ init { require(slot in setOf("custom","italy","morocco")) }
+ private val legacy=File(context.filesDir,if(slot=="custom")"offline-map.mbtiles" else "offline-$slot.legacy")
+ private val archive=File(context.filesDir,if(slot=="custom")"offline-map.archive" else "offline-$slot.archive")
  val file:File get()=if(archive.isFile)archive else legacy
  private fun db(f:File)=SQLiteDatabase.openDatabase(f.path,null,SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS)
- @Synchronized fun importFile(uri:Uri):Boolean {
-  val temp=File(context.filesDir,"offline-map-import.tmp")
+ @Synchronized fun importFile(uri:Uri):Boolean=runCatching {
+  context.contentResolver.openInputStream(uri)?.use { install(it,-1L,{false},{_,_->}) } ?: false
+ }.getOrDefault(false)
+ @Synchronized internal fun download(region:CountryMap,cancelled:()->Boolean,progress:(Long,Long)->Unit):Boolean {
+  require(slot==region.id)
+  return runCatching {
+   val connection=(java.net.URL(region.url).openConnection() as javax.net.ssl.HttpsURLConnection).apply {
+    instanceFollowRedirects=false;connectTimeout=20_000;readTimeout=20_000
+    setRequestProperty("Accept-Encoding","identity");setRequestProperty("User-Agent","DriveHome/0.4.11 (manual map download)")
+    useCaches=false
+   }
+   try {
+    require(!cancelled() && connection.responseCode==200)
+    val size=connection.contentLengthLong
+    require(size==-1L || size in 1L..MAX_BYTES)
+    connection.inputStream.use { install(it,size,cancelled,progress) }
+   } finally { connection.disconnect() }
+  }.getOrDefault(false)
+ }
+ private fun install(input:java.io.InputStream,expected:Long,cancelled:()->Boolean,progress:(Long,Long)->Unit):Boolean {
+  val temp=File(context.filesDir,"offline-$slot-import.tmp")
+  val unpack=File(context.filesDir,"offline-$slot-unpack.tmp")
   return try {
-   context.contentResolver.openInputStream(uri)?.use { input ->
-    temp.outputStream().use { out ->
-     val buffer=ByteArray(65536);var total=0L
-     while(true) { val n=input.read(buffer);if(n<0)break;total+=n;require(total<=8L*1024*1024*1024);require(context.filesDir.usableSpace>=64L*1024*1024+n);out.write(buffer,0,n) }
+   copyBounded(input,temp,expected,cancelled,progress)
+   require(!cancelled())
+   val candidate=if(isZip(temp)){
+    progress(-1L,-1L)
+    java.util.zip.ZipFile(temp).use { zip ->
+     val entries=zip.entries().asSequence().take(129).toList()
+     require(entries.size<=128)
+     val maps=entries.filter{ !it.isDirectory && it.size in 127L..MAX_BYTES &&
+      zip.getInputStream(it).use{stream->val head=ByteArray(7);var n=0;while(n<head.size){val k=stream.read(head,n,head.size-n);if(k<0)break;n+=k};n==7 && String(head,Charsets.US_ASCII)=="PMTiles"} }
+     require(maps.size==1)
+     val entry=maps.single()
+     val crc=java.util.zip.CRC32()
+     zip.getInputStream(entry).use{ raw -> java.util.zip.CheckedInputStream(raw,crc).use{ copyBounded(it,unpack,entry.size,cancelled,{_,_->}) } }
+     require(entry.crc==crc.value)
     }
-   } ?: return false
-   require(readInfo(temp)!=null)
-   Files.move(temp.toPath(),archive.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING)
+    unpack
+   } else temp
+   val info=readInfo(candidate) ?: error("Invalid archive")
+   if(slot!="custom")require(info.format=="pbf")
+   require(!cancelled())
+   Files.move(candidate.toPath(),archive.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING)
    legacy.delete()
    true
-  } catch(_:Exception){false} finally {temp.delete()}
+  } catch(_:Exception){false} finally {temp.delete();unpack.delete()}
  }
+ private fun copyBounded(input:java.io.InputStream,target:File,expected:Long,cancelled:()->Boolean,progress:(Long,Long)->Unit){
+  require(expected<0 || (expected<=MAX_BYTES && expected<=context.filesDir.usableSpace-RESERVE))
+  target.outputStream().buffered().use { out ->
+   val buffer=ByteArray(65536);var total=0L;var reported=0L
+   while(true){
+    require(!cancelled())
+    val n=input.read(buffer);if(n<0)break
+    total+=n;require(total<=MAX_BYTES && context.filesDir.usableSpace>=RESERVE+n)
+    out.write(buffer,0,n)
+    if(total-reported>=1024*1024){progress(total,expected);reported=total}
+   }
+   require(total>0 && (expected<0 || total==expected))
+   progress(total,expected)
+  }
+ }
+ private fun isZip(f:File):Boolean=f.inputStream().use{it.read()==80 && it.read()==75 && it.read()==3 && it.read()==4}
+ private companion object { const val MAX_BYTES=8L*1024*1024*1024;const val RESERVE=64L*1024*1024 }
  @Synchronized fun remove(){legacy.delete();archive.delete()}
  @Synchronized fun info():MapInfo?=readInfo(file)
  private fun readInfo(f:File):MapInfo?=runCatching {
@@ -103,6 +154,7 @@ private fun vectorLayers(meta:org.json.JSONObject):Set<String> {
  return (0 until layers.length()).mapNotNull{layers.optJSONObject(it)?.optString("id")?.takeIf{v->v.isNotBlank()}}.toSet()
 }
 private fun vectorSchema(layers:Set<String>):String=when{
+ "streets" in layers && "place_labels" in layers -> "shortbread"
  "roads" in layers && "places" in layers -> "protomaps"
  "transportation" in layers -> "openmaptiles"
  else -> error("Unsupported vector schema")

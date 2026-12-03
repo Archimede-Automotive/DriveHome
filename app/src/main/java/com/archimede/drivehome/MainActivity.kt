@@ -82,7 +82,15 @@ class MainActivity : ComponentActivity() {
   var mode by remember { mutableStateOf(runCatching{ThemeMode.valueOf(prefs.getString("theme","AUTOMATIC")!!)}.getOrDefault(ThemeMode.AUTOMATIC)) }
   var favorites by remember { mutableStateOf(prefs.getStringSet("favorites",emptySet())?.toSet() ?: emptySet()) }
   var hidden by remember { mutableStateOf(prefs.getStringSet("hidden",emptySet())?.toSet() ?: emptySet()) }
-  val mapStore=remember { OfflineMapStore(this) }
+  var mapSlot by remember { mutableStateOf(prefs.getString("offline_slot","custom").orEmpty().takeIf{it in setOf("custom","italy","morocco")} ?: "custom") }
+  val stores=remember { (listOf("custom")+CountryMap.entries.map{it.id}).associateWith{OfflineMapStore(this,it)} }
+  val mapStore=stores.getValue(mapSlot)
+  val downloadCancel=remember{java.util.concurrent.atomic.AtomicBoolean(false)}
+  var downloadRegion by remember { mutableStateOf<CountryMap?>(null) }
+  var downloadPrompt by remember { mutableStateOf<CountryMap?>(null) }
+  var downloadProgress by remember { mutableStateOf(0L to -1L) }
+  var mapCancelled by remember { mutableStateOf(false) }
+  var importSlot by rememberSaveable { mutableStateOf("custom") }
   var mapRevision by remember { mutableIntStateOf(0) }
   var mapBusy by remember { mutableStateOf(false) }
   var gpsEnabled by remember { mutableStateOf(prefs.getBoolean("gps_enabled",false)) }
@@ -128,21 +136,53 @@ class MainActivity : ComponentActivity() {
   var favoriteOnly by rememberSaveable { mutableStateOf(false) }
   var mapError by remember { mutableStateOf(false) }
   val scope=rememberCoroutineScope()
+  var installedMaps by remember { mutableStateOf<Map<String,MapInfo?>>(emptyMap()) }
+  LaunchedEffect(mapRevision) {
+   installedMaps=withContext(Dispatchers.IO){stores.mapValues{it.value.info()}}
+  }
+  val mapInfo=installedMaps[mapSlot]
+  val selectSlot:(String)->Unit={slot->
+   if(!mapBusy && slot in stores){mapSlot=slot;prefs.edit().putString("offline_slot",slot).apply();mapRevision++}
+  }
   val mapPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
    if(uri!=null && !mapBusy) {
-    mapBusy=true;mapError=false
+    val target=importSlot
+    mapBusy=true;mapError=false;mapCancelled=false
     scope.launch {
-     val ok=withContext(Dispatchers.IO) { mapStore.importFile(uri) }
-     mapError=!ok;mapBusy=false
-     if(ok) mapRevision++
+     try {
+      val ok=withContext(Dispatchers.IO){stores.getValue(target).importFile(uri)}
+      mapError=!ok
+      if(ok)mapRevision++
+     } finally {mapBusy=false}
     }
    }
   }
-  var mapInfo by remember { mutableStateOf<MapInfo?>(null) }
-  LaunchedEffect(mapRevision) {
-   mapInfo=withContext(Dispatchers.IO){mapStore.info()}
+  val importInto:(String)->Unit={slot->if(!mapBusy){importSlot=slot;mapPicker.launch(arrayOf("*/*"))}}
+  val pickMap:()->Unit={importInto(mapSlot)}
+  val startDownload:(CountryMap)->Unit={region->
+   if(!mapBusy){
+    mapBusy=true;mapError=false;mapCancelled=false;downloadCancel.set(false);downloadRegion=region
+    downloadProgress=0L to -1L
+    scope.launch {
+     try {
+      val ok=withContext(Dispatchers.IO) {
+       stores.getValue(region.id).download(region,{downloadCancel.get()}){n,total->downloadProgress=n to total}
+      }
+      mapCancelled=downloadCancel.get()&&!ok
+      mapError=!ok&&!mapCancelled
+      if(ok)mapRevision++
+     } finally {downloadRegion=null;mapBusy=false}
+    }
+   }
   }
-  val pickMap:()->Unit={ if(!mapBusy)mapPicker.launch(arrayOf("*/*")) }
+  val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+  DisposableEffect(lifecycle) {
+   val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
+    if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP)downloadCancel.set(true)
+   }
+   lifecycle.addObserver(observer)
+   onDispose {downloadCancel.set(true);lifecycle.removeObserver(observer)}
+  }
   var now by remember { mutableStateOf(LocalDateTime.now()) }
   LaunchedEffect(Unit) { while(true) { now=LocalDateTime.now(); delay(1000) } }
   val dark=darkAt(mode,now.hour)
@@ -169,6 +209,7 @@ class MainActivity : ComponentActivity() {
   }
   BackHandler(page!=0 || expanded) { expanded=false;page=0 }
   MaterialTheme(colorScheme=colors) {
+   downloadPrompt?.let { region -> AlertDialog(onDismissRequest={downloadPrompt=null},title={Text(stringResource(region.title))},text={Text(stringResource(R.string.country_download_disclosure,region.approximateSize))},confirmButton={TextButton(onClick={downloadPrompt=null;startDownload(region)}){Text(stringResource(R.string.country_download))}},dismissButton={TextButton(onClick={downloadPrompt=null}){Text(stringResource(android.R.string.cancel))}}) }
    if(vehicleInfo) AlertDialog(
     onDismissRequest={vehicleInfo=false},
     title={Text(stringResource(R.string.quick_vehicle))},
@@ -282,16 +323,55 @@ class MainActivity : ComponentActivity() {
         item { Text(stringResource(R.string.gps_privacy),color=muted,style=MaterialTheme.typography.bodySmall) }
         if(gpsEnabled) item { OutlinedButton(onClick={setGpsEnabled(false)},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.gps_disable))} }
         item { SectionTitle(R.string.offline_map) }
-        item { Text(stringResource(R.string.map_privacy),color=muted) }
-        mapInfo?.let { info -> item { Text(stringResource(R.string.map_installed,info.name.ifBlank{info.archive.uppercase(java.util.Locale.ROOT)},info.schema,info.bytes/1048576L,info.maxZoom),color=muted) } }
-        item { TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("https://maps.protomaps.com/")))}){Text(stringResource(R.string.map_get_data))} }
-        item { OutlinedButton(onClick=pickMap,enabled=!mapBusy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.import_map))} }
-        if(mapInfo!=null) item { OutlinedButton(onClick={ mapBusy=true;scope.launch { withContext(Dispatchers.IO){mapStore.remove()};mapRevision++;mapBusy=false } },enabled=!mapBusy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.remove_map))} }
+        item { Text(stringResource(R.string.country_map_intro),color=muted) }
         if(mapError) item { Text(stringResource(R.string.map_invalid),color=accent) }
+        if(mapCancelled) item { Text(stringResource(R.string.country_cancelled),color=muted) }
+        CountryMap.entries.forEach { region ->
+         item(key="country-"+region.id) {
+          val installed=installedMaps[region.id]
+          Card(shape=RoundedCornerShape(14.dp)) {
+           Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+             Text(stringResource(region.title),style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f))
+             RadioButton(selected=mapSlot==region.id,onClick={selectSlot(region.id);setHomeMap("offline")},enabled=!mapBusy&&installed!=null)
+            }
+            Text(if(installed==null)stringResource(R.string.country_not_installed,region.approximateSize) else stringResource(R.string.country_installed,installed.bytes/1048576L),style=MaterialTheme.typography.bodySmall,color=muted)
+            Button(onClick={downloadPrompt=region},enabled=!mapBusy,modifier=Modifier.fillMaxWidth()){
+             Text(stringResource(if(installed==null)R.string.country_download else R.string.country_update))
+            }
+            if(downloadRegion==region){
+             val (received,total)=downloadProgress
+             if(received>=0L&&total>0L)LinearProgressIndicator(progress={(received.toDouble()/total).toFloat().coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth())
+             else LinearProgressIndicator(modifier=Modifier.fillMaxWidth())
+             Text(if(received<0L)stringResource(R.string.country_unpacking) else stringResource(R.string.country_downloaded,received/1048576L),style=MaterialTheme.typography.bodySmall)
+             TextButton(onClick={downloadCancel.set(true)}){Text(stringResource(android.R.string.cancel))}
+            }
+            if(installed!=null)TextButton(onClick={
+             mapBusy=true;scope.launch{
+              try {
+               withContext(Dispatchers.IO){stores.getValue(region.id).remove()}
+               if(mapSlot==region.id){mapSlot="custom";prefs.edit().putString("offline_slot","custom").apply()}
+               mapRevision++
+              } finally {mapBusy=false}
+             }
+            },enabled=!mapBusy){Text(stringResource(R.string.remove_map))}
+            TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse(region.url)))},enabled=!mapBusy){Text(stringResource(R.string.country_external_download))}
+            TextButton(onClick={importInto(region.id)},enabled=!mapBusy){Text(stringResource(R.string.import_map))}
+           }
+          }
+         }
+        }
+        item { SectionTitle(R.string.country_custom) }
+        item { NavigatorChoice(stringResource(R.string.country_custom),mapSlot=="custom"){if(!mapBusy){selectSlot("custom");setHomeMap("offline")}} }
+        installedMaps["custom"]?.let { info -> item { Text(stringResource(R.string.map_installed,info.name.ifBlank{info.archive.uppercase(java.util.Locale.ROOT)},info.schema,info.bytes/1048576L,info.maxZoom),color=muted) } }
+        item { Text(stringResource(R.string.map_privacy),color=muted) }
+        item { OutlinedButton(onClick={importInto("custom")},enabled=!mapBusy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.import_map))} }
+        if(installedMaps["custom"]!=null) item { OutlinedButton(onClick={mapBusy=true;scope.launch { try{withContext(Dispatchers.IO){stores.getValue("custom").remove()};mapRevision++}finally{mapBusy=false} } },enabled=!mapBusy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.remove_map))} }
+        item { Text(stringResource(R.string.country_credit),style=MaterialTheme.typography.bodySmall,color=muted) }
         item { SectionTitle(R.string.system) }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_HOME_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.default_home))} }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.android_settings))} }
-        item { Text("DriveHome 0.4.10",color=muted,style=MaterialTheme.typography.labelLarge) }
+        item { Text("DriveHome 0.4.11",color=muted,style=MaterialTheme.typography.labelLarge) }
        }
       }
      }
