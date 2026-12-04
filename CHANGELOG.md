@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.4 — Home Redesign
+- Compact GPS/speed and honest RPM placeholder, navigation toolbar, central native widget, media and simplified dock; adaptive widget height and scroll fallback. Two columns in landscape. Existing widget ID/permissions/settings retained.
+- Navigation app remains independent from widget provider. No map SDK, no new permissions, no changes to legacy data.
+
 ## 0.5.3 — Widget Engine
 - One optional Android AppWidgetHost slot, provider selection/search, system binding consent, configuration, persistent ID and height, safe replacement/removal, foreground host lifecycle. Existing navigation shortcuts remain as fallback. No map SDK or data migration.
 

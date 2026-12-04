@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.viewinterop.AndroidView
 
 @Composable internal fun WidgetPicker(host:HomeWidgetHost,onDismiss:()->Unit,onPick:(AppWidgetProviderInfo)->Unit){
@@ -60,17 +62,17 @@ import androidx.compose.ui.viewinterop.AndroidView
  }
 }
 
-@Composable internal fun HomeWidgetPanel(host:HomeWidgetHost,onSettings:()->Unit){
+@Composable internal fun HomeWidgetPanel(host:HomeWidgetHost,onSettings:()->Unit,height:Dp){
  val info=host.activeInfo
  val id=host.activeId
  Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
-  Column(Modifier.fillMaxWidth().padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-   Row(verticalAlignment=Alignment.CenterVertically){
+  Column(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=2.dp),verticalArrangement=Arrangement.spacedBy(0.dp)){
+   Row(Modifier.fillMaxWidth().padding(start=8.dp),verticalAlignment=Alignment.CenterVertically){
     Text(info?.let{host.label(it)}?:stringResource(R.string.widget_title),modifier=Modifier.weight(1f),style=MaterialTheme.typography.labelLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
-    TextButton(onClick=onSettings){Text(stringResource(R.string.settings))}
+    IconButton(onClick=onSettings,modifier=Modifier.size(48.dp)){Icon(painterResource(R.drawable.ic_map_settings),contentDescription=stringResource(R.string.settings))}
    }
    if(info==null)Text(stringResource(R.string.widget_unavailable),style=MaterialTheme.typography.bodyMedium)
-   else key(id,info.provider){AndroidView(factory={context->host.view(context,id,info)},modifier=Modifier.fillMaxWidth().height(host.heightDp.dp))}
+   else key(id,info.provider){AndroidView(factory={context->host.view(context,id,info)},modifier=Modifier.fillMaxWidth().height(height))}
   }
  }
 }

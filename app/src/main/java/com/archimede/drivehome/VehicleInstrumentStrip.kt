@@ -81,7 +81,7 @@ import kotlinx.coroutines.delay
 }
 
 /** Shared expiry and quality policy for both compact overlay and Home instrument. */
-@Composable private fun rememberGpsSpeed(fix:Location?,enabled:Boolean):Int? {
+@Composable internal fun rememberGpsSpeed(fix:Location?,enabled:Boolean):Int? {
  var expired by remember(fix,enabled){mutableStateOf(false)}
  LaunchedEffect(fix,enabled) {
   if(fix!=null && enabled){

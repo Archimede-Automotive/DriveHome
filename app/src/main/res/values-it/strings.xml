@@ -31,13 +31,13 @@
 
 
 <string name="dashboard_layout_title">Layout Home</string>
-<string name="dashboard_layout_description">La mappa rimane centrale. Scegli i pannelli del launcher da mostrare. Sugli schermi più bassi puoi scorrere per raggiungere tutti i comandi.</string>
+<string name="dashboard_layout_description">Scegli i pannelli da mostrare. Il widget installato si adatta allo spazio disponibile; sugli schermi piccoli puoi scorrere per raggiungere tutti i comandi.</string>
 <string name="dashboard_media">Mini-player DriveWave</string>
 <string name="dashboard_actions">Comandi rapidi</string>
 <string name="dashboard_favorites">Barra app preferite</string>
 <string name="dashboard_radio_missing">DriveWave non installata</string>
 <string name="launcher_ask_navigator">Chiedi ogni volta</string>
-<string name="launcher_external_note">La navigazione si apre in un\'app separata. La mappa della Home rimane indipendente.</string>
+<string name="launcher_external_note">La navigazione si apre in un\'app separata. Il widget della Home si sceglie indipendentemente.</string>
 <string name="launcher_open_nav">Apri %1$s</string>
 <string name="launcher_map_advanced">Gestione mappe avanzata</string>
 <string name="launcher_hide_map_advanced">Nascondi gestione mappe avanzata</string>
@@ -51,7 +51,7 @@
 <string name="widget_privacy">I widget provengono dalle app installate e possono mostrare dati personali. Aggiungi solo quelli che vuoi rendere visibili sul display. Android può chiedere autorizzazione e configurazione.</string>
 <string name="widget_search">Cerca widget</string>
 <string name="widget_empty">Nessun widget disponibile per questa ricerca.</string>
-<string name="widget_description">Uno spazio widget nella Home. Sono elencati solo i widget disponibili su Android. I widget di navigazione potrebbero non mostrare una mappa interattiva.</string>
+<string name="widget_description">Uno spazio widget nella Home. L\'altezza si adatta al display e alle dimensioni del widget. I widget cartografici non sono necessariamente navigatori completi.</string>
 <string name="widget_none">Nessun widget selezionato</string>
 <string name="widget_pending">Configurazione widget sospesa o in corso. Annulla per ricominciare.</string>
 <string name="widget_add">Aggiungi widget</string>
@@ -59,7 +59,7 @@
 <string name="widget_remove">Rimuovi widget</string>
 <string name="widget_remove_note">Rimuovere solo questo widget da DriveHome? L’app e i suoi dati resteranno installati.</string>
 <string name="widget_unavailable">Widget non disponibile. Verifica l’app oppure scegli un altro widget.</string>
-<string name="widget_height">Altezza: %1$d dp</string>
+<string name="widget_height">Altezza preferita: %1$d dp</string>
 <string name="widget_smaller">Riduci</string>
 <string name="widget_larger">Ingrandisci</string>
 </resources>

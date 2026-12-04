@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -109,7 +110,6 @@ class MainActivity : ComponentActivity() {
   }
   val navApps=apps.filter{isNavigator(it.pkg)}.distinctBy{it.pkg}
   val favoriteApps=apps.filter{it.id in favorites&&it.id !in hidden}
-  val selectedNavLabel=navApps.firstOrNull{it.pkg==quickNavigator}?.label
   var navigatorChooser by remember { mutableStateOf(false) }
   var widgetPicker by rememberSaveable { mutableStateOf(false) }
   var widgetRemove by rememberSaveable { mutableStateOf(false) }
@@ -195,8 +195,8 @@ class MainActivity : ComponentActivity() {
    Surface(Modifier.fillMaxSize(),color=bg) {
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal=10.dp)) {
      Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-      Image(painterResource(R.drawable.ic_drivehome),contentDescription=null,modifier=Modifier.size(34.dp))
-      Text("DriveHome",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Medium,modifier=Modifier.weight(1f))
+      Image(painterResource(R.drawable.ic_drivehome),contentDescription=null,modifier=Modifier.size(30.dp))
+      Text("DriveHome",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Medium,modifier=Modifier.weight(1f))
       Column(horizontalAlignment=Alignment.End) {
        Text(now.format(DateTimeFormatter.ofPattern("HH:mm")),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
        if(page==0) Text(now.format(DateTimeFormatter.ofPattern("EEE, d MMM")),style=MaterialTheme.typography.labelSmall,color=muted,maxLines=1)
@@ -205,29 +205,44 @@ class MainActivity : ComponentActivity() {
      BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
       val landscape=LocalConfiguration.current.orientation==Configuration.ORIENTATION_LANDSCAPE
       val wide=landscape&&maxWidth>=520.dp
+      val fontScale=LocalDensity.current.fontScale
+      val density=LocalDensity.current.density
       key(page) { when(page) {
        0 -> {
-        val navBody:@Composable ()->Unit={NavigatorPanel(navApps,quickNavigator,quickNavigate,{navigatorChooser=true})}
-        val widgetBody:@Composable ()->Unit={HomeWidgetPanel(widgets,{page=2})}
+        val hasWidget=widgets.activeId>0
+        val showFavoriteStrip=homeFavorites&&favoriteApps.isNotEmpty()
+        val widgetInfo=widgets.activeInfo
+        val minimum=DashboardLayoutPolicy.providerMinimum(
+         widgetInfo?.minHeight?:0,widgetInfo?.minResizeHeight?:0,
+         (widgetInfo?.resizeMode?:0) and android.appwidget.AppWidgetProviderInfo.RESIZE_VERTICAL !=0,density)
+        val widgetHeight=DashboardLayoutPolicy.widgetHeight(
+         maxHeight.value.toInt(),if(wide)maxWidth.value*0.55f else maxWidth.value,fontScale,
+         widgets.heightDp,minimum,wide,homeMedia,homeActions,showFavoriteStrip,showSpeed,showRpm).dp
+        val navBody:@Composable ()->Unit={NavigatorPanel(navApps,quickNavigator,quickNavigate,{navigatorChooser=true},hasWidget,{page=2;widgetPicker=true})}
+        val widgetBody:@Composable ()->Unit={HomeWidgetPanel(widgets,{page=2},widgetHeight)}
         val instrumentBody:@Composable ()->Unit={HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,showRpm,dark)}
         val mediaBody:@Composable ()->Unit={RadioPanel(onMissing={favoriteOnly=false;page=1})}
-        val actionsBody:@Composable ()->Unit={QuickActions(quickNavigate,quickMusic,quickPhone,quickVehicle,selectedNavLabel)}
+        // Navigator is already available in its own toolbar; keep the dock free of duplicates.
+        val actionsBody:@Composable ()->Unit={QuickActions(quickMusic,quickPhone,quickVehicle)}
         val favoritesBody:@Composable ()->Unit={HomeFavoriteStrip(favoriteApps,onAll={favoriteOnly=true;page=1})}
-        val showFavoriteStrip=homeFavorites&&favoriteApps.isNotEmpty()
-        if(wide)Row(Modifier.fillMaxSize().padding(bottom=4.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-         LazyColumn(Modifier.weight(1.25f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(8.dp)){
-          item { navBody() }; if(widgets.activeId>0)item(key="home-widget"){widgetBody()}; item { instrumentBody() }
+        if(wide)Row(Modifier.fillMaxSize().padding(bottom=4.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+         LazyColumn(Modifier.weight(1.4f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(6.dp),contentPadding=PaddingValues(bottom=4.dp)){
+          item(key="navigator"){navBody()}
+          if(hasWidget)item(key="home-widget"){widgetBody()}
          }
-         if(homeMedia||homeActions||showFavoriteStrip)LazyColumn(Modifier.weight(1f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(8.dp)){
-          if(homeMedia)item { mediaBody() }
-          if(homeActions)item { actionsBody() }
-          if(showFavoriteStrip)item { favoritesBody() }
+         LazyColumn(Modifier.weight(1f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(6.dp),contentPadding=PaddingValues(bottom=4.dp)){
+          item(key="instruments"){instrumentBody()}
+          if(homeMedia)item(key="media"){mediaBody()}
+          if(homeActions)item(key="actions"){actionsBody()}
+          if(showFavoriteStrip)item(key="favorites"){favoritesBody()}
          }
-        }else LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=8.dp)){
-         item { navBody() }; if(widgets.activeId>0)item(key="home-widget"){widgetBody()}; item { instrumentBody() }
-         if(homeMedia)item { mediaBody() }
-         if(homeActions)item { actionsBody() }
-         if(showFavoriteStrip)item { favoritesBody() }
+        }else LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(6.dp),contentPadding=PaddingValues(bottom=4.dp)){
+         item(key="instruments"){instrumentBody()}
+         item(key="navigator"){navBody()}
+         if(hasWidget)item(key="home-widget"){widgetBody()}
+         if(homeMedia)item(key="media"){mediaBody()}
+         if(homeActions)item(key="actions"){actionsBody()}
+         if(showFavoriteStrip)item(key="favorites"){favoritesBody()}
         }
        }
        1 -> {
@@ -362,35 +377,28 @@ class MainActivity : ComponentActivity() {
    }
   }
  }
- @Composable private fun NavigatorPanel(navigators:List<LaunchApp>,selected:String,onNavigate:()->Unit,onChoose:()->Unit){
+ @Composable private fun NavigatorPanel(navigators:List<LaunchApp>,selected:String,onNavigate:()->Unit,onChoose:()->Unit,hasWidget:Boolean,onAddWidget:()->Unit){
   val chosen=navigators.firstOrNull{it.pkg==selected}
-  Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),border=BorderStroke(1.dp,MaterialTheme.colorScheme.primary.copy(alpha=0.28f))){
-   Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-     if(chosen!=null)AppIcon(chosen,Modifier.size(48.dp))
-     else Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(42.dp))
-     Column(Modifier.weight(1f)){
-      Text(stringResource(R.string.navigation),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
-      Text(chosen?.label?:stringResource(R.string.launcher_choose_nav),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis)
-      Text(stringResource(if(navigators.isEmpty())R.string.no_nav else R.string.launcher_external_caption),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-     }
-    }
-    Button(onClick=onNavigate,modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=RoundedCornerShape(14.dp)){
-     Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=null,modifier=Modifier.size(24.dp))
-     Spacer(Modifier.width(10.dp))
-     Text(if(chosen==null)stringResource(R.string.open_navigation)else stringResource(R.string.launcher_open_nav,chosen.label),maxLines=1,overflow=TextOverflow.Ellipsis)
-    }
-    if(navigators.isNotEmpty())Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-     navigators.take(3).forEach{app->
-      Column(Modifier.weight(1f).heightIn(min=72.dp).clickable{launch(app)}.padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-       AppIcon(app,Modifier.size(36.dp))
-       Spacer(Modifier.height(4.dp))
-       Text(app.label,style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+  Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),border=BorderStroke(1.dp,MaterialTheme.colorScheme.primary.copy(alpha=0.25f))){
+   Column(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+     Row(Modifier.weight(1f).heightIn(min=48.dp).clickable(onClick=onNavigate),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+      if(chosen!=null)AppIcon(chosen,Modifier.size(30.dp))
+      else Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(26.dp))
+      Column(Modifier.weight(1f)){
+       Text(chosen?.label?:stringResource(R.string.launcher_choose_nav),style=MaterialTheme.typography.titleSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+       Text(stringResource(if(navigators.isEmpty())R.string.no_nav else R.string.launcher_external_caption),style=MaterialTheme.typography.labelSmall,maxLines=2,overflow=TextOverflow.Ellipsis,color=MaterialTheme.colorScheme.onSurfaceVariant)
       }
+     }
+     FilledTonalIconButton(onClick=onNavigate,modifier=Modifier.size(48.dp)){
+      Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=stringResource(R.string.open_navigation))
      }
      IconButton(onClick=onChoose,modifier=Modifier.size(48.dp)){
       Icon(painterResource(R.drawable.ic_sport_apps),contentDescription=stringResource(R.string.launcher_choose_nav))
      }
+    }
+    if(!hasWidget) OutlinedButton(onClick=onAddWidget,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+     Text(stringResource(R.string.widget_add))
     }
    }
   }
@@ -414,22 +422,21 @@ class MainActivity : ComponentActivity() {
    }
   }
  }
- @Composable private fun QuickActions(navigate:()->Unit,music:()->Unit,phone:()->Unit,vehicle:()->Unit,navLabel:String?) {
+ @Composable private fun QuickActions(music:()->Unit,phone:()->Unit,vehicle:()->Unit) {
   val actions=listOf(
-   Triple(R.drawable.ic_quick_navigation,R.string.quick_navigation,navigate),
    Triple(R.drawable.ic_quick_music,R.string.quick_music,music),
    Triple(R.drawable.ic_quick_phone,R.string.quick_phone,phone),
    Triple(R.drawable.ic_quick_vehicle,R.string.quick_vehicle,vehicle)
   )
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-   actions.forEachIndexed { index, action ->
-    Card(onClick=action.third,modifier=Modifier.weight(1f).heightIn(min=66.dp),
+   actions.forEach { action ->
+    Card(onClick=action.third,modifier=Modifier.weight(1f).heightIn(min=56.dp),
      shape=RoundedCornerShape(12.dp),
      colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),
-     border=BorderStroke(1.dp,if(index==0)MaterialTheme.colorScheme.primary.copy(alpha=0.65f) else MaterialTheme.colorScheme.outline.copy(alpha=0.22f))) {
+     border=BorderStroke(1.dp,MaterialTheme.colorScheme.outline.copy(alpha=0.22f))) {
      Column(Modifier.fillMaxWidth().padding(vertical=6.dp,horizontal=2.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
-      Icon(painterResource(action.first),contentDescription=null,modifier=Modifier.size(25.dp),tint=if(index==0)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-      Text(if(index==0&&navLabel!=null)navLabel else stringResource(action.second),style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+      Icon(painterResource(action.first),contentDescription=null,modifier=Modifier.size(22.dp),tint=MaterialTheme.colorScheme.primary)
+      Text(stringResource(action.second),style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
      }
     }
    }
@@ -440,7 +447,7 @@ class MainActivity : ComponentActivity() {
   val state=radioSession.state
   Card(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),border=BorderStroke(1.dp,MaterialTheme.colorScheme.outline.copy(alpha=0.2f))) {
    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=6.dp)){
-    val inline=maxWidth>=336.dp&&LocalDensity.current.fontScale<=1.15f
+    val inline=maxWidth>=300.dp&&LocalDensity.current.fontScale<=1.15f
     val ready=radio!=null&&state.verified&&state.connected
     val status=when{
      radio==null->stringResource(R.string.dashboard_radio_missing)

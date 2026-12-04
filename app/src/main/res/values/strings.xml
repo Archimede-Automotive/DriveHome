@@ -31,13 +31,13 @@
 
 
 <string name="dashboard_layout_title">Home layout</string>
-<string name="dashboard_layout_description">The map stays central. Choose which launcher panels to display. Short screens can scroll to keep all controls accessible.</string>
+<string name="dashboard_layout_description">Choose visible Home panels. The installed widget adapts to the available space; on small screens scroll to reach all controls.</string>
 <string name="dashboard_media">DriveWave mini-player</string>
 <string name="dashboard_actions">Quick actions</string>
 <string name="dashboard_favorites">Favorite apps strip</string>
 <string name="dashboard_radio_missing">DriveWave not installed</string>
 <string name="launcher_ask_navigator">Ask each time</string>
-<string name="launcher_external_note">Navigation opens in a separate app. The Home map remains independent.</string>
+<string name="launcher_external_note">Navigation opens in a separate app. The Home widget is selected independently.</string>
 <string name="launcher_open_nav">Open %1$s</string>
 <string name="launcher_map_advanced">Advanced map management</string>
 <string name="launcher_hide_map_advanced">Hide advanced map management</string>
@@ -51,7 +51,7 @@
 <string name="widget_privacy">Widgets are provided by installed apps and may show personal data. Add only widgets you want visible on the car display. Android may ask for permission and configuration.</string>
 <string name="widget_search">Search widgets</string>
 <string name="widget_empty">No matching widgets available.</string>
-<string name="widget_description">One widget slot in Home. Only providers exposed by Android are listed. Navigation widgets may not include a live map.</string>
+<string name="widget_description">One widget slot in Home. Height adapts to screen size and provider limits. Navigation widgets may not offer full navigation.</string>
 <string name="widget_none">No widget selected</string>
 <string name="widget_pending">Widget setup interrupted or pending. Cancel to start again.</string>
 <string name="widget_add">Add widget</string>
@@ -59,7 +59,7 @@
 <string name="widget_remove">Remove widget</string>
 <string name="widget_remove_note">Remove only this widget from DriveHome? The app and its data will remain installed.</string>
 <string name="widget_unavailable">Widget unavailable. Check the provider or select another widget.</string>
-<string name="widget_height">Height: %1$d dp</string>
+<string name="widget_height">Preferred height: %1$d dp</string>
 <string name="widget_smaller">Smaller</string>
 <string name="widget_larger">Larger</string>
 </resources>

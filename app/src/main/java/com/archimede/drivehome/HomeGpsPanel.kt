@@ -22,6 +22,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -107,19 +109,27 @@ import kotlin.math.roundToInt
   }
  }
 
- Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
-  Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-   if(showSpeed||showRpm)VehicleInstrumentStrip(location,gpsEnabled,showSpeed,showRpm,dark,Modifier.fillMaxWidth())
-   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-    Icon(painterResource(R.drawable.ic_locate),contentDescription=null,tint=MaterialTheme.colorScheme.primary)
-    Column(Modifier.weight(1f)){
-     Text(stringResource(R.string.launcher_gps_title),style=MaterialTheme.typography.titleSmall)
-     val fix=location
-     Text(if(fix!=null)stringResource(if(cachedFix)R.string.gps_cached_accuracy else R.string.gps_accuracy,fix.accuracy.roundToInt())else stringResource(status),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    TextButton(onClick={if(gpsEnabled)setGps(false)else startGps()},modifier=Modifier.heightIn(min=48.dp)){
-     Text(stringResource(if(gpsEnabled)R.string.gps_disable else R.string.gps_enable))
-    }
+ val speed=rememberGpsSpeed(location,gpsEnabled&&showSpeed)
+ val fix=location
+ val gpsText=if(fix!=null)stringResource(if(cachedFix)R.string.gps_cached_accuracy else R.string.gps_accuracy,fix.accuracy.roundToInt())else stringResource(status)
+ val toggleLabel=stringResource(if(gpsEnabled)R.string.gps_disable else R.string.gps_enable)
+ Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
+  Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+   if(showSpeed)Column(Modifier.widthIn(min=70.dp),horizontalAlignment=Alignment.CenterHorizontally){
+    Text(speed?.toString()?:"—",fontSize=32.sp,fontWeight=FontWeight.Bold,maxLines=1,color=MaterialTheme.colorScheme.primary)
+    Text("km/h · GPS",style=MaterialTheme.typography.labelSmall,maxLines=1)
+   }
+   if(showRpm)Column(Modifier.weight(0.9f)){
+    Text("— rpm",style=MaterialTheme.typography.titleMedium,maxLines=1)
+    Text(stringResource(R.string.rpm_unavailable),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
+   }
+   Column(Modifier.weight(1f)){
+    Text(stringResource(R.string.launcher_gps_title),style=MaterialTheme.typography.labelMedium,maxLines=1)
+    Text(gpsText,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=3,overflow=TextOverflow.Ellipsis)
+   }
+   FilledTonalIconButton(onClick={if(gpsEnabled)setGps(false)else startGps()},modifier=Modifier.size(48.dp),
+    colors=IconButtonDefaults.filledTonalIconButtonColors(containerColor=if(gpsEnabled)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant)){
+    Icon(painterResource(R.drawable.ic_locate),contentDescription=toggleLabel,tint=if(gpsEnabled)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
    }
   }
  }
