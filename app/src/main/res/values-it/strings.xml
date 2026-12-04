@@ -30,4 +30,10 @@
 <string name="route_category_company">Azienda</string>
 <string name="route_category_restaurant">Ristorante</string>
 <string name="route_category_repair">Officina</string>
+<string name="dashboard_layout_title">Layout Home</string>
+<string name="dashboard_layout_description">La mappa rimane centrale. Scegli i pannelli del launcher da mostrare. Sugli schermi più bassi puoi scorrere per raggiungere tutti i comandi.</string>
+<string name="dashboard_media">Mini-player DriveWave</string>
+<string name="dashboard_actions">Comandi rapidi</string>
+<string name="dashboard_favorites">Barra app preferite</string>
+<string name="dashboard_radio_missing">DriveWave non installata</string>
 </resources>

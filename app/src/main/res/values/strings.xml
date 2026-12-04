@@ -30,4 +30,10 @@
 <string name="route_category_company">Company</string>
 <string name="route_category_restaurant">Restaurant</string>
 <string name="route_category_repair">Car repair</string>
+<string name="dashboard_layout_title">Home layout</string>
+<string name="dashboard_layout_description">The map stays central. Choose which launcher panels to display. Short screens can scroll to keep all controls accessible.</string>
+<string name="dashboard_media">DriveWave mini-player</string>
+<string name="dashboard_actions">Quick actions</string>
+<string name="dashboard_favorites">Favorite apps strip</string>
+<string name="dashboard_radio_missing">DriveWave not installed</string>
 </resources>

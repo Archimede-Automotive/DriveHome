@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0 — Launcher First / Home layout
+- Navigation-first responsive dashboard: map uses remaining portrait space; compact real DriveWave mini-player and quick actions remain visible when height permits. Scroll fallback for short windows, route previews and large fonts. Landscape side panel.
+- Persistent visibility switches for media, quick actions and optional favorite apps strip. Original app icons, selected navigator label, missing/verified/disconnected radio states. No new permissions or changes to navigation engine/data.
+
 ## 0.4.14.2.6 — Smart Search Intelligence, UI foundation
 - Persistent Home, Work, Favorites and Fuel shortcuts, existing saved destinations and localized common POI category labels.
 - Expanded postal aliases. Separate experimental POI generation; no change to trusted installed North database yet.
