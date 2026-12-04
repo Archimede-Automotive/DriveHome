@@ -31,3 +31,6 @@ User authorized removal of incomplete search, direct navigation, large speed and
 
 ## 0.5.8 — Smart Cockpit GT Performance
 New approved GT home, optional map, named saved places, dynamic user-configured audio sources. No fabricated weather, speed limit or external audio state; need a consented weather provider and a trusted road-segment source (potential DriveNav contract), plus compatible media sessions. Existing saved data preserved; test legacy migration and physical portrait/landscape, themes, source switch, GPS stale, widget hide/show. No new permissions. Navigation search/receive shares and generic media control remain later integration work.
+
+## 0.5.9 — GT refinement
+Dedicated DriveWave control until independent DriveMusic becomes available. External apps still launchable, no claim of automatic global media detection. Refine layout and visual styling, actual playback indicator. No new permissions. DriveMusic contract planned in docs/media-integration.md, not connected yet.

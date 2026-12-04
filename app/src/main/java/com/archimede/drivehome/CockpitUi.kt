@@ -1,6 +1,9 @@
 package com.archimede.drivehome
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -38,12 +41,13 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 
 /** Custom Fiesta Night shell. Provider widget pixels remain unmodified. */
-@Composable internal fun FiestaPanel(modifier:Modifier=Modifier,corner:Dp=16.dp,content:@Composable ColumnScope.()->Unit){
+@Composable internal fun FiestaPanel(modifier:Modifier=Modifier,corner:Dp=16.dp,emphasized:Boolean=false,content:@Composable ColumnScope.()->Unit){
  val scheme=MaterialTheme.colorScheme
  val shape=RoundedCornerShape(corner)
  val dark=scheme.background.red<0.5f
- val colors=if(dark)listOf(Color(0xFF292C32),Color(0xFF191B20))else listOf(Color(0xFFFFFFFF),Color(0xFFECEFF3))
- Column(modifier.fillMaxWidth().clip(shape).background(Brush.verticalGradient(colors)).border(1.dp,scheme.outline.copy(alpha=if(dark)0.52f else 0.30f),shape),content=content)
+ val colors=if(dark)if(emphasized)listOf(Color(0xFF292D35),Color(0xFF211A22),Color(0xFF181A1F))else listOf(Color(0xFF292D35),Color(0xFF1B1E24))else listOf(Color.White,Color(0xFFECEFF3))
+ val edge=if(emphasized)Brush.horizontalGradient(listOf(scheme.outline.copy(alpha=.45f),scheme.primary.copy(alpha=.85f)))else Brush.verticalGradient(listOf(scheme.outline.copy(alpha=.50f),scheme.outline.copy(alpha=.18f)))
+ Column(modifier.fillMaxWidth().clip(shape).background(Brush.horizontalGradient(colors)).border(1.dp,edge,shape),content=content)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -155,6 +159,23 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
      Spacer(Modifier.height(3.dp));Text(stringResource(label),fontSize=if(items.size>3)10.sp else 12.sp,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=if(selected)FontWeight.Bold else FontWeight.Medium,color=if(selected)scheme.primary else scheme.onSurfaceVariant)
     }
    }
+  }
+ }
+}
+
+/** Playback activity illustration, not audio spectrum or equalizer. No audio capture. */
+@Composable internal fun PlaybackPulse(audible:Boolean,modifier:Modifier=Modifier){
+ val color=MaterialTheme.colorScheme.primary
+ var phase by remember { mutableIntStateOf(0) }
+ LaunchedEffect(audible){phase=0;if(audible)while(true){kotlinx.coroutines.delay(100);phase=(phase+1)%120}}
+ Canvas(modifier){
+  val n=48;val step=size.width/n
+  for(i in 0 until n){
+   val envelope=0.2f+0.8f*kotlin.math.sin(Math.PI*i/(n-1)).toFloat()
+   val amplitude=if(audible)(.22f+.78f*kotlin.math.abs(kotlin.math.sin(i*.48+phase*.21)).toFloat())*envelope else .12f
+   val half=size.height*.44f*amplitude
+   val x=step*(i+.5f)
+   drawLine(color.copy(alpha=if(audible).85f else .24f),Offset(x,size.height/2-half),Offset(x,size.height/2+half),strokeWidth=(step*.48f).coerceAtLeast(1f),cap=StrokeCap.Round)
   }
  }
 }

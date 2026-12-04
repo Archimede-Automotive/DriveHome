@@ -42,7 +42,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.roundToInt
 
 /** Foreground-only location session, independent of any map renderer. */
-@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit) {
+@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,gaugeHeight:androidx.compose.ui.unit.Dp=154.dp) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentSolarFix by rememberUpdatedState(onSolarFix)
@@ -116,7 +116,7 @@ import kotlin.math.roundToInt
  val fix=location
  val gpsText=if(fix!=null)stringResource(if(cachedFix)R.string.gps_cached_accuracy else R.string.gps_accuracy,fix.accuracy.roundToInt())else stringResource(status)
  BoxWithConstraints(Modifier.fillMaxWidth()){
-  val speedFont=if(maxWidth>=340.dp)88.sp else 68.sp
+  val speedFont=if(maxWidth>=340.dp)96.sp else 76.sp
   val accent=MaterialTheme.colorScheme.primary
   val outline=MaterialTheme.colorScheme.outline
   val track=MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=0.25f)
@@ -124,7 +124,7 @@ import kotlin.math.roundToInt
   val animated=androidx.compose.animation.core.animateFloatAsState(progress,label="gtSpeed").value
   Column(Modifier.fillMaxWidth().padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally){
    if(showSpeed){
-    Box(Modifier.fillMaxWidth().heightIn(min=154.dp),contentAlignment=Alignment.Center){
+    Box(Modifier.fillMaxWidth().heightIn(min=gaugeHeight),contentAlignment=Alignment.Center){
      Canvas(Modifier.matchParentSize()){
       val w=size.width;val h=size.height
       fun edge(left:Boolean):Path=Path().apply{
@@ -132,9 +132,14 @@ import kotlin.math.roundToInt
        moveTo(origin+a*w*.25f,h*.12f);lineTo(origin+a*w*.12f,h*.12f)
        lineTo(origin+a*w*.035f,h*.50f);lineTo(origin+a*w*.12f,h*.88f);lineTo(origin+a*w*.20f,h*.88f)
       }
-      drawPath(edge(true),outline.copy(alpha=.65f),style=Stroke(1.5.dp.toPx(),cap=StrokeCap.Round))
-      drawPath(edge(false),outline.copy(alpha=.65f),style=Stroke(1.5.dp.toPx(),cap=StrokeCap.Round))
-      if(speed!=null)drawPath(edge(true),accent.copy(alpha=.85f),style=Stroke(3.dp.toPx(),cap=StrokeCap.Round))
+      val wash=androidx.compose.ui.graphics.Brush.verticalGradient(listOf(outline.copy(alpha=.10f),Color.Transparent))
+      drawPath(Path().apply{moveTo(w*.25f,h*.12f);lineTo(w*.12f,h*.12f);lineTo(w*.035f,h*.50f);lineTo(w*.12f,h*.88f);lineTo(w*.20f,h*.88f);lineTo(w*.10f,h*.50f);close()},brush=wash)
+      drawPath(edge(true),outline.copy(alpha=.75f),style=Stroke(1.5.dp.toPx(),cap=StrokeCap.Round))
+      drawPath(edge(false),outline.copy(alpha=.75f),style=Stroke(1.5.dp.toPx(),cap=StrokeCap.Round))
+      if(speed!=null&&speed>0){
+       drawPath(edge(true),accent.copy(alpha=.12f),style=Stroke(9.dp.toPx(),cap=StrokeCap.Round))
+       drawPath(edge(true),accent,style=Stroke(3.dp.toPx(),cap=StrokeCap.Round))
+      }
      }
      Column(Modifier.padding(horizontal=52.dp,vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally){
       Text(speed?.toString()?:"—",fontSize=speedFont,lineHeight=speedFont,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Bold,maxLines=1)

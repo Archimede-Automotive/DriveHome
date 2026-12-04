@@ -73,8 +73,6 @@ class MainActivity : ComponentActivity() {
  private val prefs by lazy { getSharedPreferences("drivehome", MODE_PRIVATE) }
  private var apps by mutableStateOf(emptyList<LaunchApp>())
  private var page by mutableStateOf(0)
- private var audioSources by mutableStateOf(setOf<String>())
- private var audioSource by mutableStateOf("com.archimede.drivewave")
  private val radioSession by lazy { DriveWaveSession(this) }
  private val widgets by lazy { HomeWidgetHost(this) }
  override fun onStart() { super.onStart(); radioSession.start(); widgets.start() }
@@ -96,15 +94,13 @@ class MainActivity : ComponentActivity() {
   try { startActivity(intent) } catch (_: ActivityNotFoundException) { Toast.makeText(this,error,Toast.LENGTH_SHORT).show() }
   catch (_: SecurityException) { Toast.makeText(this,error,Toast.LENGTH_SHORT).show() }
  }
- private fun selectAudio(pkg:String){audioSource=pkg;prefs.edit().putString("audio_source",pkg).apply()}
  private fun launch(app: LaunchApp) {
   try {
    startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.component))
-   if(app.pkg=="com.archimede.drivewave"||app.pkg in audioSources)selectAudio(app.pkg)
   } catch(_:ActivityNotFoundException){Toast.makeText(this,R.string.not_installed,Toast.LENGTH_SHORT).show()}
   catch(_:SecurityException){Toast.makeText(this,R.string.not_installed,Toast.LENGTH_SHORT).show()}
  }
- override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); audioSources=prefs.getStringSet("audio_sources",emptySet())?.toSet().orEmpty();audioSource=prefs.getString("audio_source","com.archimede.drivewave").orEmpty();enableEdgeToEdge(); setContent { Dashboard() } }
+ override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); enableEdgeToEdge(); setContent { Dashboard() } }
 
  @Composable private fun Dashboard() {
   var mode by remember { mutableStateOf(runCatching{ThemeMode.valueOf(prefs.getString("theme","AUTOMATIC")!!)}.getOrDefault(ThemeMode.AUTOMATIC)) }
@@ -162,10 +158,7 @@ class MainActivity : ComponentActivity() {
    if(androidx.core.content.ContextCompat.checkSelfPermission(this@MainActivity,android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED)setGpsEnabled(true)
    else gpsPermission.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION,android.Manifest.permission.ACCESS_COARSE_LOCATION))
   }
-  var audioChooser by remember { mutableStateOf(false) }
-  var audioManage by remember { mutableStateOf(false) }
-  val quickMusic:()->Unit={audioChooser=true}
-  val availableAudio=apps.filter{it.pkg=="com.archimede.drivewave"||it.pkg in audioSources}.distinctBy{it.pkg}
+  val quickMusic:()->Unit={apps.firstOrNull{it.pkg=="com.archimede.drivewave"}?.let{launch(it)}?:Toast.makeText(this,R.string.dashboard_radio_missing,Toast.LENGTH_SHORT).show()}
   val quickPhone:()->Unit={open(Intent(Intent.ACTION_DIAL))}
   val quickVehicle:()->Unit={vehicleInfo=true}
 
@@ -207,35 +200,6 @@ class MainActivity : ComponentActivity() {
   }
   BackHandler(page!=0) { page=0 }
   MaterialTheme(colorScheme=colors) {
-   if(audioChooser) AlertDialog(onDismissRequest={audioChooser=false},title={Text(stringResource(R.string.gt_audio_sources))},text={
-    Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
-     if(availableAudio.isEmpty())Text(stringResource(R.string.gt_audio_empty))
-     LazyColumn(Modifier.heightIn(max=300.dp)){
-      items(availableAudio,key={it.pkg}){app->
-       Row(Modifier.fillMaxWidth().heightIn(min=56.dp).clickable{audioChooser=false;launch(app)}.padding(4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-        AppIcon(app,Modifier.size(36.dp));Column(Modifier.weight(1f)){Text(app.label);if(app.pkg==audioSource)Text(stringResource(R.string.gt_audio_selected),style=MaterialTheme.typography.labelSmall)}
-       }
-      }
-     }
-     Text(stringResource(R.string.gt_audio_note),style=MaterialTheme.typography.bodySmall)
-    }
-   },confirmButton={TextButton(onClick={audioChooser=false;audioManage=true}){Text(stringResource(R.string.gt_audio_manage))}},dismissButton={TextButton(onClick={audioChooser=false}){Text(stringResource(android.R.string.cancel))}})
-   if(audioManage) {
-    var query by remember { mutableStateOf("") }
-    AlertDialog(onDismissRequest={audioManage=false},title={Text(stringResource(R.string.gt_audio_manage))},text={
-     Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
-      OutlinedTextField(query,{query=it},singleLine=true,label={Text(stringResource(R.string.search))},modifier=Modifier.fillMaxWidth())
-      LazyColumn(Modifier.heightIn(max=320.dp)){
-       items(apps.distinctBy{it.pkg}.filter{it.pkg!="com.archimede.drivewave"&&it.label.contains(query,true)},key={it.pkg}){app->
-        Row(Modifier.fillMaxWidth().heightIn(min=52.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-         AppIcon(app,Modifier.size(32.dp));Text(app.label,Modifier.weight(1f),maxLines=2)
-         Checkbox(checked=app.pkg in audioSources,onCheckedChange={enabled->audioSources=if(enabled)audioSources+app.pkg else audioSources-app.pkg;prefs.edit().putStringSet("audio_sources",audioSources).apply();if(!enabled&&audioSource==app.pkg)selectAudio("com.archimede.drivewave")})
-        }
-       }
-      }
-     }
-    },confirmButton={TextButton(onClick={audioManage=false}){Text(stringResource(R.string.gt_done))}})
-   }
    if(widgetPicker) WidgetPicker(widgets,{widgetPicker=false},{info->widgetPicker=false;widgets.add(info)})
    if(widgetRemove) AlertDialog(onDismissRequest={widgetRemove=false},title={Text(stringResource(R.string.widget_remove))},text={Text(stringResource(R.string.widget_remove_note))},confirmButton={TextButton(onClick={widgetRemove=false;widgets.remove()}){Text(stringResource(R.string.widget_remove))}},dismissButton={TextButton(onClick={widgetRemove=false}){Text(stringResource(android.R.string.cancel))}})
 
@@ -273,11 +237,11 @@ class MainActivity : ComponentActivity() {
     confirmButton={TextButton(onClick={setProvider(if(consent==2)1 else 2);consent=0}){Text(stringResource(R.string.consent_enable))}},
     dismissButton={TextButton(onClick={consent=0}){Text(stringResource(android.R.string.cancel))}})
    Surface(Modifier.fillMaxSize(),color=bg) {
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(dark)listOf(Color(0xFF101114),Color(0xFF17191E),Color(0xFF101114)) else listOf(Color(0xFFF1F3F6),Color(0xFFE1E5EA)))).systemBarsPadding().imePadding().padding(horizontal=10.dp)) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(dark)listOf(Color(0xFF22262E),Color(0xFF101217),Color(0xFF0D0F13)) else listOf(Color(0xFFF1F3F6),Color(0xFFE1E5EA)))).systemBarsPadding().imePadding().padding(horizontal=10.dp)) {
      Box(Modifier.fillMaxWidth().heightIn(min=56.dp)){
       if(dark)Canvas(Modifier.matchParentSize()){
-       val path=Path().apply{moveTo(size.width*0.42f,size.height);quadraticBezierTo(size.width*0.72f,-size.height*0.12f,size.width,0f)}
-       drawPath(path,Color(0xFFBD2237).copy(alpha=0.65f),style=Stroke(width=1.dp.toPx()))
+       val path=Path().apply{moveTo(size.width*.45f,size.height*.92f);lineTo(size.width*.76f,size.height*.18f);lineTo(size.width,size.height*.18f)}
+       drawPath(path,Color(0xFFBD2237).copy(alpha=0.55f),style=Stroke(width=1.dp.toPx()))
       }
       Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
        if(page==0)Column(Modifier.weight(1f)){
@@ -303,11 +267,12 @@ class MainActivity : ComponentActivity() {
         val minimum=DashboardLayoutPolicy.providerMinimum(widgetInfo?.minHeight?:0,widgetInfo?.minResizeHeight?:0,
          (widgetInfo?.resizeMode?:0) and android.appwidget.AppWidgetProviderInfo.RESIZE_VERTICAL !=0,density)
         val widgetHeight=CockpitLayoutPolicy.widgetHeight(maxHeight.value.toInt(),if(wide)maxWidth.value*0.60f else maxWidth.value,fontScale,minimum,widgets.heightDp,homeMedia,showFavoriteStrip,wide,autoWidgetSize).dp
+        val gaugeHeight=if(wide)140.dp else (maxHeight*0.31f).coerceIn(154.dp,250.dp)
         val searchBody:@Composable ()->Unit={
-         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null})
+         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null},gaugeHeight=gaugeHeight)
          val selected=navApps.firstOrNull{it.pkg==quickNavigator}
-         FiestaPanel(corner=16.dp){
-          Row(Modifier.fillMaxWidth().heightIn(min=70.dp).clickable(role=Role.Button,onClick={navigate("")}).padding(12.dp),
+         FiestaPanel(corner=16.dp,emphasized=true){
+          Row(Modifier.fillMaxWidth().heightIn(min=78.dp).clickable(role=Role.Button,onClick={navigate("")}).padding(12.dp),
            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
            if(selected!=null)AppIcon(selected,Modifier.size(42.dp))
            else Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(36.dp))
@@ -332,22 +297,7 @@ class MainActivity : ComponentActivity() {
           }
          }
         }
-        val mediaBody:@Composable ()->Unit={
-         if(audioSource=="com.archimede.drivewave")RadioPanel(onMissing=quickMusic,showOpen=true)
-         else {
-          val selected=availableAudio.firstOrNull{it.pkg==audioSource}
-          FiestaPanel(corner=16.dp){
-           Row(Modifier.fillMaxWidth().heightIn(min=76.dp).padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            if(selected!=null)AppIcon(selected,Modifier.size(42.dp))
-            Column(Modifier.weight(1f)){
-             Text(selected?.label?:stringResource(R.string.gt_audio_missing),fontWeight=FontWeight.SemiBold)
-             Text(stringResource(R.string.gt_audio_external),style=MaterialTheme.typography.labelSmall,color=muted)
-            }
-            TextButton(onClick={if(selected!=null)launch(selected)else quickMusic()}){Text(stringResource(if(selected!=null)R.string.gt_open_app else R.string.gt_audio_sources))}
-           }
-          }
-         }
-        }
+        val mediaBody:@Composable ()->Unit={RadioPanel(onMissing=quickMusic,showOpen=true)}
         val favoritesBody:@Composable ()->Unit={HomeFavoriteStrip(favoriteApps,onAll={favoriteOnly=false;page=1})}
         // Keep the search composable in the same slot when IME changes available height.
         // Scroll is always available, even when the map and all controls fit.
@@ -359,7 +309,7 @@ class MainActivity : ComponentActivity() {
           if(homeMedia)mediaBody()
           if(showFavoriteStrip)favoritesBody()
          }
-        }else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        }else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(if(homeWidget)8.dp else 12.dp)){
          searchBody();if(homeWidget)mapBody()
          if(homeMedia)mediaBody()
          if(showFavoriteStrip)favoritesBody()
@@ -393,8 +343,6 @@ class MainActivity : ComponentActivity() {
         item { DashboardToggle(R.string.gt_widget_visible,homeWidget){homeWidget=it;prefs.edit().putBoolean("dashboard_widget_visible",it).apply()} }
         item { WidgetSettings(widgets,{widgets.refresh();widgetPicker=true},{widgetRemove=true},autoWidgetSize){autoWidgetSize=it;prefs.edit().putBoolean("widget_auto_size",it).apply()} }
         item { HorizontalDivider() }
-        item { SectionTitle(R.string.gt_audio_sources) }
-        item { OutlinedButton(onClick={audioManage=true},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.gt_audio_manage))} }
         item { SectionTitle(R.string.quick_nav_settings) }
         item { Text(stringResource(R.string.quick_nav_explanation),color=muted,style=MaterialTheme.typography.bodySmall) }
         item { NavigatorChoice(stringResource(R.string.launcher_ask_navigator),quickNavigator=="drivehome"){quickNavigator="drivehome";prefs.edit().putString("quick_navigator",quickNavigator).apply()} }
@@ -502,24 +450,28 @@ class MainActivity : ComponentActivity() {
   }
  }
  @Composable private fun HomeFavoriteStrip(favorites:List<LaunchApp>,onAll:()->Unit){
-  Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
+  Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
     Text(stringResource(R.string.gt_favorite_apps),fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f))
-    TextButton(onClick=onAll){Text(stringResource(R.string.gt_manage))}
+    if(favorites.isNotEmpty())TextButton(onClick=onAll){Text(stringResource(R.string.gt_manage))}
    }
-   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-    favorites.take(3).forEach{app->
-     FiestaPanel(Modifier.weight(1f),corner=12.dp){
-      Column(Modifier.fillMaxWidth().heightIn(min=76.dp).clickable{launch(app)}.padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-       AppIcon(app,Modifier.size(36.dp));Spacer(Modifier.height(4.dp))
-       Text(app.label,style=MaterialTheme.typography.labelSmall,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center)
-      }
+   if(favorites.isEmpty()){
+    FiestaPanel(corner=12.dp){
+     Row(Modifier.fillMaxWidth().heightIn(min=72.dp).clickable(onClick=onAll).padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+      Text("+",fontSize=28.sp,color=MaterialTheme.colorScheme.primary)
+      Text(stringResource(R.string.gt_add_favorite_apps),style=MaterialTheme.typography.bodyMedium)
      }
     }
-    FiestaPanel(Modifier.weight(1f),corner=12.dp){
-     Column(Modifier.fillMaxWidth().heightIn(min=76.dp).clickable(onClick=onAll).padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-      Text("+",fontSize=30.sp,color=MaterialTheme.colorScheme.primary)
-      Text(stringResource(R.string.gt_add),style=MaterialTheme.typography.labelSmall)
+   }else BoxWithConstraints(Modifier.fillMaxWidth()){
+    val tileWidth=((maxWidth-18.dp)/4).coerceAtLeast(72.dp)
+    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+     items(favorites,key={it.id}){app->
+      FiestaPanel(Modifier.width(tileWidth),corner=12.dp){
+       Column(Modifier.fillMaxWidth().heightIn(min=84.dp).clickable{launch(app)}.padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+        AppIcon(app,Modifier.size(38.dp));Spacer(Modifier.height(6.dp))
+        Text(app.label,style=MaterialTheme.typography.labelSmall,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center)
+       }
+      }
      }
     }
    }
@@ -576,12 +528,14 @@ class MainActivity : ComponentActivity() {
      CockpitPlayButton(state.playing,if(state.playing)state.canPause else state.canPlay,playLabel){radioSession.toggle()}
      MediaButton("⏭",R.string.next,state.canNext){radioSession.next()}
     }
-    if(ready&&inline)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
-     info(Modifier.weight(1f))
-     controls()
-    }else Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(2.dp)){
-     info(Modifier.fillMaxWidth())
-     if(ready)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){controls()}
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+     if(ready&&inline)Row(Modifier.fillMaxWidth().heightIn(min=58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
+      info(Modifier.weight(1f));controls()
+     }else {
+      info(Modifier.fillMaxWidth())
+      if(ready)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){controls()}
+     }
+     if(ready)PlaybackPulse(state.audible,Modifier.fillMaxWidth().height(20.dp))
     }
    }
   }

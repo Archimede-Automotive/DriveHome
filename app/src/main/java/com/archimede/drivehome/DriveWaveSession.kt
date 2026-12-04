@@ -17,7 +17,7 @@ data class RadioState(
  val verified:Boolean=false,val connected:Boolean=false,
  val title:String?=null,val subtitle:String?=null,val artwork:Bitmap?=null,
  val playing:Boolean=false,val canPlay:Boolean=false,val canPause:Boolean=false,
- val canStop:Boolean=false,val canPrevious:Boolean=false,val canNext:Boolean=false
+ val canStop:Boolean=false,val canPrevious:Boolean=false,val canNext:Boolean=false,val audible:Boolean=false
 )
 class DriveWaveSession(private val context:Context) {
  private val pkg="com.archimede.drivewave"
@@ -94,7 +94,7 @@ class DriveWaveSession(private val context:Context) {
    canPlay=playPause && (c.playbackState!=Player.STATE_IDLE || c.isCommandAvailable(Player.COMMAND_PREPARE)),canPause=playPause,
    canStop=hasItem && c.isCommandAvailable(Player.COMMAND_STOP),
    canPrevious=c.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM) && c.hasPreviousMediaItem(),
-   canNext=c.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM) && c.hasNextMediaItem())
+   canNext=c.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM) && c.hasNextMediaItem(),audible=c.isPlaying)
  }
  fun toggle() {
   val c=controller ?: return

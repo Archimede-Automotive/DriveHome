@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.9 — GT refinement and dedicated radio
+- Restore the verified DriveWave mini-player regardless of external app launches; Radio dock opens DriveWave. External apps remain in drawer/favorites; old source preferences retained but inactive.
+- Playback activity animation only for actual isPlaying, not a spectrum or EQ. Refined GT geometry/background, prominent navigation, horizontally scrollable favorite app tiles and adaptive gauge height. No new permissions or DriveMusic placeholder controls.
+
 ## 0.5.8 — Smart Cockpit GT Performance
 - Clean unbranded Home header, angular GPS speed gauge, direct navigation, optional widget hidden by default, configurable favorite apps and named encrypted destinations.
 - Dynamic audio source picker from installed launchable apps; selecting/launching a registered source updates the panel, only verified DriveWave controls available. No generic active session discovery. Weather placeholder only; no posted speed limit without data source.
