@@ -1,0 +1,76 @@
+package com.archimede.drivehome
+
+import android.appwidget.AppWidgetProviderInfo
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+
+@Composable internal fun WidgetPicker(host:HomeWidgetHost,onDismiss:()->Unit,onPick:(AppWidgetProviderInfo)->Unit){
+ var query by remember{mutableStateOf("")}
+ val providers=host.providers.filter{host.label(it).contains(query,true)||it.provider.packageName.contains(query,true)}
+ AlertDialog(onDismissRequest=onDismiss,title={Text(stringResource(R.string.widget_choose))},text={
+  Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+   Text(stringResource(R.string.widget_privacy),style=MaterialTheme.typography.bodySmall)
+   OutlinedTextField(query,{query=it},singleLine=true,label={Text(stringResource(R.string.widget_search))},modifier=Modifier.fillMaxWidth())
+   if(providers.isEmpty())Text(stringResource(R.string.widget_empty))
+   else LazyColumn(Modifier.heightIn(max=300.dp)){
+    items(providers,key={it.provider.flattenToString()}){info->
+     Column(Modifier.fillMaxWidth().heightIn(min=56.dp).clickable{onPick(info)}.padding(8.dp),verticalArrangement=Arrangement.Center){
+      Text(host.label(info),style=MaterialTheme.typography.bodyLarge,maxLines=2,overflow=TextOverflow.Ellipsis)
+      Text(info.provider.packageName,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
+     }
+     HorizontalDivider()
+    }
+   }
+  }
+ },confirmButton={TextButton(onClick=onDismiss){Text(stringResource(android.R.string.cancel))}})
+}
+
+@Composable internal fun WidgetSettings(host:HomeWidgetHost,onAdd:()->Unit,onRemove:()->Unit){
+ Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+  Text(stringResource(R.string.widget_description),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+  val info=host.activeInfo
+  Text(if(info!=null)host.label(info)else stringResource(if(host.activeId>0)R.string.widget_unavailable else R.string.widget_none))
+  if(host.pendingId>0){
+   Text(stringResource(R.string.widget_pending),style=MaterialTheme.typography.bodySmall)
+   OutlinedButton(onClick={host.cancelPending()},modifier=Modifier.fillMaxWidth()){Text(stringResource(android.R.string.cancel))}
+  }
+  Button(onClick=onAdd,enabled=host.pendingId<=0,modifier=Modifier.fillMaxWidth()){
+   Text(stringResource(if(host.activeId>0)R.string.widget_replace else R.string.widget_add))
+  }
+  if(host.activeId>0){
+   Text(stringResource(R.string.widget_height,host.heightDp))
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+    OutlinedButton(onClick={host.resize(host.heightDp-80)},enabled=host.heightDp>160,modifier=Modifier.weight(1f)){Text(stringResource(R.string.widget_smaller))}
+    OutlinedButton(onClick={host.resize(host.heightDp+80)},enabled=host.heightDp<400,modifier=Modifier.weight(1f)){Text(stringResource(R.string.widget_larger))}
+   }
+   TextButton(onClick=onRemove,enabled=host.pendingId<=0){Text(stringResource(R.string.widget_remove))}
+  }
+  if(host.error!=0)Text(stringResource(host.error),color=MaterialTheme.colorScheme.error)
+ }
+}
+
+@Composable internal fun HomeWidgetPanel(host:HomeWidgetHost,onSettings:()->Unit){
+ val info=host.activeInfo
+ val id=host.activeId
+ Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
+  Column(Modifier.fillMaxWidth().padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+   Row(verticalAlignment=Alignment.CenterVertically){
+    Text(info?.let{host.label(it)}?:stringResource(R.string.widget_title),modifier=Modifier.weight(1f),style=MaterialTheme.typography.labelLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
+    TextButton(onClick=onSettings){Text(stringResource(R.string.settings))}
+   }
+   if(info==null)Text(stringResource(R.string.widget_unavailable),style=MaterialTheme.typography.bodyMedium)
+   else key(id,info.provider){AndroidView(factory={context->host.view(context,id,info)},modifier=Modifier.fillMaxWidth().height(host.heightDp.dp))}
+  }
+ }
+}

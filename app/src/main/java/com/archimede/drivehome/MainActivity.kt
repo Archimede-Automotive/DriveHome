@@ -62,13 +62,20 @@ class MainActivity : ComponentActivity() {
  private var apps by mutableStateOf(emptyList<LaunchApp>())
  private var page by mutableStateOf(0)
  private val radioSession by lazy { DriveWaveSession(this) }
- override fun onStart() { super.onStart(); radioSession.start() }
- override fun onStop() { radioSession.close(); super.onStop() }
+ private val widgets by lazy { HomeWidgetHost(this) }
+ override fun onStart() { super.onStart(); radioSession.start(); widgets.start() }
+ override fun onStop() { widgets.stop(); radioSession.close(); super.onStop() }
  override fun onResume() {
   super.onResume()
+  widgets.refresh()
   apps = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)
    .map { LaunchApp(it.loadLabel(packageManager).toString(),ComponentName(it.activityInfo.packageName,it.activityInfo.name)) }
    .filter { it.pkg != packageName }.distinctBy { it.id }.sortedBy { it.label.lowercase(Locale.getDefault()) }
+ }
+ @Deprecated("Platform widget configuration result")
+ override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
+  super.onActivityResult(requestCode,resultCode,data)
+  widgets.onResult(requestCode,resultCode,data)
  }
  override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); page=0 }
  private fun open(intent: Intent, error: Int = R.string.not_installed) {
@@ -104,6 +111,8 @@ class MainActivity : ComponentActivity() {
   val favoriteApps=apps.filter{it.id in favorites&&it.id !in hidden}
   val selectedNavLabel=navApps.firstOrNull{it.pkg==quickNavigator}?.label
   var navigatorChooser by remember { mutableStateOf(false) }
+  var widgetPicker by rememberSaveable { mutableStateOf(false) }
+  var widgetRemove by rememberSaveable { mutableStateOf(false) }
   val quickNavigate:()->Unit={
    val target=navApps.firstOrNull{it.pkg==quickNavigator}
    if(target!=null)launch(target) else navigatorChooser=true
@@ -149,6 +158,9 @@ class MainActivity : ComponentActivity() {
   }
   BackHandler(page!=0) { page=0 }
   MaterialTheme(colorScheme=colors) {
+   if(widgetPicker) WidgetPicker(widgets,{widgetPicker=false},{info->widgetPicker=false;widgets.add(info)})
+   if(widgetRemove) AlertDialog(onDismissRequest={widgetRemove=false},title={Text(stringResource(R.string.widget_remove))},text={Text(stringResource(R.string.widget_remove_note))},confirmButton={TextButton(onClick={widgetRemove=false;widgets.remove()}){Text(stringResource(R.string.widget_remove))}},dismissButton={TextButton(onClick={widgetRemove=false}){Text(stringResource(android.R.string.cancel))}})
+
    if(navigatorChooser) AlertDialog(
     onDismissRequest={navigatorChooser=false},
     title={Text(stringResource(R.string.preferred_nav))},
@@ -196,6 +208,7 @@ class MainActivity : ComponentActivity() {
       key(page) { when(page) {
        0 -> {
         val navBody:@Composable ()->Unit={NavigatorPanel(navApps,quickNavigator,quickNavigate,{navigatorChooser=true})}
+        val widgetBody:@Composable ()->Unit={HomeWidgetPanel(widgets,{page=2})}
         val instrumentBody:@Composable ()->Unit={HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,showRpm,dark)}
         val mediaBody:@Composable ()->Unit={RadioPanel(onMissing={favoriteOnly=false;page=1})}
         val actionsBody:@Composable ()->Unit={QuickActions(quickNavigate,quickMusic,quickPhone,quickVehicle,selectedNavLabel)}
@@ -203,7 +216,7 @@ class MainActivity : ComponentActivity() {
         val showFavoriteStrip=homeFavorites&&favoriteApps.isNotEmpty()
         if(wide)Row(Modifier.fillMaxSize().padding(bottom=4.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
          LazyColumn(Modifier.weight(1.25f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(8.dp)){
-          item { navBody() }; item { instrumentBody() }
+          item { navBody() }; if(widgets.activeId>0)item(key="home-widget"){widgetBody()}; item { instrumentBody() }
          }
          if(homeMedia||homeActions||showFavoriteStrip)LazyColumn(Modifier.weight(1f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(8.dp)){
           if(homeMedia)item { mediaBody() }
@@ -211,7 +224,7 @@ class MainActivity : ComponentActivity() {
           if(showFavoriteStrip)item { favoritesBody() }
          }
         }else LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=8.dp)){
-         item { navBody() }; item { instrumentBody() }
+         item { navBody() }; if(widgets.activeId>0)item(key="home-widget"){widgetBody()}; item { instrumentBody() }
          if(homeMedia)item { mediaBody() }
          if(homeActions)item { actionsBody() }
          if(showFavoriteStrip)item { favoritesBody() }
@@ -240,6 +253,9 @@ class MainActivity : ComponentActivity() {
         item { DashboardToggle(R.string.dashboard_media,homeMedia){homeMedia=it;prefs.edit().putBoolean("dashboard_media",it).apply()} }
         item { DashboardToggle(R.string.dashboard_actions,homeActions){homeActions=it;prefs.edit().putBoolean("dashboard_actions",it).apply()} }
         item { DashboardToggle(R.string.dashboard_favorites,homeFavorites){homeFavorites=it;prefs.edit().putBoolean("dashboard_favorites",it).apply()} }
+        item { HorizontalDivider() }
+        item { SectionTitle(R.string.widget_title) }
+        item { WidgetSettings(widgets,{widgets.refresh();widgetPicker=true},{widgetRemove=true}) }
         item { HorizontalDivider() }
         item { SectionTitle(R.string.quick_nav_settings) }
         item { Text(stringResource(R.string.quick_nav_explanation),color=muted,style=MaterialTheme.typography.bodySmall) }

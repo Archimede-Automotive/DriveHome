@@ -46,4 +46,20 @@
 <string name="launcher_choose_nav">Scegli navigatore</string>
 <string name="launcher_external_caption">Si apre nella propria applicazione</string>
 <string name="launcher_gps_title">Stato GPS</string>
+<string name="widget_title">Widget Android</string>
+<string name="widget_choose">Scegli un widget</string>
+<string name="widget_privacy">I widget provengono dalle app installate e possono mostrare dati personali. Aggiungi solo quelli che vuoi rendere visibili sul display. Android può chiedere autorizzazione e configurazione.</string>
+<string name="widget_search">Cerca widget</string>
+<string name="widget_empty">Nessun widget disponibile per questa ricerca.</string>
+<string name="widget_description">Uno spazio widget nella Home. Sono elencati solo i widget disponibili su Android. I widget di navigazione potrebbero non mostrare una mappa interattiva.</string>
+<string name="widget_none">Nessun widget selezionato</string>
+<string name="widget_pending">Configurazione widget sospesa o in corso. Annulla per ricominciare.</string>
+<string name="widget_add">Aggiungi widget</string>
+<string name="widget_replace">Sostituisci widget</string>
+<string name="widget_remove">Rimuovi widget</string>
+<string name="widget_remove_note">Rimuovere solo questo widget da DriveHome? L’app e i suoi dati resteranno installati.</string>
+<string name="widget_unavailable">Widget non disponibile. Verifica l’app oppure scegli un altro widget.</string>
+<string name="widget_height">Altezza: %1$d dp</string>
+<string name="widget_smaller">Riduci</string>
+<string name="widget_larger">Ingrandisci</string>
 </resources>

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.3 — Widget Engine
+- One optional Android AppWidgetHost slot, provider selection/search, system binding consent, configuration, persistent ID and height, safe replacement/removal, foreground host lifecycle. Existing navigation shortcuts remain as fallback. No map SDK or data migration.
+
 ## 0.5.2 — Pure Launcher
 - Remove MapLibre and Maps SDK, map rendering and download/import from launcher. Navigation panel uses installed apps, selected navigator and chooser; no embedded third-party map claimed.
 - Preserve independent foreground GPS, speed, solar theme, media and preferences; retain Google location opt-in without Maps SDK. All legacy files preserved.

@@ -46,4 +46,20 @@
 <string name="launcher_choose_nav">Choose navigator</string>
 <string name="launcher_external_caption">Opens in its own app</string>
 <string name="launcher_gps_title">GPS status</string>
+<string name="widget_title">Android widgets</string>
+<string name="widget_choose">Choose a widget</string>
+<string name="widget_privacy">Widgets are provided by installed apps and may show personal data. Add only widgets you want visible on the car display. Android may ask for permission and configuration.</string>
+<string name="widget_search">Search widgets</string>
+<string name="widget_empty">No matching widgets available.</string>
+<string name="widget_description">One widget slot in Home. Only providers exposed by Android are listed. Navigation widgets may not include a live map.</string>
+<string name="widget_none">No widget selected</string>
+<string name="widget_pending">Widget setup interrupted or pending. Cancel to start again.</string>
+<string name="widget_add">Add widget</string>
+<string name="widget_replace">Replace widget</string>
+<string name="widget_remove">Remove widget</string>
+<string name="widget_remove_note">Remove only this widget from DriveHome? The app and its data will remain installed.</string>
+<string name="widget_unavailable">Widget unavailable. Check the provider or select another widget.</string>
+<string name="widget_height">Height: %1$d dp</string>
+<string name="widget_smaller">Smaller</string>
+<string name="widget_larger">Larger</string>
 </resources>
