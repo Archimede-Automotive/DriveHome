@@ -33,7 +33,6 @@ import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
@@ -57,7 +56,7 @@ private fun initialCenter(p:MapPosition):LatLng {
  return LatLng(Math.toDegrees(atan(sinh(PI*(1-2*(p.y+.5)/n)))),(p.x+.5)/n*360-180)
 }
 
-@Composable internal fun OfflineNavigationPanel(modifier:Modifier,archives:List<LocalMapArchive>,revision:Int,routingStore:OfflineRoutingStore,routingPreview:RoutingPreviewState,busy:Boolean,error:Boolean,dark:Boolean,gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,online:Boolean,googleMap:Boolean,assisted:Boolean,google:Boolean,headingUp:Boolean,autoZoom:Boolean,perspective:Boolean,showSpeed:Boolean,showRpm:Boolean,expanded:Boolean,onExpand:()->Unit,pick:()->Unit) {
+@Composable internal fun HomeMapPanel(modifier:Modifier,archives:List<LocalMapArchive>,revision:Int,busy:Boolean,error:Boolean,dark:Boolean,gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,online:Boolean,googleMap:Boolean,assisted:Boolean,google:Boolean,headingUp:Boolean,autoZoom:Boolean,perspective:Boolean,showSpeed:Boolean,showRpm:Boolean,expanded:Boolean,onExpand:()->Unit,pick:()->Unit,navLabel:String?,onNavigate:()->Unit) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentSolarFix by rememberUpdatedState(onSolarFix)
@@ -67,8 +66,6 @@ private fun initialCenter(p:MapPosition):LatLng {
  var cachedFix by remember { mutableStateOf(false) }
  var googleFix by remember { mutableStateOf(false) }
  var recenter by remember { mutableIntStateOf(0) }
- var overviewRequest by remember { mutableIntStateOf(0) }
- val showRouteOverview:()->Unit={follow=false;overviewRequest++}
  var outsideCoverage by remember(archives,online,googleMap) { mutableStateOf(false) }
  var rememberedCamera by remember(archives,online,googleMap) { mutableStateOf<CameraPosition?>(null) }
  val permissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -143,14 +140,18 @@ private fun initialCenter(p:MapPosition):LatLng {
 
  Card(modifier,shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
   Column(Modifier.fillMaxSize().padding(6.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-   if(!expanded && !routingPreview.searchOpen && (showSpeed || showRpm)) VehicleInstrumentStrip(location,gpsEnabled,showSpeed,showRpm,dark,Modifier.fillMaxWidth())
-   val mapContent:@Composable (Modifier)->Unit={mapModifier->
-   Box(mapModifier) {
+   if(!expanded && (showSpeed || showRpm)) VehicleInstrumentStrip(location,gpsEnabled,showSpeed,showRpm,dark,Modifier.fillMaxWidth())
+   if(!expanded) FilledTonalButton(onClick=onNavigate,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+    Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=null,modifier=Modifier.size(22.dp))
+    Spacer(Modifier.width(8.dp))
+    Text(if(navLabel==null)stringResource(R.string.open_navigation)else stringResource(R.string.launcher_open_nav,navLabel),maxLines=1,overflow=TextOverflow.Ellipsis)
+   }
+   Box(Modifier.weight(1f).fillMaxWidth()) {
     if(googleMap) {
      GoogleHomeMap(Modifier.fillMaxSize(),dark,location,follow,recenter,headingUp,autoZoom,perspective){follow=false}
     } else {
      key(revision,dark,archives,online) {
-      LocalMap(Modifier.fillMaxSize(),archives,dark,online,location,follow,recenter,headingUp,autoZoom,perspective,rememberedCamera,if(online)null else routingPreview.route,expanded,overviewRequest,{rememberedCamera=it},{outsideCoverage=it},{follow=false})
+      LocalMap(Modifier.fillMaxSize(),archives,dark,online,location,follow,recenter,headingUp,autoZoom,perspective,rememberedCamera,{rememberedCamera=it},{outsideCoverage=it},{follow=false})
      }
      if(archives.isEmpty() && !online) Column(Modifier.align(Alignment.Center).padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally) {
       if(busy) CircularProgressIndicator(Modifier.size(26.dp))
@@ -160,11 +161,6 @@ private fun initialCenter(p:MapPosition):LatLng {
     }
     if(expanded && showSpeed) CompactGpsSpeed(location,gpsEnabled,Modifier.align(Alignment.TopStart).padding(10.dp))
    }
-   }
-   if(!online&&!googleMap)Box(Modifier.weight(1f).fillMaxWidth()){
-    RoutingPreviewControls(routingStore,routingPreview,location,rememberedCamera?.target?.let{RoutePoint(it.latitude,it.longitude)},gpsEnabled,showRouteOverview,{if(!expanded)onExpand()},mapContent)
-   }else mapContent(Modifier.weight(1f).fillMaxWidth())
-   if(!routingPreview.searchOpen||online||googleMap){
    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
     Column(Modifier.weight(1f)) {
      val fix=location
@@ -185,18 +181,16 @@ private fun initialCenter(p:MapPosition):LatLng {
    }
    if(!online && !googleMap && outsideCoverage)Text(stringResource(R.string.map_outside_coverage),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
    if(!googleMap) Text(if(online)"© OpenStreetMap · OpenFreeMap · OpenMapTiles" else if(archives.isEmpty())stringResource(R.string.map_empty) else archives.map{it.info.attribution.ifBlank{if(it.info.format=="pbf")"© OpenStreetMap contributors" else stringResource(R.string.map_source)}}.distinct().joinToString(" · "),maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelSmall)
-   }
   }
  }
 }
 
-@Composable private fun LocalMap(modifier:Modifier,archives:List<LocalMapArchive>,dark:Boolean,online:Boolean,location:Location?,follow:Boolean,recenter:Int,headingUp:Boolean,autoZoom:Boolean,perspective:Boolean,initialCamera:CameraPosition?,route:RoutePreview?,expanded:Boolean,overviewRequest:Int,onCamera:(CameraPosition)->Unit,onCoverage:(Boolean)->Unit,onGesture:()->Unit) {
+@Composable private fun LocalMap(modifier:Modifier,archives:List<LocalMapArchive>,dark:Boolean,online:Boolean,location:Location?,follow:Boolean,recenter:Int,headingUp:Boolean,autoZoom:Boolean,perspective:Boolean,initialCamera:CameraPosition?,onCamera:(CameraPosition)->Unit,onCoverage:(Boolean)->Unit,onGesture:()->Unit) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentGesture by rememberUpdatedState(onGesture)
  val currentCoverage by rememberUpdatedState(onCoverage)
  val currentCamera by rememberUpdatedState(onCamera)
- val followingNow by rememberUpdatedState(follow)
  val vectors=archives.filter{it.info.format=="pbf"}
  val detailMaps=if(vectors.isNotEmpty())vectors else archives
  val overview=detailMaps.firstOrNull()?.info
@@ -250,16 +244,6 @@ private fun initialCenter(p:MapPosition):LatLng {
        s.addSource(GeoJsonSource("gps","{\"type\":\"FeatureCollection\",\"features\":[]}"))
        s.addLayer(CircleLayer("drivehome-position","gps").withProperties(PropertyFactory.circleRadius(8f),PropertyFactory.circleColor(android.graphics.Color.rgb(59,145,239)),PropertyFactory.circleStrokeColor(android.graphics.Color.WHITE),PropertyFactory.circleStrokeWidth(2f)))
       }
-      if(!online){
-       s.addSource(GeoJsonSource("drivehome-route","{\"type\":\"FeatureCollection\",\"features\":[]}"))
-       s.addLayerBelow(LineLayer("drivehome-route-outline","drivehome-route").withProperties(PropertyFactory.lineColor("#0B203B"),PropertyFactory.lineWidth(9f),PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),PropertyFactory.lineCap(Property.LINE_CAP_ROUND)),"gps-accuracy")
-       s.addLayerAbove(LineLayer("drivehome-route-line","drivehome-route").withProperties(PropertyFactory.lineColor("#2785F5"),PropertyFactory.lineWidth(6f),PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),PropertyFactory.lineCap(Property.LINE_CAP_ROUND)),"drivehome-route-outline")
-       s.addSource(GeoJsonSource("drivehome-route-start","{\"type\":\"FeatureCollection\",\"features\":[]}"))
-       s.addLayer(CircleLayer("drivehome-route-start-marker","drivehome-route-start").withProperties(PropertyFactory.circleRadius(6f),PropertyFactory.circleColor("#2785F5"),PropertyFactory.circleStrokeColor("#FFFFFF"),PropertyFactory.circleStrokeWidth(2f)))
-       s.addSource(GeoJsonSource("drivehome-route-end","{\"type\":\"FeatureCollection\",\"features\":[]}"))
-       s.addImage("drivehome-destination-pin",destinationBitmap())
-       s.addLayer(SymbolLayer("drivehome-route-end-marker","drivehome-route-end").withProperties(PropertyFactory.iconImage("drivehome-destination-pin"),PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),PropertyFactory.iconAllowOverlap(true),PropertyFactory.iconIgnorePlacement(true)))
-      }
       // Same marker layers for local and online styles. No remote marker assets.
       s.addImage("drivehome-arrow-icon",directionBitmap())
       s.addSource(GeoJsonSource("gps-direction","{\"type\":\"FeatureCollection\",\"features\":[]}"))
@@ -278,32 +262,6 @@ private fun initialCenter(p:MapPosition):LatLng {
    }
   }
   onDispose {disposed=true;lifecycle.removeObserver(observer);stop();view.onDestroy()}
- }
- LaunchedEffect(style,route){
-  val s=style?:return@LaunchedEffect
-  val source=s.getSourceAs<GeoJsonSource>("drivehome-route")?:return@LaunchedEffect
-  val geometry=route?.let{r->JSONObject().put("type","LineString").put("coordinates",JSONArray().apply{r.points.forEach{put(JSONArray().put(it.lon).put(it.lat))}})}
-  s.getSourceAs<GeoJsonSource>("drivehome-route-start")?.setGeoJson(routePointGeoJson(route?.points?.firstOrNull()))
-  s.getSourceAs<GeoJsonSource>("drivehome-route-end")?.setGeoJson(routePointGeoJson(route?.points?.lastOrNull()))
-  source.setGeoJson(if(geometry==null)"{\"type\":\"FeatureCollection\",\"features\":[]}" else JSONObject().put("type","Feature").put("properties",JSONObject()).put("geometry",geometry).toString())
- }
- LaunchedEffect(style,map,route,expanded,overviewRequest) {
-  val m=map?:return@LaunchedEffect
-  val points=route?.points?:return@LaunchedEffect
-  if(style==null||online||!expanded||followingNow)return@LaunchedEffect
-  val bounds=RoutePresentation.bounds(points)?:return@LaunchedEffect
-  // The result panel changes map height: wait for Compose/AndroidView layout.
-  kotlinx.coroutines.delay(120)
-  repeat(20){
-   if(view.width<=0||view.height<=0)kotlinx.coroutines.delay(50)
-  }
-  if(followingNow||view.width<=0||view.height<=0||!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))return@LaunchedEffect
-  val density=context.resources.displayMetrics.density
-  val horizontal=(28*density).roundToInt().coerceAtMost(view.width/5)
-  val top=(110*density).roundToInt().coerceAtMost(view.height/3)
-  val bottom=(30*density).roundToInt().coerceAtMost(view.height/5)
-  val box=LatLngBounds.Builder().include(LatLng(bounds.south,bounds.west)).include(LatLng(bounds.north,bounds.east)).build()
-  m.moveCamera(CameraUpdateFactory.newLatLngBounds(box,0.0,0.0,horizontal,top,horizontal,bottom))
  }
  LaunchedEffect(style,map,location,follow,recenter,headingUp,autoZoom,perspective) {
   val s=style ?: return@LaunchedEffect
@@ -376,25 +334,6 @@ private fun initialCenter(p:MapPosition):LatLng {
   AndroidView(factory={view},modifier=Modifier.fillMaxSize())
   if(failed) Text(stringResource(R.string.map_render_failed),modifier=Modifier.align(Alignment.Center),color=MaterialTheme.colorScheme.error)
  }
-}
-
-private fun routePointGeoJson(point:RoutePoint?):String {
- if(point==null||!point.valid())return "{\"type\":\"FeatureCollection\",\"features\":[]}"
- return JSONObject().put("type","Feature").put("properties",JSONObject()).put("geometry",JSONObject().put("type","Point").put("coordinates",JSONArray().put(point.lon).put(point.lat))).toString()
-}
-
-private fun destinationBitmap():Bitmap {
- val bitmap=Bitmap.createBitmap(40,52,Bitmap.Config.ARGB_8888)
- bitmap.density=android.util.DisplayMetrics.DENSITY_DEFAULT
- val canvas=Canvas(bitmap)
- val path=Path().apply {moveTo(20f,50f);cubicTo(16f,39f,3f,29f,3f,19f);cubicTo(3f,-3f,37f,-3f,37f,19f);cubicTo(37f,29f,24f,39f,20f,50f);close()}
- val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply {color=android.graphics.Color.rgb(211,46,62);style=Paint.Style.FILL}
- canvas.drawPath(path,paint)
- paint.color=android.graphics.Color.WHITE;paint.style=Paint.Style.STROKE;paint.strokeWidth=2f
- canvas.drawPath(path,paint)
- paint.style=Paint.Style.FILL
- canvas.drawCircle(20f,18f,6f,paint)
- return bitmap
 }
 
 private fun accuracyGeoJson(location:Location?):String {

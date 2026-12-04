@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 — Lightweight Launcher
+- Extract routing/search code, bundled BRouter and Italian GeoNames assets into the preserved DriveNav baseline. Retain all installed private files and settings; no migration/deletion on update.
+- Home map, GPS, speed, themes, map download/import, external navigator chooser and DriveWave retained. Legacy internal quick navigator preference means ask each time, never silently select an external app.
+- CI checks APK for absent navigation assets/classes and reports signed size against verified 0.5.0 (70,517,068 B). No new permissions. DriveNav is not yet a standalone APK.
+
 ## 0.5.0 — Launcher First / Home layout
 - Navigation-first responsive dashboard: map uses remaining portrait space; compact real DriveWave mini-player and quick actions remain visible when height permits. Scroll fallback for short windows, route previews and large fonts. Landscape side panel.
 - Persistent visibility switches for media, quick actions and optional favorite apps strip. Original app icons, selected navigator label, missing/verified/disconnected radio states. No new permissions or changes to navigation engine/data.

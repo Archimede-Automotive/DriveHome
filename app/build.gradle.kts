@@ -4,13 +4,12 @@ require(mapsKey.isEmpty() || mapsKey.matches(Regex("[A-Za-z0-9_-]{20,100}"))) { 
 android {
  namespace = "com.archimede.drivehome"
  compileSdk = 35
- defaultConfig { applicationId = "com.archimede.drivehome"; minSdk = 26; targetSdk = 35; versionCode = 28; versionName = "0.5.0"; manifestPlaceholders["MAPS_API_KEY"] = mapsKey.ifEmpty { "UNCONFIGURED" }; buildConfigField("boolean","GOOGLE_MAPS_CONFIGURED",mapsKey.isNotEmpty().toString()) }
+ defaultConfig { applicationId = "com.archimede.drivehome"; minSdk = 26; targetSdk = 35; versionCode = 29; versionName = "0.5.1"; manifestPlaceholders["MAPS_API_KEY"] = mapsKey.ifEmpty { "UNCONFIGURED" }; buildConfigField("boolean","GOOGLE_MAPS_CONFIGURED",mapsKey.isNotEmpty().toString()) }
  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
  kotlinOptions { jvmTarget = "17" }
  buildFeatures { compose = true; buildConfig = true }
 }
 dependencies {
- implementation(files("libs/brouter-core-pinned.jar"))
  implementation(platform("androidx.compose:compose-bom:2024.12.01"))
  implementation("androidx.compose.ui:ui")
  implementation("androidx.compose.foundation:foundation")
