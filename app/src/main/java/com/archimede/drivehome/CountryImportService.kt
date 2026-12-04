@@ -36,7 +36,7 @@ class CountryImportService : Service() {
   if(!active.compareAndSet(false,true)){stopSelf();return START_NOT_STICKY}
   stop.set(false);cancelRequested=false
   manager.createNotificationChannel(NotificationChannel(CHANNEL,getString(R.string.country_import_notification),NotificationManager.IMPORTANCE_LOW))
-  try{startForeground(NOTIFICATION,notice(prefs.getInt("rows",0),prefs.getInt("total",0)))}
+  try{startForeground(NOTIFICATION,notice())}
   catch(_:Exception){active.set(false);prefs.edit().putString("status","paused").commit();stopSelf();return START_NOT_STICKY}
   prefs.edit().putString("status","running").commit()
   worker=Thread({
@@ -74,11 +74,8 @@ class CountryImportService : Service() {
     // Approximate progress for the known releases; unknown packs stay indeterminate.
     val total=when(staged.length()){142591546L->7972381;3150615L->129519;else->0}
     prefs.edit().putInt("total",total).commit()
-    var lastNotice=0L
     result=store.importPack(staged,{stop.get()}){rows->
      prefs.edit().putInt("rows",rows).apply()
-     val now=android.os.SystemClock.elapsedRealtime()
-     if(now-lastNotice>=1500&&!stop.get()){updateNotice(rows,total);lastNotice=now}
     }
    }catch(_:Exception){result=false}
    finally{
@@ -107,21 +104,13 @@ class CountryImportService : Service() {
  }
  override fun onDestroy(){stop.set(true);super.onDestroy()}
  override fun onTimeout(startId:Int,fgiType:Int){stop.set(true);stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()}
- private fun updateNotice(rows:Int,total:Int){
-  // Android 13+: keep the required foreground service notification but do not
-  // issue separate notification updates without the notification permission.
-  // The Settings progress display is independent of notification updates.
-  if(android.os.Build.VERSION.SDK_INT<33){
-   runCatching{manager.notify(NOTIFICATION,notice(rows,total))}
-  }
- }
- private fun notice(rows:Int,total:Int):Notification{
+ private fun notice():Notification{
   val open=PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
   val pause=PendingIntent.getService(this,1,Intent(this,CountryImportService::class.java).setAction(PAUSE),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
   return Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_drivehome)
    .setContentTitle(getString(R.string.country_import_notification))
-   .setContentText(getString(R.string.country_search_progress,rows))
-   .setProgress(if(total>0)total else 0,if(total>0)rows.coerceAtMost(total)else 0,total<=0)
+   .setContentText(getString(R.string.country_import_background))
+   .setProgress(0,0,true)
    .setOnlyAlertOnce(true).setOngoing(true).setContentIntent(open)
    .addAction(Notification.Action.Builder(android.R.drawable.ic_media_pause,getString(R.string.country_import_pause),pause).build()).build()
  }
