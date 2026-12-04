@@ -89,13 +89,7 @@ jobs:
     concurrency:
       group: drivehome-release
       cancel-in-progress: false
-    # One-time approval for the already visually reviewed 0.5.5 source; future releases keep manual approval.
-    if: >-
-      github.ref == 'refs/heads/main' &&
-      ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
-      (github.event_name == 'push' &&
-      github.event.before == '13d7eaf935e6f4c72ab188a7e49487e009bdee98' &&
-      github.event.head_commit.message == 'ci: authorize signed DriveHome 0.5.5 after visual review'))
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish
     needs: [build, visual]
     runs-on: ubuntu-latest
     permissions:
@@ -136,7 +130,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 scripts/verify_launcher_apk.py "DriveHome-$VERSION-test.apk" --baseline 11780731 >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/verify_launcher_apk.py "DriveHome-$VERSION-test.apk" --baseline 11821850 >> "$GITHUB_STEP_SUMMARY"
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             echo "Version already published; increment versionName and versionCode for a new release."
             exit 0

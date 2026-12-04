@@ -19,3 +19,6 @@ Confirmed Maps traffic widget renders and persists after restart; Waze provider 
 
 ## 0.5.5 — Navigation Cockpit
 Approved mockup frozen as measured design spec docs/design/FIESTA_NIGHT_COCKPIT.md. No personal map labels copied. User-approved explicit changes only. Destination tabs select, field arrow/IME submits (single action); Maps/Waze official destination intents; DriveNav 0.2.0 has no receiving contract, don't silently drop destination. Explicit encrypted shortcut address book separate from legacy; recent session memory only. Native widget content unmodified, no route/compass/mic simulation, no new permissions. GPS/velocity stay foreground. Visual CI screenshots of actual APK on emulator, without third-party widget/real map; publication requires separate visual approval. No DriveNav changes.
+
+## 0.5.6 — Automotive UX refinement
+User-approved simplification following 0.5.5 phone feedback. One compact navigator selector, local suggestions, optional GPS snapshot for saved addresses, compact dock, larger widget. Full search provider integration and live navigation panel remain separate milestones subject to DriveNav contract and QS8 hardware; no Google Places or Navigation SDK, no new permissions. Test real device, keyboard, navigation targets, existing widget and data, GPS off/stale, media and dock, portrait/landscape. Publish only after visual review.

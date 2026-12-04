@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.6 — Automotive UX refinement
+- Compact selection-only navigator menu inside destination bar; one submit action. Local suggestions from explicit saved places and session recent destinations; no remote autocomplete.
+- Save a recent, accurate foreground GPS fix explicitly in the existing encrypted address book; coordinate intents for Maps and Waze, no new location permission.
+- Music and phone in optional dock, vehicle information in Settings, larger widget budget; explicit GPS action. External widget and active navigation remain independent; no forced PiP or embedding.
+
 ## 0.5.5 — Navigation Cockpit / Fiesta Night
 - Custom cockpit shell, compact header, destination field, explicit saved-address shortcuts, selection-only navigator tabs, dominant native widget with integrated speed/GPS strip, compact media and dock.
 - Direct destination intents for Google Maps/Waze; unsupported providers open their own app only when field is empty. No live route in the traffic widget, no microphone, no fictional compass/RPM.

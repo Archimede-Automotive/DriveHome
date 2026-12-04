@@ -12,10 +12,19 @@ class CockpitPolicyTest{
   assertEquals("Via Roma ",DestinationLaunchPolicy.cleanInput("Via Roma "))
   assertEquals(240,DestinationLaunchPolicy.cleanInput("x".repeat(300)).length)
  }
+ @Test fun savedPositionAndLocalSuggestions(){
+  assertEquals("45.000000,10.000000",DestinationLaunchPolicy.position(45.0,10.0,1000,5f))
+  assertNull(DestinationLaunchPolicy.position(45.0,10.0,10001,5f))
+  assertNull(DestinationLaunchPolicy.position(91.0,10.0,1,5f))
+  assertNull(DestinationLaunchPolicy.position(45.0,10.0,1,101f))
+  assertEquals("https://waze.com/ul?ll=45.000000%2C10.000000&navigate=yes",DestinationLaunchPolicy.uri("com.waze","45.000000,10.000000"))
+  assertEquals(listOf("Casa" to "Via Roma"),DestinationLaunchPolicy.suggestions("rom",listOf("Casa" to "Via Roma","Work" to "Via Milano","Recent" to "Via Roma")))
+  assertTrue(DestinationLaunchPolicy.suggestions("new",listOf("Casa" to "Via Roma")).isEmpty())
+ }
  @Test fun fillsMapWhenSpaceIsAvailableAndKeepsMinimum(){
-  assertEquals(284,CockpitLayoutPolicy.widgetHeight(700,360f,1f,160,400,true,true,false,false,false))
+  assertEquals(392,CockpitLayoutPolicy.widgetHeight(700,360f,1f,160,400,true,true,false,false,false))
   assertEquals(400,CockpitLayoutPolicy.widgetHeight(460,360f,1f,160,400,true,true,false,false,false))
   assertEquals(520,CockpitLayoutPolicy.widgetHeight(700,360f,1.8f,520,160,true,true,false,false,false))
-  assertEquals(236,CockpitLayoutPolicy.widgetHeight(530,420f,1f,160,400,true,true,false,true,false))
+  assertEquals(290,CockpitLayoutPolicy.widgetHeight(530,420f,1f,160,400,true,true,false,true,false))
  }
 }

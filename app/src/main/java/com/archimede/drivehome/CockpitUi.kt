@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -46,29 +47,51 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-@Composable internal fun CockpitSearch(value:String,onChange:(String)->Unit,onSubmit:()->Unit,book:CockpitAddressBook,recent:List<String>,selectedPackage:String?){
+@Composable internal fun CockpitSearch(value:String,onChange:(String)->Unit,onSubmit:()->Unit,book:CockpitAddressBook,recent:List<String>,selectedPackage:String?,currentPosition:()->String?,selector:@Composable ()->Unit){
  var places by remember(book){mutableStateOf(book.load().getOrNull())}
  var dialog by remember{mutableStateOf("")}
  var draft by remember{mutableStateOf("")}
  var error by remember{mutableStateOf(false)}
+ var positionUnavailable by remember{mutableStateOf(false)}
+ var focused by remember{mutableStateOf(false)}
  val focus=LocalFocusManager.current
  val keyboard=LocalSoftwareKeyboardController.current
  val submit:()->Unit={keyboard?.hide();focus.clearFocus();onSubmit()}
  val save:(CockpitPlaces)->Boolean={next->val ok=book.save(next);if(ok)places=next;error=!ok;ok}
- val show:(String)->Unit={type->dialog=type;error=false;draft=when(type){"home"->places?.home.orEmpty();"work"->places?.work.orEmpty();else->value}}
+ val show:(String)->Unit={type->dialog=type;error=false;positionUnavailable=false;draft=when(type){"home"->places?.home.orEmpty();"work"->places?.work.orEmpty();else->value}}
  val unsupported=selectedPackage!=null&&!DestinationLaunchPolicy.supports(selectedPackage)&&value.isNotBlank()
  val searchLabel=stringResource(R.string.cockpit_where)
  val sendLabel=stringResource(if(value.isBlank())R.string.open_navigation else R.string.cockpit_start)
  FiestaPanel(corner=22.dp){
   Row(Modifier.fillMaxWidth().heightIn(min=52.dp).padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
    Icon(painterResource(R.drawable.ic_search_destination),contentDescription=null,tint=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.size(24.dp))
-   BasicTextField(value,{onChange(DestinationLaunchPolicy.cleanInput(it))},modifier=Modifier.weight(1f).semantics{contentDescription=searchLabel},singleLine=true,
+   BasicTextField(value,{onChange(DestinationLaunchPolicy.cleanInput(it))},modifier=Modifier.weight(1f).onFocusChanged{focused=it.isFocused}.semantics{contentDescription=searchLabel},singleLine=true,
     textStyle=TextStyle(color=MaterialTheme.colorScheme.onSurface,fontSize=16.sp),cursorBrush=SolidColor(MaterialTheme.colorScheme.primary),
     keyboardOptions=KeyboardOptions(imeAction=ImeAction.Go),keyboardActions=KeyboardActions(onGo={if(!unsupported)submit()}),
     decorationBox={inner->Box(Modifier.fillMaxWidth()){if(value.isEmpty())Text(searchLabel,color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=16.sp,maxLines=1,overflow=TextOverflow.Ellipsis);inner()}})
    if(value.isNotEmpty())IconButton(onClick={onChange("")},modifier=Modifier.size(48.dp)){Icon(painterResource(R.drawable.ic_search_clear),contentDescription=stringResource(R.string.cockpit_clear))}
+   selector()
    IconButton(onClick=submit,enabled=!unsupported,modifier=Modifier.size(48.dp)){
     Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=sendLabel,tint=if(unsupported)MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary)
+   }
+  }
+ }
+ if(focused&&value.trim().length>=2){
+  val homeLabel=stringResource(R.string.cockpit_home)
+  val workLabel=stringResource(R.string.cockpit_work)
+  val savedLabel=stringResource(R.string.cockpit_saved_position)
+  val entries=buildList<Pair<String,String>>{
+   places?.let{book->add(homeLabel to book.home);add(workLabel to book.work);book.favorites.forEach{add((if(DestinationLaunchPolicy.coordinates(it))savedLabel else it) to it)}}
+   recent.forEach{add((if(DestinationLaunchPolicy.coordinates(it))savedLabel else it) to it)}
+  }
+  val suggestions=DestinationLaunchPolicy.suggestions(value,entries)
+  FiestaPanel(corner=12.dp){
+   Text(stringResource(if(suggestions.isEmpty())R.string.cockpit_no_local_matches else R.string.cockpit_local_matches),modifier=Modifier.padding(8.dp),style=MaterialTheme.typography.labelSmall)
+   suggestions.forEach{(label,address)->
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable{onChange(address);keyboard?.hide();focus.clearFocus()}.padding(8.dp),verticalAlignment=Alignment.CenterVertically){
+     Text(label,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
+     if(label!=address&&!DestinationLaunchPolicy.coordinates(address))Text(address,modifier=Modifier.weight(1f),maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelSmall)
+    }
    }
   }
  }
@@ -107,10 +130,15 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
     }else{
      Text(stringResource(R.string.cockpit_saved_note),style=MaterialTheme.typography.bodySmall)
      places?.favorites.orEmpty().forEach{address->Row(verticalAlignment=Alignment.CenterVertically){
-      Text(address,Modifier.weight(1f).heightIn(min=48.dp).clickable{onChange(address);dialog=""}.padding(8.dp),maxLines=2,overflow=TextOverflow.Ellipsis)
+      Text(if(DestinationLaunchPolicy.coordinates(address))stringResource(R.string.cockpit_saved_position)+" · "+address else address,Modifier.weight(1f).heightIn(min=48.dp).clickable{onChange(address);dialog=""}.padding(8.dp),maxLines=2,overflow=TextOverflow.Ellipsis)
       IconButton(onClick={val old=places?:return@IconButton;save(old.copy(favorites=old.favorites.filter{it!=address}))}){Icon(painterResource(R.drawable.ic_search_clear),contentDescription=stringResource(R.string.cockpit_remove))}
      }}
      OutlinedTextField(draft,{draft=DestinationLaunchPolicy.cleanInput(it)},singleLine=true,label={Text(stringResource(R.string.cockpit_address))},modifier=Modifier.fillMaxWidth())
+    }
+    if(type!="recent"&&places!=null){
+     OutlinedButton(onClick={val snapshot=currentPosition();if(snapshot==null)positionUnavailable=true else{draft=snapshot;positionUnavailable=false}},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.cockpit_use_position))}
+     if(positionUnavailable)Text(stringResource(R.string.cockpit_position_unavailable),style=MaterialTheme.typography.bodySmall)
+     else if(DestinationLaunchPolicy.coordinates(draft))Text(stringResource(R.string.cockpit_position_confirm),style=MaterialTheme.typography.bodySmall)
     }
     if(error)Text(stringResource(R.string.cockpit_book_error),color=MaterialTheme.colorScheme.error)
    }
@@ -135,20 +163,20 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
  }
 }
 
-@Composable internal fun CockpitDock(page:Int,onPage:(Int)->Unit){
- val labels=listOf(R.string.home,R.string.apps,R.string.settings)
- val icons=listOf(R.drawable.ic_sport_home,R.drawable.ic_sport_apps,R.drawable.ic_map_settings)
+@Composable internal fun CockpitDock(page:Int,onPage:(Int)->Unit,music:(()->Unit)?=null,phone:(()->Unit)?=null){
+ val items=buildList<Triple<Int,Int,Int>>{add(Triple(0,R.string.home,R.drawable.ic_sport_home));if(music!=null)add(Triple(3,R.string.quick_music,R.drawable.ic_quick_music));if(phone!=null)add(Triple(4,R.string.quick_phone,R.drawable.ic_quick_phone));add(Triple(1,R.string.apps,R.drawable.ic_sport_apps));add(Triple(2,R.string.settings,R.drawable.ic_map_settings))}
  val scheme=MaterialTheme.colorScheme
  Column(Modifier.fillMaxWidth()){
   HorizontalDivider(color=scheme.outline.copy(alpha=0.45f))
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-   labels.forEachIndexed{index,label->
+   items.forEach{(index,label,drawable)->
     val selected=index==page
-    Column(Modifier.weight(1f).heightIn(min=64.dp).selectable(selected,role=Role.Tab,onClick={onPage(index)}),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+    val action:()->Unit={when(index){3->music?.invoke();4->phone?.invoke();else->onPage(index)};Unit}
+    Column(Modifier.weight(1f).heightIn(min=64.dp).then(if(index<=2)Modifier.selectable(selected,role=Role.Tab,onClick=action)else Modifier.clickable(role=Role.Button,onClick=action)),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
      Box(Modifier.width(40.dp).height(2.dp).background(if(selected)scheme.primary else Color.Transparent,RoundedCornerShape(2.dp)))
      Spacer(Modifier.height(7.dp))
-     Icon(painterResource(icons[index]),contentDescription=null,modifier=Modifier.size(25.dp),tint=if(selected)scheme.primary else scheme.onSurfaceVariant)
-     Spacer(Modifier.height(3.dp));Text(stringResource(label),fontSize=12.sp,fontWeight=if(selected)FontWeight.Bold else FontWeight.Medium,color=if(selected)scheme.primary else scheme.onSurfaceVariant)
+     Icon(painterResource(drawable),contentDescription=null,modifier=Modifier.size(25.dp),tint=if(selected)scheme.primary else scheme.onSurfaceVariant)
+     Spacer(Modifier.height(3.dp));Text(stringResource(label),fontSize=if(items.size>3)10.sp else 12.sp,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=if(selected)FontWeight.Bold else FontWeight.Medium,color=if(selected)scheme.primary else scheme.onSurfaceVariant)
     }
    }
   }

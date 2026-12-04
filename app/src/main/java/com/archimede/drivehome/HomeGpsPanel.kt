@@ -20,6 +20,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,10 +35,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.roundToInt
 
 /** Foreground-only location session, independent of any map renderer. */
-@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean) {
+@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentSolarFix by rememberUpdatedState(onSolarFix)
+ val clearFix by rememberUpdatedState(onFixCleared)
  var location by remember { mutableStateOf<Location?>(null) }
  var status by remember { mutableIntStateOf(R.string.gps_off) }
  var cachedFix by remember { mutableStateOf(false) }
@@ -73,7 +76,7 @@ import kotlin.math.roundToInt
    override fun onProviderEnabled(provider:String) {if(location==null)status=R.string.gps_wait}
    override fun onProviderDisabled(provider:String) {if(location==null)status=R.string.gps_unavailable}
   }
-  fun stop() {foreground=false;googleSession?.stop();googleSession=null;if(listening)runCatching{manager.removeUpdates(listener)};listening=false;location=null;cachedFix=false;googleFix=false}
+  fun stop() {foreground=false;googleSession?.stop();googleSession=null;if(listening)runCatching{manager.removeUpdates(listener)};listening=false;location=null;cachedFix=false;googleFix=false;clearFix()}
   fun start() {
    if(!gpsEnabled || foreground)return
    if(ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED) {status=R.string.gps_precise_required;return}
@@ -107,7 +110,7 @@ import kotlin.math.roundToInt
   val fix=location
   if(gpsEnabled && fix!=null) {
    kotlinx.coroutines.delay((30_000L-(SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L).coerceIn(0L,30_000L))
-   if(location===fix){location=null;cachedFix=false;googleFix=false;status=R.string.gps_wait}
+   if(location===fix){location=null;cachedFix=false;googleFix=false;status=R.string.gps_wait;clearFix()}
   }
  }
 
@@ -128,8 +131,8 @@ import kotlin.math.roundToInt
    Text(stringResource(R.string.launcher_gps_title),style=MaterialTheme.typography.labelMedium,maxLines=1)
    Text(gpsText,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
   }
-  IconButton(onClick={if(gpsEnabled)setGps(false)else startGps()},modifier=Modifier.size(48.dp)){
-   Icon(painterResource(R.drawable.ic_locate),contentDescription=toggleLabel,tint=if(fix!=null)Color(0xFF53B97B)else MaterialTheme.colorScheme.onSurfaceVariant)
+  TextButton(onClick={if(gpsEnabled)setGps(false)else startGps()},modifier=Modifier.heightIn(min=48.dp)){
+   Text(stringResource(if(gpsEnabled)R.string.cockpit_gps_off_action else R.string.cockpit_gps_on_action),modifier=Modifier.semantics{contentDescription=toggleLabel},color=if(fix!=null)Color(0xFF53B97B)else MaterialTheme.colorScheme.onSurfaceVariant)
   }
  }
 }

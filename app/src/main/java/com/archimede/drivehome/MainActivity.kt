@@ -111,9 +111,10 @@ class MainActivity : ComponentActivity() {
   var quickNavigator by remember { mutableStateOf(prefs.getString("quick_navigator","drivehome").orEmpty()) }
   var vehicleInfo by remember { mutableStateOf(false) }
   var consent by remember { mutableIntStateOf(0) }
+  var currentFix by remember { mutableStateOf<android.location.Location?>(null) }
   var solarDay by remember { mutableStateOf<SolarDay?>(null) }
   var solarMinute by remember { mutableLongStateOf(Long.MIN_VALUE) }
-  val setGpsEnabled:(Boolean)->Unit={gpsEnabled=it;if(!it){solarDay=null;solarMinute=Long.MIN_VALUE};prefs.edit().putBoolean("gps_enabled",it).apply()}
+  val setGpsEnabled:(Boolean)->Unit={gpsEnabled=it;if(!it){solarDay=null;solarMinute=Long.MIN_VALUE;currentFix=null};prefs.edit().putBoolean("gps_enabled",it).apply()}
   val setProvider:(Int)->Unit={ provider ->
    assistedGps=provider==1;googleGps=provider==2
    prefs.edit().putBoolean("assisted_gps",assistedGps).putBoolean("google_gps",googleGps).apply()
@@ -152,6 +153,7 @@ class MainActivity : ComponentActivity() {
   val now=zonedNow.toLocalDateTime()
   val validSolar=solarDay?.takeIf{gpsEnabled && it.matches(zonedNow)}
   val updateSolar:(android.location.Location)->Unit={fix->
+   currentFix=android.location.Location(fix)
    val instant=ZonedDateTime.now()
    val minute=instant.toEpochSecond()/60L
    if(gpsEnabled && (solarMinute!=minute || solarDay?.matches(instant)!=true)){
@@ -249,10 +251,11 @@ class MainActivity : ComponentActivity() {
         val widgetHeight=CockpitLayoutPolicy.widgetHeight(maxHeight.value.toInt(),if(wide)maxWidth.value*0.60f else maxWidth.value,fontScale,minimum,widgets.heightDp,homeMedia,homeActions,showFavoriteStrip,wide,
          destination.isNotBlank()&&navApps.firstOrNull{it.pkg==quickNavigator}?.let{!DestinationLaunchPolicy.supports(it.pkg)}==true).dp
         val searchBody:@Composable ()->Unit={
-         CockpitSearch(destination,{destination=it},quickNavigate,addressBook,recent,navApps.firstOrNull{it.pkg==quickNavigator}?.pkg)
-         NavigatorTabs(navApps,quickNavigator,selectNavigator)
+         CockpitSearch(destination,{destination=it},quickNavigate,addressBook,recent,navApps.firstOrNull{it.pkg==quickNavigator}?.pkg,
+          currentPosition={ currentFix?.takeIf{gpsEnabled && androidx.core.content.ContextCompat.checkSelfPermission(this,android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED}?.let{fix->DestinationLaunchPolicy.position(fix.latitude,fix.longitude,(android.os.SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,fix.accuracy)} },
+          selector={ CompactNavigatorSelector(navApps,quickNavigator,selectNavigator) })
         }
-        val instrumentBody:@Composable ()->Unit={HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark)}
+        val instrumentBody:@Composable ()->Unit={HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null})}
         val mapBody:@Composable ()->Unit={
          FiestaPanel(corner=18.dp){
           if(hasWidget)HomeWidgetPanel(widgets,{page=2},widgetHeight)
@@ -267,7 +270,6 @@ class MainActivity : ComponentActivity() {
          }
         }
         val mediaBody:@Composable ()->Unit={RadioPanel(onMissing={favoriteOnly=false;page=1},showOpen=!homeActions)}
-        val actionsBody:@Composable ()->Unit={QuickActions(quickMusic,quickPhone,quickVehicle)}
         val favoritesBody:@Composable ()->Unit={HomeFavoriteStrip(favoriteApps,onAll={favoriteOnly=true;page=1})}
         // Keep the search composable in the same slot when IME changes available height.
         // Scroll is always available, even when the map and all controls fit.
@@ -275,15 +277,13 @@ class MainActivity : ComponentActivity() {
          Column(Modifier.weight(1.6f).fillMaxHeight().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
           searchBody();mapBody()
          }
-         if(homeMedia||homeActions||showFavoriteStrip)Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
+         if(homeMedia||showFavoriteStrip)Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
           if(homeMedia)mediaBody()
-          if(homeActions)actionsBody()
           if(showFavoriteStrip)favoritesBody()
          }
         }else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
          searchBody();mapBody()
          if(homeMedia)mediaBody()
-         if(homeActions)actionsBody()
          if(showFavoriteStrip)favoritesBody()
         }
        }
@@ -321,6 +321,7 @@ class MainActivity : ComponentActivity() {
          NavigatorChoice(app.label,quickNavigator==app.pkg){quickNavigator=app.pkg;prefs.edit().putString("quick_navigator",quickNavigator).apply()}
         }
         if(quickNavigator!="drivehome" && navApps.none{it.pkg==quickNavigator}) item { Text(stringResource(R.string.quick_nav_missing),color=accent) }
+        item { TextButton(onClick=quickVehicle){Text(stringResource(R.string.quick_vehicle))} }
         item { SectionTitle(R.string.home_instruments) }
         item { Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.show_speed),modifier=Modifier.weight(1f));Switch(checked=showSpeed,onCheckedChange={showSpeed=it;prefs.edit().putBoolean("home_speed",it).apply()})} }
         item { Text(stringResource(R.string.instrument_disclosure),color=muted,style=MaterialTheme.typography.bodySmall) }
@@ -371,7 +372,7 @@ class MainActivity : ComponentActivity() {
       }
      }
      }
-     CockpitDock(page,{page=it})
+     CockpitDock(page,{page=it},if(homeActions)quickMusic else null,if(homeActions)quickPhone else null)
     }
    }
   }
@@ -413,23 +414,19 @@ class MainActivity : ComponentActivity() {
    }
   }
  }
- @Composable private fun NavigatorTabs(navigators:List<LaunchApp>,selected:String,onSelect:(String)->Unit){
-  val ordered=navigators.sortedWith(compareBy<LaunchApp>{when(it.pkg){"com.archimede.drivenav"->0;"com.google.android.apps.maps"->1;"com.waze"->2;else->3}}.thenBy{it.label})
-  val featured=(ordered.take(3)+ordered.filter{it.pkg==selected}).distinctBy{it.pkg}.take(4)
-  if(featured.isEmpty())return
-  FiestaPanel(corner=22.dp){
-   Row(Modifier.fillMaxWidth().padding(3.dp),horizontalArrangement=Arrangement.spacedBy(3.dp)){
-    featured.forEach{app->
-     val active=app.pkg==selected
-     Row(Modifier.weight(1f).heightIn(min=48.dp)
-      .background(if(active)MaterialTheme.colorScheme.primary.copy(alpha=0.20f) else Color.Transparent,RoundedCornerShape(19.dp))
-      .border(if(active)1.dp else 0.dp,if(active)MaterialTheme.colorScheme.primary else Color.Transparent,RoundedCornerShape(19.dp))
-      .selectable(selected=active,role=Role.Tab,onClick={onSelect(app.pkg)}).padding(horizontal=4.dp),
-      verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
-      AppIcon(app,Modifier.size(24.dp));Spacer(Modifier.width(4.dp))
-      Text(app.label,fontSize=12.sp,fontWeight=if(active)FontWeight.Bold else FontWeight.Medium,maxLines=1,overflow=TextOverflow.Ellipsis)
-     }
-    }
+ @Composable private fun CompactNavigatorSelector(navigators:List<LaunchApp>,selected:String,onSelect:(String)->Unit){
+  var expanded by remember{mutableStateOf(false)}
+  val active=navigators.firstOrNull{it.pkg==selected}
+  val label=stringResource(R.string.cockpit_choose_navigator,active?.label?:stringResource(R.string.launcher_ask_navigator))
+  Box{
+   Row(Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp).clickable(onClick={expanded=true},role=Role.Button).semantics{contentDescription=label},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
+    if(active!=null)AppIcon(active,Modifier.size(24.dp))
+    else Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=null,modifier=Modifier.size(22.dp))
+    Text("▾",color=MaterialTheme.colorScheme.onSurfaceVariant)
+   }
+   DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){
+    DropdownMenuItem(text={Text(stringResource(R.string.launcher_ask_navigator))},onClick={onSelect("drivehome");expanded=false})
+    navigators.forEach{app->DropdownMenuItem(text={Text(app.label)},leadingIcon={AppIcon(app,Modifier.size(24.dp))},onClick={onSelect(app.pkg);expanded=false})}
    }
   }
  }
