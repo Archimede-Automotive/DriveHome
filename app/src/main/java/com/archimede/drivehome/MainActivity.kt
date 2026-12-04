@@ -155,6 +155,7 @@ class MainActivity : ComponentActivity() {
   var importStatus by remember{mutableStateOf("idle")}
   var searchRows by remember{mutableIntStateOf(0)}
   var searchTotal by remember{mutableIntStateOf(0)}
+  var searchBytes by remember{mutableStateOf(false)}
   var searchImportBusy by remember{mutableStateOf(false)}
   var searchImportError by remember{mutableStateOf(false)}
   var searchPending by remember{mutableStateOf(false)}
@@ -167,7 +168,7 @@ class MainActivity : ComponentActivity() {
    importStatus=status;searchPending=pending
    searchImportBusy=running
    searchImportError=status=="error"
-   searchRows=importPrefs.getInt("rows",0);searchTotal=importPrefs.getInt("total",0)
+   searchRows=importPrefs.getInt("rows",0);searchTotal=importPrefs.getInt("total",0);searchBytes=importPrefs.getBoolean("bytes",false)
   }
   LaunchedEffect(Unit){while(true){refreshSearchImport();delay(500)}}
   LaunchedEffect(routingRevision){searchCountries=withContext(Dispatchers.IO){routingStore.countrySearch.installed()}}
@@ -175,7 +176,7 @@ class MainActivity : ComponentActivity() {
    if(uri!=null&&!CountryImportService.active.get()&&!importPrefs.contains("uri")&&!routingBusy&&!routingPreview.busy){
     try{
      contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)
-     check(importPrefs.edit().putString("uri",uri.toString()).putString("status","paused").putInt("rows",0).putInt("total",0).commit())
+     check(importPrefs.edit().putString("uri",uri.toString()).putString("status","paused").putInt("rows",0).putInt("total",0).putBoolean("bytes",false).commit())
      searchPending=true
      CountryImportService.start(this)
     }catch(_:Exception){importPrefs.edit().putString("status","error").apply();searchImportError=true}
@@ -265,7 +266,7 @@ class MainActivity : ComponentActivity() {
    hidden=if(app.id in hidden) hidden-app.id else hidden+app.id
    prefs.edit().putStringSet("hidden",hidden).apply()
   }
-  BackHandler(page!=0 || expanded) { expanded=false;page=0 }
+  BackHandler(page!=0 || expanded) { routingPreview.searchOpen=false;expanded=false;page=0 }
   MaterialTheme(colorScheme=colors) {
    downloadPrompt?.let { region -> AlertDialog(onDismissRequest={downloadPrompt=null},title={Text(stringResource(region.title))},text={Text(stringResource(R.string.country_download_disclosure,region.approximateSize))},confirmButton={TextButton(onClick={downloadPrompt=null;startDownload(region)}){Text(stringResource(R.string.country_download))}},dismissButton={TextButton(onClick={downloadPrompt=null}){Text(stringResource(android.R.string.cancel))}}) }
    if(vehicleInfo) AlertDialog(
@@ -410,7 +411,7 @@ class MainActivity : ComponentActivity() {
             }
             Text(if(installed==null)stringResource(R.string.country_not_installed,region.approximateSize) else stringResource(R.string.country_installed,installed.bytes/1048576L),style=MaterialTheme.typography.bodySmall,color=muted)
             val code=if(region==CountryMap.ITALY)"IT" else "MA"
-            Text(stringResource(if(code in searchCountries)R.string.country_search_installed else R.string.country_search_missing),style=MaterialTheme.typography.bodySmall,color=muted)
+            Text(stringResource(if(code in searchCountries)R.string.country_search_installed else if(code=="IT"&&TrustedNorthPack.SCOPE in searchCountries)R.string.country_search_north_installed else R.string.country_search_missing),style=MaterialTheme.typography.bodySmall,color=muted)
             Button(onClick={downloadPrompt=region},enabled=!mapBusy&&!searchImportBusy,modifier=Modifier.fillMaxWidth()){
              Text(stringResource(if(installed==null)R.string.country_download else R.string.country_update))
             }
@@ -439,7 +440,8 @@ class MainActivity : ComponentActivity() {
         }
         item { SectionTitle(R.string.country_search_title) }
         item { Text(stringResource(R.string.country_search_explain),color=muted,style=MaterialTheme.typography.bodySmall) }
-        item { TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/archimede-projects/DriveHome/releases")))},enabled=!searchImportBusy){Text(stringResource(R.string.country_search_download))} }
+        item { Button(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse(TrustedNorthPack.DOWNLOAD)))},enabled=!searchImportBusy&&!searchPending,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.country_search_north_download))} }
+        if(showRoutingAdvanced)item { TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/archimede-projects/DriveHome/releases")))},enabled=!searchImportBusy){Text(stringResource(R.string.country_search_download))} }
         item { OutlinedButton(onClick={searchFile.launch(arrayOf("*/*"))},enabled=!searchPending&&!searchImportBusy&&!routingBusy&&!routingPreview.busy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.country_search_import))} }
         if(searchPending||searchImportBusy)item {
          Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -449,7 +451,7 @@ class MainActivity : ComponentActivity() {
            LinearProgressIndicator(progress={fraction},modifier=Modifier.fillMaxWidth())
            Text(stringResource(R.string.country_import_percent,(fraction*100).toInt().coerceAtMost(99)))
           }else if(searchImportBusy)LinearProgressIndicator(Modifier.fillMaxWidth())
-          Text(stringResource(R.string.country_search_progress,searchRows))
+          Text(if(searchBytes)stringResource(R.string.country_import_bytes,searchRows/1000000,searchTotal/1000000)else stringResource(R.string.country_search_progress,searchRows))
           Row{
            TextButton(onClick={
             if(searchImportBusy)CountryImportService.command(this@MainActivity,CountryImportService.PAUSE)

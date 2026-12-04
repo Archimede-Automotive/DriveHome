@@ -143,8 +143,9 @@ private fun initialCenter(p:MapPosition):LatLng {
 
  Card(modifier,shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
   Column(Modifier.fillMaxSize().padding(6.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-   if(!expanded && (showSpeed || showRpm)) VehicleInstrumentStrip(location,gpsEnabled,showSpeed,showRpm,dark,Modifier.fillMaxWidth())
-   Box(Modifier.weight(1f).fillMaxWidth()) {
+   if(!expanded && !routingPreview.searchOpen && (showSpeed || showRpm)) VehicleInstrumentStrip(location,gpsEnabled,showSpeed,showRpm,dark,Modifier.fillMaxWidth())
+   val mapContent:@Composable (Modifier)->Unit={mapModifier->
+   Box(mapModifier) {
     if(googleMap) {
      GoogleHomeMap(Modifier.fillMaxSize(),dark,location,follow,recenter,headingUp,autoZoom,perspective){follow=false}
     } else {
@@ -159,7 +160,11 @@ private fun initialCenter(p:MapPosition):LatLng {
     }
     if(expanded && showSpeed) CompactGpsSpeed(location,gpsEnabled,Modifier.align(Alignment.TopStart).padding(10.dp))
    }
-   if(expanded&&!online&&!googleMap) RoutingPreviewControls(routingStore,routingPreview,location,rememberedCamera?.target?.let{RoutePoint(it.latitude,it.longitude)},gpsEnabled,showRouteOverview)
+   }
+   if(!online&&!googleMap)Box(Modifier.weight(1f).fillMaxWidth()){
+    RoutingPreviewControls(routingStore,routingPreview,location,rememberedCamera?.target?.let{RoutePoint(it.latitude,it.longitude)},gpsEnabled,showRouteOverview,{if(!expanded)onExpand()},mapContent)
+   }else mapContent(Modifier.weight(1f).fillMaxWidth())
+   if(!routingPreview.searchOpen||online||googleMap){
    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
     Column(Modifier.weight(1f)) {
      val fix=location
@@ -180,6 +185,7 @@ private fun initialCenter(p:MapPosition):LatLng {
    }
    if(!online && !googleMap && outsideCoverage)Text(stringResource(R.string.map_outside_coverage),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
    if(!googleMap) Text(if(online)"© OpenStreetMap · OpenFreeMap · OpenMapTiles" else if(archives.isEmpty())stringResource(R.string.map_empty) else archives.map{it.info.attribution.ifBlank{if(it.info.format=="pbf")"© OpenStreetMap contributors" else stringResource(R.string.map_source)}}.distinct().joinToString(" · "),maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelSmall)
+   }
   }
  }
 }

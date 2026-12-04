@@ -12,12 +12,12 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import kotlin.math.*
 
-/** Only imports bounded text records into an app-created database, never opens supplied SQLite or executes supplied SQL. */
+/** Text packs are indexed locally; prebuilt database imports are allowed only after exact APK-pinned digest verification. */
 internal class CountrySearchStore(private val context:Context) {
  private val root=File(context.noBackupFilesDir,"country-search-v1")
  private val codes=listOf("IT","MA")
  private fun file(code:String)=File(root,"$code.sqlite")
- @Synchronized fun installed():List<String> = codes.filter{file(it).isFile}
+ @Synchronized fun installed():List<String> = (codes+TrustedNorthPack.SCOPE).filter{file(it).isFile}
  private fun boundedLine(reader:BufferedReader,max:Int=4096):String? {
   val out=StringBuilder()
   while(true){
@@ -29,10 +29,27 @@ internal class CountrySearchStore(private val context:Context) {
   }
  }
  internal fun importPack(inputFile:File,cancel:()->Boolean,progress:(Int)->Unit):Boolean=runCatching {
-  inputFile.inputStream().use{importStream(it,cancel,progress)}
+  if(TrustedNorthPack.matches(inputFile))importNorth(inputFile,cancel,progress)
+  else inputFile.inputStream().use{importStream(it,cancel,progress)}
  }.getOrDefault(false)
  internal fun discardPending(){
-  listOf("incoming.sqlite","incoming.sqlite-journal","incoming.sqlite-wal","incoming.sqlite-shm").forEach{File(root,it).delete()}
+  listOf("incoming.sqlite","incoming.sqlite-journal","incoming.sqlite-wal","incoming.sqlite-shm","north-incoming.sqlite").forEach{File(root,it).delete()}
+ }
+ private fun importNorth(input:File,cancel:()->Boolean,progress:(Int)->Unit):Boolean{
+  check(root.mkdirs()||root.isDirectory)
+  val partial=File(root,"north-incoming.sqlite")
+  require(root.usableSpace>= (TrustedNorthPack.DATABASE_BYTES-partial.length()).coerceAtLeast(0L)+128L*1024*1024)
+  TrustedNorthPack.unpack(input,partial,cancel,progress)
+  check(!cancel())
+  SQLiteDatabase.openDatabase(partial.path,null,SQLiteDatabase.OPEN_READONLY).use{db->
+   check(db.version==1)
+   db.rawQuery("SELECT count(*) FROM place",null).use{check(it.moveToFirst()&&it.getInt(0)==TrustedNorthPack.RECORDS)}
+   db.rawQuery("SELECT p.id FROM place_search JOIN place p ON p.id=place_search.docid WHERE place_search MATCH ? LIMIT 1",arrayOf("via")).use{check(it.moveToFirst())}
+  }
+  check(!cancel())
+  Files.move(partial.toPath(),file(TrustedNorthPack.SCOPE).toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING)
+  progress(TrustedNorthPack.DATABASE_BYTES.toInt())
+  return true
  }
  private fun importStream(input:InputStream,cancel:()->Boolean,progress:(Int)->Unit):Boolean=runCatching{
   check(root.mkdirs()||root.isDirectory)
@@ -96,10 +113,11 @@ internal class CountrySearchStore(private val context:Context) {
           val point=RoutePoint(lat,lon)
           require(point.valid()&&(if(code=="IT")lat in 35.0..48.5&&lon in 5.0..20.0 else lat in 20.0..37.0&&lon in -18.0..0.0))
           val tokens=java.text.Normalizer.normalize(f[1]+" "+f[2]+" "+f[5],java.text.Normalizer.Form.NFKD).lowercase(java.util.Locale.ROOT).replace(Regex("\\p{M}+"),"").replace(Regex("[^\\p{L}\\p{N}]+")," ").trim()
-          require(tokens.isNotBlank())
           require(++count<=8_000_000)
+          if(tokens.isNotBlank()){
           row.bindLong(1,count.toLong());row.bindString(2,f[0]);row.bindString(3,f[1]);row.bindString(4,f[2]);row.bindDouble(5,lat);row.bindDouble(6,lon);row.executeInsert()
           fts.bindLong(1,count.toLong());fts.bindString(2,tokens);fts.executeInsert()
+          }
           if(count%10000==0){
            db.execSQL("UPDATE import_checkpoint SET records=? WHERE id=1",arrayOf(count))
            db.setTransactionSuccessful();db.endTransaction()
@@ -132,16 +150,21 @@ internal class CountrySearchStore(private val context:Context) {
   val exact=CountrySearchPolicy.expression(query,false)
   if(expression.isBlank())return emptyList()
   val result=mutableListOf<LocalPlace>()
-  for(code in installed()){
-   SQLiteDatabase.openDatabase(file(code).path,null,SQLiteDatabase.OPEN_READONLY).use{db->
+  val scopes=installed()
+  for(scope in scopes.filterNot{it==TrustedNorthPack.SCOPE&&"IT" in scopes}){
+   val code=if(scope==TrustedNorthPack.SCOPE)"IT" else scope
+   SQLiteDatabase.openDatabase(file(scope).path,null,SQLiteDatabase.OPEN_READONLY).use{db->
     // The local projected distance orders candidates efficiently. Exact straight-line distances
     // are calculated for the returned candidates; this is not road distance.
     val useOrigin=origin?.takeIf{it.valid()}
     val order=if(useOrigin==null)"p.name,p.id" else "(p.lat-?)*(p.lat-?)+(p.lon-?)*(p.lon-?)*?,p.id"
     val seen=mutableSetOf<Long>()
-    for((rank,match) in listOf(exact,expression).distinct().withIndex()){
+    val alternatives=if(filter!=DestinationFilter.ADDRESSES&&code=="IT")CountrySearchPolicy.poiAlternatives(query)else emptyList()
+    val terms=(listOf(Triple(0,exact,false))+alternatives.map{Triple(0,CountrySearchPolicy.expression(it,false),true)}+listOf(Triple(1,expression,false))).distinct()
+    for((rank,match,poiOnly) in terms){
      val args=if(useOrigin==null)arrayOf(match) else arrayOf(match,useOrigin.lat.toString(),useOrigin.lat.toString(),useOrigin.lon.toString(),useOrigin.lon.toString(),cos(Math.toRadians(useOrigin.lat)).pow(2).toString())
-     db.rawQuery("SELECT p.id,p.kind,p.name,p.context,p.lat,p.lon FROM place_search JOIN place p ON p.id=place_search.docid WHERE place_search MATCH ?$kindClause ORDER BY $order LIMIT 100",args).use{c->
+     val extraClause=if(poiOnly)" AND p.kind='POI'" else ""
+     db.rawQuery("SELECT p.id,p.kind,p.name,p.context,p.lat,p.lon FROM place_search JOIN place p ON p.id=place_search.docid WHERE place_search MATCH ?$kindClause$extraClause ORDER BY $order LIMIT 100",args).use{c->
       while(c.moveToNext()){
        val point=RoutePoint(c.getDouble(4),c.getDouble(5))
        val id=c.getLong(0)

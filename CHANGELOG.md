@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.14.2.5 — Integrated search and North Italy pack
+- Search bar on offline home, integrated results with distances, fixed filters, saved destinations and quick POI searches.
+- Direct installation of release-pinned, preindexed northern Italy database; separate scope and atomic activation, no arbitrary SQLite execution. Older data retained.
+- Explicit Italian POI aliases and detail-first ordering for known category queries. OSM coverage is incomplete.
+
 ## 0.4.14.2.4 — Smart Data Manager foundation
 - Explicit local search-pack installation via a foreground dataSync service, independent of dashboard lifecycle. Pause/resume, private staged input, committed batch checkpoints; no boot receiver or background GPS.
 - Existing search packs stay valid. Device indexing still required for v1 text packs; preindexed distribution remains separate work.

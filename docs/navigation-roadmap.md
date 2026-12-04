@@ -11,3 +11,5 @@ Roadmap lock: user-requested refinements are recorded without skipping any main 
 0.4.14.2.3: search filters and administrative context polish while national pack validation continues; integrated country downloads, country detection and route preferences remain open.
 
 0.4.14.2.4: background/resumable local import foundation; preindexed national package generation and trusted installation still required. Test home/lock, pause/resume, reboot, cancellation, storage, older data preservation; do not mark complete before device checks.
+
+0.4.14.2.5: integrated offline home search, trusted preindexed Nord Italia, POI aliases/nearby results. Verify release and device; route preferences remain next after search validation. No new permission or voice feature.

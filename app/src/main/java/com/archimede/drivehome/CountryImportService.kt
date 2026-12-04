@@ -72,8 +72,9 @@ class CountryImportService : Service() {
      Files.move(partial.toPath(),staged.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING)
     }
     // Approximate progress for the known releases; unknown packs stay indeterminate.
-    val total=when(staged.length()){142591546L->7972381;3150615L->129519;else->0}
-    prefs.edit().putInt("total",total).commit()
+    val isNorth=TrustedNorthPack.matches(staged)
+    val total=when(staged.length()){TrustedNorthPack.COMPRESSED_BYTES->TrustedNorthPack.DATABASE_BYTES.toInt();142591546L->7972381;3150615L->129519;else->0}
+    prefs.edit().putInt("total",total).putBoolean("bytes",isNorth).commit()
     result=store.importPack(staged,{stop.get()}){rows->
      prefs.edit().putInt("rows",rows).apply()
     }

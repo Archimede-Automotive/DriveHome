@@ -25,6 +25,14 @@ internal object CountrySearchPolicy {
   val x=sin(dLat/2).pow(2)+cos(Math.toRadians(a.lat))*cos(Math.toRadians(b.lat))*sin(dLon/2).pow(2)
   return (6371008.8*2*asin(sqrt(x.coerceIn(0.0,1.0)))).roundToInt()
  }
+ fun poiAlternatives(query:String):List<String> = when(ItalianSearchIndex.normalize(query)){
+  "poste","posta","ufficio postale","poste italiane"->listOf("post office")
+  "coop","ipercoop"->listOf("ipercoop")
+  "benzina","carburante","distributore"->listOf("fuel")
+  "parcheggi","parcheggio"->listOf("parking")
+  "supermercato","supermercati"->listOf("supermarket")
+  else->emptyList()
+ }
  fun kindValid(kind:String)=kind in setOf("ADDRESS","STREET","POI")
  fun merge(cities:List<LocalPlace>,details:List<LocalPlace>,query:String,origin:RoutePoint?):List<LocalPlace>{
   val q=ItalianSearchIndex.normalize(query)
@@ -33,6 +41,8 @@ internal object CountrySearchPolicy {
   val nearby=details.sortedWith(compareBy<LocalPlace>{it.searchRank}.thenBy{it.distanceMetres?:Int.MAX_VALUE}
    .thenBy{it.name}.thenBy{it.context})
   // For a known city retain the tested city ranking. Otherwise show relevant detail results first.
-  return (exact+nearby+cityResults.filterNot{it in exact}).distinctBy{listOf(it.country,it.kind,it.name,it.context,it.point)}.take(40)
+  val poi=nearby.filter{it.kind=="POI"}
+  val ordered=if(poiAlternatives(query).isNotEmpty()&&poi.isNotEmpty())poi+nearby.filter{it.kind!="POI"}+cityResults else exact+nearby+cityResults.filterNot{it in exact}
+  return ordered.distinctBy{listOf(it.country,it.kind,it.name,it.context,it.point)}.take(40)
  }
 }
