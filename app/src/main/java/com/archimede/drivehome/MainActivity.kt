@@ -421,7 +421,7 @@ class MainActivity : ComponentActivity() {
   Box{
    Row(Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp).clickable(onClick={expanded=true},role=Role.Button).semantics{contentDescription=label},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
     if(active!=null)AppIcon(active,Modifier.size(24.dp))
-    else Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=null,modifier=Modifier.size(22.dp))
+    else Text("Nav",fontSize=12.sp,fontWeight=FontWeight.Medium)
     Text("▾",color=MaterialTheme.colorScheme.onSurfaceVariant)
    }
    DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){
@@ -488,8 +488,8 @@ class MainActivity : ComponentActivity() {
       else Icon(painterResource(R.drawable.ic_quick_music),contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(32.dp))
       Column(Modifier.weight(1f)){
        Text("DriveWave",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-       Text(if(ready)state.title?:stringResource(R.string.no_station) else stringResource(R.string.radio),style=MaterialTheme.typography.titleSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
-       val secondary=if(ready)state.subtitle else status
+       Text(if(ready)state.title?:stringResource(R.string.no_station) else if(showOpen&&radio!=null)stringResource(R.string.radio) else status.orEmpty(),style=MaterialTheme.typography.titleSmall,maxLines=if(ready)1 else 2,overflow=TextOverflow.Ellipsis)
+       val secondary=if(ready)state.subtitle else if(showOpen&&radio!=null)status else null
        if(!secondary.isNullOrBlank())Text(secondary,style=MaterialTheme.typography.labelSmall,maxLines=if(ready)1 else 2,overflow=TextOverflow.Ellipsis,color=MaterialTheme.colorScheme.onSurfaceVariant)
       }
      }
