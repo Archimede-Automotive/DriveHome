@@ -31,7 +31,7 @@
 
 
 <string name="dashboard_layout_title">Home layout</string>
-<string name="dashboard_layout_description">Choose visible Home panels. The installed widget adapts to the available space; on small screens scroll to reach all controls.</string>
+<string name="dashboard_layout_description">Choose visible panels. The central widget fills available space; short windows scroll.</string>
 <string name="dashboard_media">DriveWave mini-player</string>
 <string name="dashboard_actions">Quick actions</string>
 <string name="dashboard_favorites">Favorite apps strip</string>
@@ -59,7 +59,25 @@
 <string name="widget_remove">Remove widget</string>
 <string name="widget_remove_note">Remove only this widget from DriveHome? The app and its data will remain installed.</string>
 <string name="widget_unavailable">Widget unavailable. Check the provider or select another widget.</string>
-<string name="widget_height">Preferred height: %1$d dp</string>
+<string name="widget_height">Preferred height when scrolling: %1$d dp</string>
 <string name="widget_smaller">Smaller</string>
 <string name="widget_larger">Larger</string>
+<string name="cockpit_where">Where do you want to go?</string>
+<string name="cockpit_start">Start navigation</string>
+<string name="cockpit_clear">Clear destination</string>
+<string name="cockpit_destination_unsupported">This navigator does not yet accept destinations from DriveHome. Clear the field to open its app.</string>
+<string name="cockpit_destination_failed">Cannot send the destination to this navigator.</string>
+<string name="cockpit_home">Home</string>
+<string name="cockpit_work">Work</string>
+<string name="cockpit_recent">Recent</string>
+<string name="cockpit_favorites">Favorites</string>
+<string name="cockpit_edit">Edit saved address</string>
+<string name="cockpit_recent_note">Destinations sent during this session only. Not stored on disk.</string>
+<string name="cockpit_no_addresses">No destinations</string>
+<string name="cockpit_saved_note">Saved addresses stay encrypted on this device. Selecting one fills the search field.</string>
+<string name="cockpit_address">Address or place</string>
+<string name="cockpit_remove">Remove address</string>
+<string name="cockpit_save_use">Save and use</string>
+<string name="cockpit_book_error">Saved addresses unavailable. Existing data was not overwritten.</string>
+<string name="cockpit_widget_empty">Add a navigation widget from an installed app.</string>
 </resources>

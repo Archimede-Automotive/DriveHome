@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.5 — Navigation Cockpit / Fiesta Night
+- Custom cockpit shell, compact header, destination field, explicit saved-address shortcuts, selection-only navigator tabs, dominant native widget with integrated speed/GPS strip, compact media and dock.
+- Direct destination intents for Google Maps/Waze; unsupported providers open their own app only when field is empty. No live route in the traffic widget, no microphone, no fictional compass/RPM.
+- Visual validation gate and duplicate action audit; existing widget and data preserved.
+
 ## 0.5.4 — Home Redesign
 - Compact GPS/speed and honest RPM placeholder, navigation toolbar, central native widget, media and simplified dock; adaptive widget height and scroll fallback. Two columns in landscape. Existing widget ID/permissions/settings retained.
 - Navigation app remains independent from widget provider. No map SDK, no new permissions, no changes to legacy data.

@@ -31,7 +31,7 @@
 
 
 <string name="dashboard_layout_title">Layout Home</string>
-<string name="dashboard_layout_description">Scegli i pannelli da mostrare. Il widget installato si adatta allo spazio disponibile; sugli schermi piccoli puoi scorrere per raggiungere tutti i comandi.</string>
+<string name="dashboard_layout_description">Scegli i pannelli da mostrare. Il widget centrale occupa lo spazio disponibile; sugli schermi piccoli puoi scorrere.</string>
 <string name="dashboard_media">Mini-player DriveWave</string>
 <string name="dashboard_actions">Comandi rapidi</string>
 <string name="dashboard_favorites">Barra app preferite</string>
@@ -59,7 +59,25 @@
 <string name="widget_remove">Rimuovi widget</string>
 <string name="widget_remove_note">Rimuovere solo questo widget da DriveHome? L’app e i suoi dati resteranno installati.</string>
 <string name="widget_unavailable">Widget non disponibile. Verifica l’app oppure scegli un altro widget.</string>
-<string name="widget_height">Altezza preferita: %1$d dp</string>
+<string name="widget_height">Altezza preferita nel layout scorrevole: %1$d dp</string>
 <string name="widget_smaller">Riduci</string>
 <string name="widget_larger">Ingrandisci</string>
+<string name="cockpit_where">Dove vuoi andare?</string>
+<string name="cockpit_start">Avvia navigazione</string>
+<string name="cockpit_clear">Cancella destinazione</string>
+<string name="cockpit_destination_unsupported">Questo navigatore non accetta ancora destinazioni da DriveHome. Svuota il campo per aprire la sua app.</string>
+<string name="cockpit_destination_failed">Impossibile inviare la destinazione al navigatore.</string>
+<string name="cockpit_home">Casa</string>
+<string name="cockpit_work">Lavoro</string>
+<string name="cockpit_recent">Recenti</string>
+<string name="cockpit_favorites">Preferiti</string>
+<string name="cockpit_edit">Modifica indirizzo salvato</string>
+<string name="cockpit_recent_note">Destinazioni inviate durante questa sessione. Non vengono salvate sul dispositivo.</string>
+<string name="cockpit_no_addresses">Nessuna destinazione</string>
+<string name="cockpit_saved_note">Gli indirizzi salvati restano cifrati sul dispositivo. Selezionandone uno compili il campo di ricerca.</string>
+<string name="cockpit_address">Indirizzo o luogo</string>
+<string name="cockpit_remove">Rimuovi indirizzo</string>
+<string name="cockpit_save_use">Salva e usa</string>
+<string name="cockpit_book_error">Indirizzi salvati non disponibili. I dati esistenti non sono stati sovrascritti.</string>
+<string name="cockpit_widget_empty">Aggiungi un widget di navigazione da un\'app installata.</string>
 </resources>

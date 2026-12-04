@@ -12,6 +12,8 @@ import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -31,7 +33,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.roundToInt
 
 /** Foreground-only location session, independent of any map renderer. */
-@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,showRpm:Boolean,dark:Boolean) {
+@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentSolarFix by rememberUpdatedState(onSolarFix)
@@ -113,24 +115,21 @@ import kotlin.math.roundToInt
  val fix=location
  val gpsText=if(fix!=null)stringResource(if(cachedFix)R.string.gps_cached_accuracy else R.string.gps_accuracy,fix.accuracy.roundToInt())else stringResource(status)
  val toggleLabel=stringResource(if(gpsEnabled)R.string.gps_disable else R.string.gps_enable)
- Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
-  Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-   if(showSpeed)Column(Modifier.widthIn(min=70.dp),horizontalAlignment=Alignment.CenterHorizontally){
-    Text(speed?.toString()?:"—",fontSize=32.sp,fontWeight=FontWeight.Bold,maxLines=1,color=MaterialTheme.colorScheme.primary)
-    Text("km/h · GPS",style=MaterialTheme.typography.labelSmall,maxLines=1)
+ Row(Modifier.fillMaxWidth().heightIn(min=52.dp).padding(horizontal=10.dp,vertical=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+  if(showSpeed){
+   Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+    Icon(painterResource(R.drawable.ic_cockpit_speed),contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(22.dp))
+    Text(speed?.toString()?:"—",fontSize=28.sp,fontWeight=FontWeight.Bold,maxLines=1)
+    Text("km/h",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
    }
-   if(showRpm)Column(Modifier.weight(0.9f)){
-    Text("— rpm",style=MaterialTheme.typography.titleMedium,maxLines=1)
-    Text(stringResource(R.string.rpm_unavailable),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
-   }
-   Column(Modifier.weight(1f)){
-    Text(stringResource(R.string.launcher_gps_title),style=MaterialTheme.typography.labelMedium,maxLines=1)
-    Text(gpsText,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=3,overflow=TextOverflow.Ellipsis)
-   }
-   FilledTonalIconButton(onClick={if(gpsEnabled)setGps(false)else startGps()},modifier=Modifier.size(48.dp),
-    colors=IconButtonDefaults.filledTonalIconButtonColors(containerColor=if(gpsEnabled)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant)){
-    Icon(painterResource(R.drawable.ic_locate),contentDescription=toggleLabel,tint=if(gpsEnabled)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-   }
+   Box(Modifier.height(26.dp).width(1.dp).background(MaterialTheme.colorScheme.outline.copy(alpha=0.5f)))
+  }
+  Column(Modifier.weight(1f)){
+   Text(stringResource(R.string.launcher_gps_title),style=MaterialTheme.typography.labelMedium,maxLines=1)
+   Text(gpsText,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
+  }
+  IconButton(onClick={if(gpsEnabled)setGps(false)else startGps()},modifier=Modifier.size(48.dp)){
+   Icon(painterResource(R.drawable.ic_locate),contentDescription=toggleLabel,tint=if(fix!=null)Color(0xFF53B97B)else MaterialTheme.colorScheme.onSurfaceVariant)
   }
  }
 }

@@ -16,6 +16,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import android.graphics.Bitmap
 
 @Composable internal fun WidgetPicker(host:HomeWidgetHost,onDismiss:()->Unit,onPick:(AppWidgetProviderInfo)->Unit){
  var query by remember{mutableStateOf("")}
@@ -65,14 +69,19 @@ import androidx.compose.ui.viewinterop.AndroidView
 @Composable internal fun HomeWidgetPanel(host:HomeWidgetHost,onSettings:()->Unit,height:Dp){
  val info=host.activeInfo
  val id=host.activeId
- Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
-  Column(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=2.dp),verticalArrangement=Arrangement.spacedBy(0.dp)){
-   Row(Modifier.fillMaxWidth().padding(start=8.dp),verticalAlignment=Alignment.CenterVertically){
-    Text(info?.let{host.label(it)}?:stringResource(R.string.widget_title),modifier=Modifier.weight(1f),style=MaterialTheme.typography.labelLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
-    IconButton(onClick=onSettings,modifier=Modifier.size(48.dp)){Icon(painterResource(R.drawable.ic_map_settings),contentDescription=stringResource(R.string.settings))}
-   }
-   if(info==null)Text(stringResource(R.string.widget_unavailable),style=MaterialTheme.typography.bodyMedium)
-   else key(id,info.provider){AndroidView(factory={context->host.view(context,id,info)},modifier=Modifier.fillMaxWidth().height(height))}
+ Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(0.dp)){
+  Row(Modifier.fillMaxWidth().padding(start=12.dp),verticalAlignment=Alignment.CenterVertically){
+   if(info!=null){
+     val pm=LocalContext.current.packageManager
+     val provider=info.provider.packageName
+     val appLabel=remember(provider){runCatching{pm.getApplicationLabel(pm.getApplicationInfo(provider,0)).toString()}.getOrDefault("")}
+     val bitmap=remember(provider){runCatching{val d=pm.getApplicationIcon(provider);val b=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888);d.setBounds(0,0,64,64);d.draw(android.graphics.Canvas(b));b.asImageBitmap()}.getOrNull()}
+     if(bitmap!=null){Image(bitmap,contentDescription=null,modifier=Modifier.size(24.dp));Spacer(Modifier.width(6.dp))}
+     Text(listOf(appLabel,host.label(info)).filter{it.isNotBlank()}.distinct().joinToString(" · "),modifier=Modifier.weight(1f),style=MaterialTheme.typography.labelLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
+    }else Text(stringResource(R.string.widget_title),modifier=Modifier.weight(1f),style=MaterialTheme.typography.labelLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
+   IconButton(onClick=onSettings,modifier=Modifier.size(48.dp)){Icon(painterResource(R.drawable.ic_map_settings),contentDescription=stringResource(R.string.settings))}
   }
+  if(info==null)Box(Modifier.fillMaxWidth().heightIn(min=120.dp).padding(12.dp),contentAlignment=Alignment.Center){Text(stringResource(R.string.widget_unavailable),style=MaterialTheme.typography.bodyMedium)}
+  else key(id,info.provider){AndroidView(factory={context->host.view(context,id,info)},modifier=Modifier.fillMaxWidth().height(height))}
  }
 }
