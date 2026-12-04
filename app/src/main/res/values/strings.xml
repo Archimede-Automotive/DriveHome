@@ -94,4 +94,23 @@
 <string name="cockpit_gps_setting">GPS in Home</string>
 <string name="cockpit_widget_auto">Automatic widget height</string>
 <string name="cockpit_widget_auto_note">Uses available space. Disable for manual height.</string>
+    <string name="gt_weather">Weather</string>
+    <string name="gt_weather_unavailable">Not available</string>
+    <string name="gt_widget_visible">Show widget in Home</string>
+    <string name="gt_audio_sources">Audio sources</string>
+    <string name="gt_audio_empty">No configured audio apps installed.</string>
+    <string name="gt_audio_selected">Selected source</string>
+    <string name="gt_audio_note">External apps open directly; playback controls require a compatible session.</string>
+    <string name="gt_audio_manage">Manage audio sources</string>
+    <string name="gt_done">Done</string>
+    <string name="gt_audio_missing">Audio app unavailable</string>
+    <string name="gt_audio_external">External app · controls unavailable</string>
+    <string name="gt_open_app">Open</string>
+    <string name="gt_favorite_apps">Favorite apps</string>
+    <string name="gt_manage">Manage</string>
+    <string name="gt_add">Add</string>
+    <string name="gt_saved_number">Saved place %1$d</string>
+    <string name="gt_edit_place">Edit favorite</string>
+    <string name="gt_new_place">New favorite</string>
+    <string name="gt_place_name">Place name</string>
 </resources>

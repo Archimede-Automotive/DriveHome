@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.8 — Smart Cockpit GT Performance
+- Clean unbranded Home header, angular GPS speed gauge, direct navigation, optional widget hidden by default, configurable favorite apps and named encrypted destinations.
+- Dynamic audio source picker from installed launchable apps; selecting/launching a registered source updates the panel, only verified DriveWave controls available. No generic active session discovery. Weather placeholder only; no posted speed limit without data source.
+
 ## 0.5.7 — Launcher-first cockpit
 - Large GPS speed display and direct Navigate action; destination search belongs to navigator. Saved shortcuts launch compatible providers, editing and GPS snapshot retained. Recent session destinations inside Favorites.
 - GPS enable/disable in Settings, automatic/manual widget height. No new permission, SDK or external activity embedding.

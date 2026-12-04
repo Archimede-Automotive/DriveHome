@@ -51,10 +51,12 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
  var places by remember(book){mutableStateOf(book.load().getOrNull())}
  var dialog by remember{mutableStateOf("")}
  var draft by remember{mutableStateOf("")}
+ var nameDraft by remember{mutableStateOf("")}
+ var editingFavorite by remember{mutableStateOf<String?>(null)}
  var error by remember{mutableStateOf(false)}
  var positionUnavailable by remember{mutableStateOf(false)}
  val save:(CockpitPlaces)->Boolean={next->val ok=book.save(next);if(ok)places=next;error=!ok;ok}
- val show:(String)->Unit={type->dialog=type;error=false;positionUnavailable=false;draft=when(type){"home"->places?.home.orEmpty();"work"->places?.work.orEmpty();else->""}}
+ val show:(String)->Unit={type->dialog=type;error=false;positionUnavailable=false;nameDraft="";editingFavorite=null;draft=when(type){"home"->places?.home.orEmpty();"work"->places?.work.orEmpty();else->""}}
  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
   val chips=listOf(Triple("home",R.string.cockpit_home,R.drawable.ic_place_home),Triple("work",R.string.cockpit_work,R.drawable.ic_place_work),Triple("favorites",R.string.cockpit_favorites,R.drawable.ic_place_star))
   chips.forEach{(kind,label,icon)->
@@ -88,10 +90,16 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
      TextButton(onClick={val old=places?:return@TextButton;if(save(if(type=="home")old.copy(home="")else old.copy(work="")))dialog=""}){Text(stringResource(R.string.cockpit_remove))}
     }else{
      Text(stringResource(R.string.cockpit_saved_note),style=MaterialTheme.typography.bodySmall)
-     places?.favorites.orEmpty().forEach{address->Row(verticalAlignment=Alignment.CenterVertically){
-      Text(if(DestinationLaunchPolicy.coordinates(address))stringResource(R.string.cockpit_saved_position)+" · "+address else address,Modifier.weight(1f).heightIn(min=48.dp).clickable{dialog="";onNavigate(address)}.padding(8.dp),maxLines=2,overflow=TextOverflow.Ellipsis)
-      IconButton(onClick={val old=places?:return@IconButton;save(old.copy(favorites=old.favorites.filter{it!=address}))}){Icon(painterResource(R.drawable.ic_search_clear),contentDescription=stringResource(R.string.cockpit_remove))}
+     places?.favorites.orEmpty().forEachIndexed{index,address->Row(verticalAlignment=Alignment.CenterVertically){
+      Column(Modifier.weight(1f).heightIn(min=48.dp).clickable{dialog="";onNavigate(address)}.padding(8.dp)){
+       Text(places?.names?.get(address)?:if(DestinationLaunchPolicy.coordinates(address))stringResource(R.string.gt_saved_number,index+1)else address,maxLines=2,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.Medium)
+       Text(if(DestinationLaunchPolicy.coordinates(address))stringResource(R.string.cockpit_saved_position)else address,style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+      }
+      TextButton(onClick={editingFavorite=address;draft=address;nameDraft=places?.names?.get(address).orEmpty();positionUnavailable=false}){Text(stringResource(R.string.cockpit_edit))}
+      IconButton(onClick={val old=places?:return@IconButton;if(save(old.copy(favorites=old.favorites.filter{it!=address},names=old.names-address))&&editingFavorite==address){editingFavorite=null;draft="";nameDraft=""}}){Icon(painterResource(R.drawable.ic_search_clear),contentDescription=stringResource(R.string.cockpit_remove))}
      }}
+     Text(stringResource(if(editingFavorite!=null)R.string.gt_edit_place else R.string.gt_new_place),style=MaterialTheme.typography.labelMedium)
+     OutlinedTextField(nameDraft,{nameDraft=it.take(80)},singleLine=true,label={Text(stringResource(R.string.gt_place_name))},modifier=Modifier.fillMaxWidth())
      if(recent.isNotEmpty()){
       HorizontalDivider();Text(stringResource(R.string.cockpit_recent),style=MaterialTheme.typography.labelMedium)
       recent.forEach{address->Text(address,Modifier.fillMaxWidth().heightIn(min=48.dp).clickable{dialog="";onNavigate(address)}.padding(8.dp))}
@@ -110,9 +118,14 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
     val old=places?:return@TextButton
     val q=DestinationLaunchPolicy.clean(draft)
     if(q.isBlank())return@TextButton
-    val next=when(type){"home"->old.copy(home=q);"work"->old.copy(work=q);else->old.copy(favorites=(listOf(q)+old.favorites.filter{it!=q}).take(12))}
+    val next=when(type){"home"->old.copy(home=q);"work"->old.copy(work=q);else->{
+     if(nameDraft.isBlank())return@TextButton
+     val previous=editingFavorite
+     val updated=if(previous!=null)old.favorites.map{if(it==previous)q else it}.distinct()else (listOf(q)+old.favorites.filter{it!=q}).take(12)
+     old.copy(favorites=updated,names=(old.names-(previous?:q))+(q to nameDraft.trim()))
+    }}
     if(save(next)){dialog=""}
-   },enabled=draft.isNotBlank()){Text(stringResource(R.string.cockpit_save_only))}
+   },enabled=draft.isNotBlank()&&(type!="favorites"||nameDraft.isNotBlank())){Text(stringResource(R.string.cockpit_save_only))}
   },dismissButton={TextButton(onClick={dialog=""}){Text(stringResource(android.R.string.cancel))}})
  }
 }

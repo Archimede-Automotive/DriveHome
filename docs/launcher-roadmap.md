@@ -28,3 +28,6 @@ From 0.5.6, emulator visual verification is optional by explicit user decision; 
 
 ## 0.5.7 — Launcher-first cockpit
 User authorized removal of incomplete search, direct navigation, large speed and settings-based GPS control. Optional fixed widget height with automatic default; preserve all data. Maps/Waze route handoff only, DriveNav unsupported saved destinations use explicit compatible-app chooser, no silent fallback. Hardware integration and configurable layout remain later milestones. Test signed update, GPS settings, speed stale/hidden, direct navigation and saved places, widget height and media.
+
+## 0.5.8 — Smart Cockpit GT Performance
+New approved GT home, optional map, named saved places, dynamic user-configured audio sources. No fabricated weather, speed limit or external audio state; need a consented weather provider and a trusted road-segment source (potential DriveNav contract), plus compatible media sessions. Existing saved data preserved; test legacy migration and physical portrait/landscape, themes, source switch, GPS stale, widget hide/show. No new permissions. Navigation search/receive shares and generic media control remain later integration work.

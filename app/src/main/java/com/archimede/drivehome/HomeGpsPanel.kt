@@ -13,6 +13,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -35,7 +42,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.roundToInt
 
 /** Foreground-only location session, independent of any map renderer. */
-@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,navigation:@Composable RowScope.()->Unit) {
+@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentSolarFix by rememberUpdatedState(onSolarFix)
@@ -108,20 +115,40 @@ import kotlin.math.roundToInt
  val speed=rememberGpsSpeed(location,gpsEnabled&&showSpeed)
  val fix=location
  val gpsText=if(fix!=null)stringResource(if(cachedFix)R.string.gps_cached_accuracy else R.string.gps_accuracy,fix.accuracy.roundToInt())else stringResource(status)
- BoxWithConstraints(Modifier.fillMaxWidth().padding(10.dp)){
-  val speedFont=if(maxWidth>=340.dp)52.sp else 44.sp
-  Row(Modifier.fillMaxWidth().heightIn(min=94.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-   Column(Modifier.weight(1f)){
-    Text(stringResource(R.string.launcher_gps_title),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-    if(showSpeed){
-     Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-      Text(speed?.toString()?:"—",fontSize=speedFont,lineHeight=speedFont,fontWeight=FontWeight.Bold,maxLines=1)
-      Text("km/h",style=MaterialTheme.typography.labelSmall,modifier=Modifier.padding(bottom=6.dp))
+ BoxWithConstraints(Modifier.fillMaxWidth()){
+  val speedFont=if(maxWidth>=340.dp)88.sp else 68.sp
+  val accent=MaterialTheme.colorScheme.primary
+  val outline=MaterialTheme.colorScheme.outline
+  val track=MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=0.25f)
+  val progress=(speed?.coerceIn(0,240)?:0)/240f
+  val animated=androidx.compose.animation.core.animateFloatAsState(progress,label="gtSpeed").value
+  Column(Modifier.fillMaxWidth().padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally){
+   if(showSpeed){
+    Box(Modifier.fillMaxWidth().heightIn(min=154.dp),contentAlignment=Alignment.Center){
+     Canvas(Modifier.matchParentSize()){
+      val w=size.width;val h=size.height
+      fun edge(left:Boolean):Path=Path().apply{
+       val a=if(left)1f else -1f;val origin=if(left)0f else w
+       moveTo(origin+a*w*.25f,h*.12f);lineTo(origin+a*w*.12f,h*.12f)
+       lineTo(origin+a*w*.035f,h*.50f);lineTo(origin+a*w*.12f,h*.88f);lineTo(origin+a*w*.20f,h*.88f)
+      }
+      drawPath(edge(true),outline.copy(alpha=.65f),style=Stroke(1.5.dp.toPx(),cap=StrokeCap.Round))
+      drawPath(edge(false),outline.copy(alpha=.65f),style=Stroke(1.5.dp.toPx(),cap=StrokeCap.Round))
+      if(speed!=null)drawPath(edge(true),accent.copy(alpha=.85f),style=Stroke(3.dp.toPx(),cap=StrokeCap.Round))
+     }
+     Column(Modifier.padding(horizontal=52.dp,vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally){
+      Text(speed?.toString()?:"—",fontSize=speedFont,lineHeight=speedFont,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Bold,maxLines=1)
+      Text("km/h",fontSize=14.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
      }
     }
-    Text(gpsText,style=MaterialTheme.typography.labelSmall,color=if(fix!=null)Color(0xFF53B97B)else MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
+    Canvas(Modifier.fillMaxWidth(.56f).height(5.dp)){
+     drawLine(track,Offset(0f,size.height/2),Offset(size.width,size.height/2),strokeWidth=size.height,cap=StrokeCap.Round)
+     if(speed!=null&&animated>0f)drawLine(accent,Offset(0f,size.height/2),Offset(size.width*animated,size.height/2),strokeWidth=size.height,cap=StrokeCap.Round)
+    }
    }
-   navigation()
+   Spacer(Modifier.height(8.dp))
+   Text(gpsText,style=MaterialTheme.typography.labelMedium,color=if(fix!=null)Color(0xFF53B97B)else MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
+   Spacer(Modifier.height(4.dp))
   }
  }
 }
