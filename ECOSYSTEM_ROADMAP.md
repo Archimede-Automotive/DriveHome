@@ -11,6 +11,8 @@ Decisione di prodotto: 4 dicembre 2026. La separazione launcher/navigatore è co
 ## 0 — Congelamento sicuro
 Baseline 0.4.14.2.6: Android CI 47277044538 success, release firmata pubblicata con asset 70496588 B. Verificare su dispositivo shortcut e regressioni; precedente 0.4.14.2.5 confermata con indice Nord installato e ricerca POI parziale. Pilot POI-only 47277044488 ancora in corso al controllo, non è un pacchetto installabile. Non avviare altre feature offline. Conservare tag, storico, sorgenti, licenze, dataset e istruzioni di build. Nessuna cancellazione mappe o luoghi. Non rimuovere ancora il navigatore esistente.
 
+**Decisione 04/12/2026:** baseline navigatore archiviata e verificata in DriveNav (105/105 file); utente autorizza separazione del codice prima della piena app autonoma. DriveHome 0.5.1 rimuove motore routing e ricerca dall'APK, mantiene cartografia Home e GPS. I dati privati esistenti non vengono cancellati né trasferiti automaticamente. DriveNav eseguibile e migrazione dati ancora pendenti; nel frattempo aprire altri navigatori installati. Verificare CI e release prima di installare.
+
 ## 1 — DriveHome launcher (priorità)
 1.1 Definire Home portrait/landscape, elementi essenziali, orologio, scorciatoie app/navigatore, media, app drawer, preferiti, personalizzazione widget e temi.
 1.2 Selettore navigatore predefinito (Maps/Waze/Organic Maps/OsmAnd/DriveNav quando disponibile), apertura tramite intent supportati, fallback se app assente. Mappa/miniatura/widget solo se tecnicamente e legalmente supportati; non simulare indicazioni.
