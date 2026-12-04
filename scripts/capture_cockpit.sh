@@ -15,10 +15,28 @@ capture() {
   adb shell settings put system user_rotation "$orientation"
   printf '<map><string name="theme">%s</string></map>' "$mode" | adb shell "run-as $pkg sh -c 'mkdir -p shared_prefs && cat > shared_prefs/drivehome.xml'"
   adb shell am start -W -n "$pkg/.MainActivity"
-  sleep 4
-  adb shell pidof "$pkg" >/dev/null
-  adb shell uiautomator dump /sdcard/drivehome-ui.xml >/dev/null
-  adb pull /sdcard/drivehome-ui.xml "visual-evidence/${mode}-${orientation}.xml" >/dev/null
+  # A cold emulator can report a null accessibility root before the UI is ready.
+  # Retry only acquisition; all semantic assertions below remain mandatory.
+  local xml="visual-evidence/${mode}-${orientation}.xml"
+  local acquired=0
+  for attempt in 1 2 3 4 5 6; do
+    sleep 5
+    adb shell pidof "$pkg" >/dev/null
+    adb shell rm -f /sdcard/drivehome-ui.xml
+    rm -f "$xml"
+    if adb shell uiautomator dump /sdcard/drivehome-ui.xml >/dev/null 2>&1 &&
+       adb pull /sdcard/drivehome-ui.xml "$xml" >/dev/null 2>&1 &&
+       test -s "$xml"; then
+      acquired=1
+      break
+    fi
+    echo "UI tree not ready ($mode/$orientation, attempt $attempt/6)"
+  done
+  if [[ "$acquired" != 1 ]]; then
+    adb exec-out screencap -p > "visual-evidence/${mode}-${orientation}-acquisition-failed.png" || true
+    echo "::error::Unable to acquire a fresh UI tree after six attempts"
+    exit 1
+  fi
   python3 - "visual-evidence/${mode}-${orientation}.xml" <<'PY'
 import sys
 import xml.etree.ElementTree as ET
