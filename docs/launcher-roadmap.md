@@ -22,3 +22,6 @@ Approved mockup frozen as measured design spec docs/design/FIESTA_NIGHT_COCKPIT.
 
 ## 0.5.6 — Automotive UX refinement
 User-approved simplification following 0.5.5 phone feedback. One compact navigator selector, local suggestions, optional GPS snapshot for saved addresses, compact dock, larger widget. Full search provider integration and live navigation panel remain separate milestones subject to DriveNav contract and QS8 hardware; no Google Places or Navigation SDK, no new permissions. Test real device, keyboard, navigation targets, existing widget and data, GPS off/stale, media and dock, portrait/landscape. Publish only after visual review.
+
+## Validation procedure update
+From 0.5.6, emulator visual verification is optional by explicit user decision; signed test prereleases require build, unit tests, lint, APK safety checks and original certificate verification. Double-check visual fidelity and functionality on physical phone and QS8; preserve design and data, record deviations before further development. A skipped emulator is not a visual pass. Earlier prepublication visual-gate wording is superseded by this procedure.

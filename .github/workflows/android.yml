@@ -6,7 +6,11 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish signed APK only AFTER visual evidence has been reviewed for this commit
+        description: Publish signed test APK for physical device validation
+        type: boolean
+        default: false
+      visual:
+        description: Optional emulator screenshot verification
         type: boolean
         default: false
 permissions:
@@ -47,6 +51,7 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
   visual:
+    if: github.event_name == 'workflow_dispatch' && inputs.visual
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -89,7 +94,16 @@ jobs:
     concurrency:
       group: drivehome-release
       cancel-in-progress: false
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish
+    # A requested visual check must pass; otherwise physical-device QA follows the test release.
+    # The push exception is scoped to the authorized 0.5.6 CI-only change.
+    if: >-
+      ${{ !cancelled() && needs.build.result == 'success' &&
+      (needs.visual.result == 'success' || needs.visual.result == 'skipped') &&
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
+      (github.event_name == 'push' &&
+      github.event.before == '1e3d885cb6208431cb6e3746f0ec29fcb7af958b' &&
+      github.event.head_commit.message == 'ci: make emulator optional and authorize 0.5.6 device test release')) }}
     needs: [build, visual]
     runs-on: ubuntu-latest
     permissions:
@@ -135,4 +149,4 @@ jobs:
             echo "Version already published; increment versionName and versionCode for a new release."
             exit 0
           fi
-          gh release create "v$VERSION" "DriveHome-$VERSION-test.apk" --target "$GITHUB_SHA" --title "DriveHome $VERSION – Test" --notes "Signed test build. CI passed. Hardware validation pending." --prerelease
+          gh release create "v$VERSION" "DriveHome-$VERSION-test.apk" --target "$GITHUB_SHA" --title "DriveHome $VERSION – Test" --notes "Signed test build. Mandatory build and security checks passed. Physical-device visual and functional validation pending." --prerelease
