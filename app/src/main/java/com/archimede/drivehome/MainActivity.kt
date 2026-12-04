@@ -252,7 +252,7 @@ class MainActivity : ComponentActivity() {
          destination.isNotBlank()&&navApps.firstOrNull{it.pkg==quickNavigator}?.let{!DestinationLaunchPolicy.supports(it.pkg)}==true).dp
         val searchBody:@Composable ()->Unit={
          CockpitSearch(destination,{destination=it},quickNavigate,addressBook,recent,navApps.firstOrNull{it.pkg==quickNavigator}?.pkg,
-          currentPosition={ currentFix?.takeIf{gpsEnabled && androidx.core.content.ContextCompat.checkSelfPermission(this,android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED}?.let{fix->DestinationLaunchPolicy.position(fix.latitude,fix.longitude,(android.os.SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,fix.accuracy)} },
+          currentPosition={ currentFix?.takeIf{gpsEnabled && androidx.core.content.ContextCompat.checkSelfPermission(this@MainActivity,android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED}?.let{fix->DestinationLaunchPolicy.position(fix.latitude,fix.longitude,(android.os.SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,fix.accuracy)} },
           selector={ CompactNavigatorSelector(navApps,quickNavigator,selectNavigator) })
         }
         val instrumentBody:@Composable ()->Unit={HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null})}
