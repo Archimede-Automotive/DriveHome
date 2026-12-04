@@ -4,7 +4,6 @@ import android.os.Bundle
 import android.content.Intent
 import android.content.ComponentName
 import android.content.ActivityNotFoundException
-import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
 import android.graphics.Bitmap
@@ -15,11 +14,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import java.time.ZonedDateTime
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.launch
 import androidx.core.view.WindowCompat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -88,47 +82,20 @@ class MainActivity : ComponentActivity() {
   var mode by remember { mutableStateOf(runCatching{ThemeMode.valueOf(prefs.getString("theme","AUTOMATIC")!!)}.getOrDefault(ThemeMode.AUTOMATIC)) }
   var favorites by remember { mutableStateOf(prefs.getStringSet("favorites",emptySet())?.toSet() ?: emptySet()) }
   var hidden by remember { mutableStateOf(prefs.getStringSet("hidden",emptySet())?.toSet() ?: emptySet()) }
-  val stores=remember { (listOf("custom")+CountryMap.entries.map{it.id}).associateWith{OfflineMapStore(this,it)} }
-  val downloadCancel=remember{java.util.concurrent.atomic.AtomicBoolean(false)}
-  var downloadRegion by remember { mutableStateOf<CountryMap?>(null) }
-  var downloadPrompt by remember { mutableStateOf<CountryMap?>(null) }
-  var downloadProgress by remember { mutableStateOf(0L to -1L) }
-  var mapCancelled by remember { mutableStateOf(false) }
-  var importSlot by rememberSaveable { mutableStateOf("custom") }
-  var mapRevision by remember { mutableIntStateOf(0) }
-  var mapBusy by remember { mutableStateOf(false) }
   var gpsEnabled by remember { mutableStateOf(prefs.getBoolean("gps_enabled",false)) }
-  // New map-provider preference: default local/offline, never silently migrate online consent.
-  var homeMap by remember { mutableStateOf(prefs.getString("home_map_provider","offline").orEmpty().takeIf{it in setOf("offline","online") || (it=="google" && BuildConfig.GOOGLE_MAPS_CONFIGURED)} ?: "offline") }
-  val onlineMap=homeMap=="online"
-  val googleMap=homeMap=="google" && BuildConfig.GOOGLE_MAPS_CONFIGURED
   var assistedGps by remember { mutableStateOf(prefs.getBoolean("assisted_gps",false)) }
   var googleGps by remember { mutableStateOf(prefs.getBoolean("google_gps",false)) }
-  var headingUp by remember { mutableStateOf(prefs.getBoolean("heading_up",false)) }
-  var autoZoom by remember { mutableStateOf(prefs.getBoolean("auto_zoom",false)) }
   var homeMedia by remember { mutableStateOf(prefs.getBoolean("dashboard_media",true)) }
   var homeActions by remember { mutableStateOf(prefs.getBoolean("dashboard_actions",true)) }
   var homeFavorites by remember { mutableStateOf(prefs.getBoolean("dashboard_favorites",false)) }
   var showSpeed by remember { mutableStateOf(prefs.getBoolean("home_speed",true)) }
   var showRpm by remember { mutableStateOf(prefs.getBoolean("home_rpm",true)) }
-  var perspective by remember { mutableStateOf(prefs.getBoolean("map_perspective",true)) }
   var quickNavigator by remember { mutableStateOf(prefs.getString("quick_navigator","drivehome").orEmpty()) }
   var vehicleInfo by remember { mutableStateOf(false) }
-  var expanded by rememberSaveable { mutableStateOf(false) }
   var consent by remember { mutableIntStateOf(0) }
   var solarDay by remember { mutableStateOf<SolarDay?>(null) }
   var solarMinute by remember { mutableLongStateOf(Long.MIN_VALUE) }
   val setGpsEnabled:(Boolean)->Unit={gpsEnabled=it;if(!it){solarDay=null;solarMinute=Long.MIN_VALUE};prefs.edit().putBoolean("gps_enabled",it).apply()}
-  val setHomeMap:(String)->Unit={id->homeMap=id;prefs.edit().putString("home_map_provider",id).apply()}
-  val selectHomeMap:(String)->Unit={id->
-   when {
-    id==homeMap -> Unit
-    id=="offline" -> setHomeMap(id)
-    id=="online" -> consent=1
-    id=="google" && BuildConfig.GOOGLE_MAPS_CONFIGURED -> consent=4
-    id=="google" -> Toast.makeText(this,R.string.google_map_unconfigured,Toast.LENGTH_LONG).show()
-   }
-  }
   val setProvider:(Int)->Unit={ provider ->
    assistedGps=provider==1;googleGps=provider==2
    prefs.edit().putBoolean("assisted_gps",assistedGps).putBoolean("google_gps",googleGps).apply()
@@ -146,53 +113,6 @@ class MainActivity : ComponentActivity() {
   val quickVehicle:()->Unit={vehicleInfo=true}
 
   var favoriteOnly by rememberSaveable { mutableStateOf(false) }
-  var mapError by remember { mutableStateOf(false) }
-  val scope=rememberCoroutineScope()
-  var showMapAdvanced by remember { mutableStateOf(false) }
-  var installedMaps by remember { mutableStateOf<Map<String,MapInfo?>>(emptyMap()) }
-  LaunchedEffect(mapRevision) {
-   installedMaps=withContext(Dispatchers.IO){stores.mapValues{it.value.info()}}
-  }
-  val archives=remember(installedMaps){installedMaps.mapNotNull{(id,info)->info?.let{LocalMapArchive(id,stores.getValue(id).file.absolutePath,it)}}}
-  val mapPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-   if(uri!=null && !mapBusy) {
-    val target=importSlot
-    mapBusy=true;mapError=false;mapCancelled=false
-    scope.launch {
-     try {
-      val ok=withContext(Dispatchers.IO){stores.getValue(target).importFile(uri)}
-      mapError=!ok
-      if(ok)mapRevision++
-     } finally {mapBusy=false}
-    }
-   }
-  }
-  val importInto:(String)->Unit={slot->if(!mapBusy){importSlot=slot;mapPicker.launch(arrayOf("*/*"))}}
-  val pickMap:()->Unit={importInto("custom")}
-  val startDownload:(CountryMap)->Unit={region->
-   if(!mapBusy){
-    mapBusy=true;mapError=false;mapCancelled=false;downloadCancel.set(false);downloadRegion=region
-    downloadProgress=0L to -1L
-    scope.launch {
-     try {
-      val ok=withContext(Dispatchers.IO) {
-       stores.getValue(region.id).download(region,{downloadCancel.get()}){n,total->downloadProgress=n to total}
-      }
-      mapCancelled=downloadCancel.get()&&!ok
-      mapError=!ok&&!mapCancelled
-      if(ok)mapRevision++
-     } finally {downloadRegion=null;mapBusy=false}
-    }
-   }
-  }
-  val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-  DisposableEffect(lifecycle) {
-   val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
-    if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP)downloadCancel.set(true)
-   }
-   lifecycle.addObserver(observer)
-   onDispose {downloadCancel.set(true);lifecycle.removeObserver(observer)}
-  }
   var zonedNow by remember { mutableStateOf(ZonedDateTime.now()) }
   LaunchedEffect(Unit) { while(true) { zonedNow=ZonedDateTime.now(); delay(1000) } }
   val now=zonedNow.toLocalDateTime()
@@ -227,7 +147,7 @@ class MainActivity : ComponentActivity() {
    hidden=if(app.id in hidden) hidden-app.id else hidden+app.id
    prefs.edit().putStringSet("hidden",hidden).apply()
   }
-  BackHandler(page!=0 || expanded) { expanded=false;page=0 }
+  BackHandler(page!=0) { page=0 }
   MaterialTheme(colorScheme=colors) {
    if(navigatorChooser) AlertDialog(
     onDismissRequest={navigatorChooser=false},
@@ -245,25 +165,24 @@ class MainActivity : ComponentActivity() {
       Text(stringResource(R.string.launcher_external_note),style=MaterialTheme.typography.bodySmall)
      }
     },
-    confirmButton={TextButton(onClick={navigatorChooser=false;expanded=false;page=2}){Text(stringResource(R.string.settings))}},
+    confirmButton={TextButton(onClick={navigatorChooser=false;page=2}){Text(stringResource(R.string.settings))}},
     dismissButton={TextButton(onClick={navigatorChooser=false}){Text(stringResource(android.R.string.cancel))}}
    )
-   downloadPrompt?.let { region -> AlertDialog(onDismissRequest={downloadPrompt=null},title={Text(stringResource(region.title))},text={Text(stringResource(R.string.country_download_disclosure,region.approximateSize))},confirmButton={TextButton(onClick={downloadPrompt=null;startDownload(region)}){Text(stringResource(R.string.country_download))}},dismissButton={TextButton(onClick={downloadPrompt=null}){Text(stringResource(android.R.string.cancel))}}) }
    if(vehicleInfo) AlertDialog(
     onDismissRequest={vehicleInfo=false},
     title={Text(stringResource(R.string.quick_vehicle))},
     text={Text(stringResource(R.string.vehicle_unconnected))},
-    confirmButton={TextButton(onClick={vehicleInfo=false;expanded=false;page=2}){Text(stringResource(R.string.settings))}},
+    confirmButton={TextButton(onClick={vehicleInfo=false;page=2}){Text(stringResource(R.string.settings))}},
     dismissButton={TextButton(onClick={vehicleInfo=false}){Text(stringResource(android.R.string.cancel))}})
    if(consent!=0) AlertDialog(
     onDismissRequest={consent=0},
-    title={Text(stringResource(when(consent){1->R.string.map_online_mode;2->R.string.gps_assisted;4->R.string.google_integrated;else->R.string.gps_google}))},
-    text={Text(stringResource(when(consent){1->R.string.online_disclosure;2->R.string.assisted_disclosure;4->R.string.google_map_disclosure;else->R.string.google_disclosure}))},
-    confirmButton={TextButton(onClick={when(consent){1->setHomeMap("online");2->setProvider(1);3->setProvider(2);4->setHomeMap("google")};consent=0}){Text(stringResource(R.string.consent_enable))}},
+    title={Text(stringResource(if(consent==2)R.string.gps_assisted else R.string.gps_google))},
+    text={Text(stringResource(if(consent==2)R.string.assisted_disclosure else R.string.google_disclosure))},
+    confirmButton={TextButton(onClick={setProvider(if(consent==2)1 else 2);consent=0}){Text(stringResource(R.string.consent_enable))}},
     dismissButton={TextButton(onClick={consent=0}){Text(stringResource(android.R.string.cancel))}})
    Surface(Modifier.fillMaxSize(),color=bg) {
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal=10.dp)) {
-     if(!expanded || page!=0) Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+     Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
       Image(painterResource(R.drawable.ic_drivehome),contentDescription=null,modifier=Modifier.size(34.dp))
       Text("DriveHome",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Medium,modifier=Modifier.weight(1f))
       Column(horizontalAlignment=Alignment.End) {
@@ -273,45 +192,29 @@ class MainActivity : ComponentActivity() {
      }
      BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
       val landscape=LocalConfiguration.current.orientation==Configuration.ORIENTATION_LANDSCAPE
-      val fontScale=LocalDensity.current.fontScale
       val wide=landscape&&maxWidth>=520.dp
-      val hasInstrumentSpace=maxHeight>=360.dp
       key(page) { when(page) {
        0 -> {
-        if(expanded) {
-         HomeMapPanel(Modifier.fillMaxSize(),archives,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,updateSolar,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,perspective,showSpeed,false,true,{expanded=false},pickMap,selectedNavLabel,quickNavigate)
-        } else {
-         val mapBody:@Composable (Modifier)->Unit={mapModifier->
-          HomeMapPanel(mapModifier,archives,mapRevision,mapBusy,mapError,dark,gpsEnabled,setGpsEnabled,updateSolar,onlineMap,googleMap,assistedGps,googleGps,headingUp,autoZoom,perspective,showSpeed&&(!wide||hasInstrumentSpace),showRpm&&(!wide||hasInstrumentSpace),false,{expanded=true},pickMap,selectedNavLabel,quickNavigate)
+        val navBody:@Composable ()->Unit={NavigatorPanel(navApps,quickNavigator,quickNavigate,{navigatorChooser=true})}
+        val instrumentBody:@Composable ()->Unit={HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,showRpm,dark)}
+        val mediaBody:@Composable ()->Unit={RadioPanel(onMissing={favoriteOnly=false;page=1})}
+        val actionsBody:@Composable ()->Unit={QuickActions(quickNavigate,quickMusic,quickPhone,quickVehicle,selectedNavLabel)}
+        val favoritesBody:@Composable ()->Unit={HomeFavoriteStrip(favoriteApps,onAll={favoriteOnly=true;page=1})}
+        val showFavoriteStrip=homeFavorites&&favoriteApps.isNotEmpty()
+        if(wide)Row(Modifier.fillMaxSize().padding(bottom=4.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+         LazyColumn(Modifier.weight(1.25f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+          item { navBody() }; item { instrumentBody() }
          }
-         val mediaBody:@Composable ()->Unit={RadioPanel(onMissing={favoriteOnly=false;page=1})}
-         val actionsBody:@Composable ()->Unit={QuickActions(quickNavigate,quickMusic,quickPhone,quickVehicle,selectedNavLabel)}
-         val favoritesBody:@Composable ()->Unit={HomeFavoriteStrip(favoriteApps,onAll={favoriteOnly=true;page=1})}
-         val showFavoriteStrip=homeFavorites&&favoriteApps.isNotEmpty()
-         val fixed=HomeLayoutPolicy.fixedPortrait(maxHeight.value,fontScale,showSpeed||showRpm,false,homeMedia,homeActions,showFavoriteStrip)
-         val minMap=HomeLayoutPolicy.minimumMap(showSpeed||showRpm,false).dp
-         if(wide)Row(Modifier.fillMaxSize().padding(bottom=4.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-          if(homeMedia||homeActions||showFavoriteStrip){
-           mapBody(Modifier.weight(1.5f).fillMaxHeight())
-           LazyColumn(Modifier.weight(1f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            if(homeMedia)item { mediaBody() }
-            if(homeActions)item { actionsBody() }
-            if(showFavoriteStrip)item { favoritesBody() }
-           }
-          }else mapBody(Modifier.fillMaxSize())
-         }else if(fixed){
-          Column(Modifier.fillMaxSize().padding(bottom=4.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-           mapBody(Modifier.weight(1f).fillMaxWidth())
-           if(homeMedia)mediaBody()
-           if(homeActions)actionsBody()
-           if(showFavoriteStrip)favoritesBody()
-          }
-         }else LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(6.dp),contentPadding=PaddingValues(bottom=4.dp)){
-          item { mapBody(Modifier.fillMaxWidth().height(minMap.coerceAtLeast((maxHeight-100.dp).coerceAtMost(540.dp)))) }
+         if(homeMedia||homeActions||showFavoriteStrip)LazyColumn(Modifier.weight(1f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(8.dp)){
           if(homeMedia)item { mediaBody() }
           if(homeActions)item { actionsBody() }
           if(showFavoriteStrip)item { favoritesBody() }
          }
+        }else LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=8.dp)){
+         item { navBody() }; item { instrumentBody() }
+         if(homeMedia)item { mediaBody() }
+         if(homeActions)item { actionsBody() }
+         if(showFavoriteStrip)item { favoritesBody() }
         }
        }
        1 -> {
@@ -338,15 +241,6 @@ class MainActivity : ComponentActivity() {
         item { DashboardToggle(R.string.dashboard_actions,homeActions){homeActions=it;prefs.edit().putBoolean("dashboard_actions",it).apply()} }
         item { DashboardToggle(R.string.dashboard_favorites,homeFavorites){homeFavorites=it;prefs.edit().putBoolean("dashboard_favorites",it).apply()} }
         item { HorizontalDivider() }
-        item { SectionTitle(R.string.home_map_provider) }
-        item { NavigatorChoice(stringResource(R.string.drivehome_offline),homeMap=="offline"){selectHomeMap("offline")} }
-        item { NavigatorChoice(stringResource(R.string.drivehome_online),homeMap=="online"){selectHomeMap("online")} }
-        item { NavigatorChoice(stringResource(R.string.google_integrated),homeMap=="google"){selectHomeMap("google")} }
-        if(!BuildConfig.GOOGLE_MAPS_CONFIGURED) item { Text(stringResource(R.string.google_map_unconfigured),color=muted,style=MaterialTheme.typography.bodySmall) }
-        item { Text(stringResource(R.string.external_nav_hint),color=muted,style=MaterialTheme.typography.bodySmall) }
-        item { Text(stringResource(R.string.online_disclosure),color=muted,style=MaterialTheme.typography.bodySmall) }
-        item { TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("https://policies.google.com/privacy")))}){Text(stringResource(R.string.google_privacy_link))} }
-        item { TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("https://www.google.com/intl/it_it/help/terms_maps/")))}){Text(stringResource(R.string.google_terms_link))} }
         item { SectionTitle(R.string.quick_nav_settings) }
         item { Text(stringResource(R.string.quick_nav_explanation),color=muted,style=MaterialTheme.typography.bodySmall) }
         item { NavigatorChoice(stringResource(R.string.launcher_ask_navigator),quickNavigator=="drivehome"){quickNavigator="drivehome";prefs.edit().putString("quick_navigator",quickNavigator).apply()} }
@@ -389,62 +283,12 @@ class MainActivity : ComponentActivity() {
           TextButton(onClick={toggleHidden(app)}){Text(stringResource(R.string.unhide_app))}
          }
         }
-        item { SectionTitle(R.string.map_orientation) }
-        item { NavigatorChoice(stringResource(R.string.north_up),!headingUp){headingUp=false;prefs.edit().putBoolean("heading_up",false).apply()} }
-        item { NavigatorChoice(stringResource(R.string.heading_up),headingUp){headingUp=true;prefs.edit().putBoolean("heading_up",true).apply()} }
-        item { Text(stringResource(R.string.heading_explanation),color=muted,style=MaterialTheme.typography.bodySmall) }
-        item { Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.auto_zoom),modifier=Modifier.weight(1f));Switch(checked=autoZoom,onCheckedChange={autoZoom=it;prefs.edit().putBoolean("auto_zoom",it).apply()})} }
-        item { Text(stringResource(R.string.auto_zoom_explanation),color=muted,style=MaterialTheme.typography.bodySmall) }
-        item { Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.map_perspective),modifier=Modifier.weight(1f));Switch(checked=perspective,onCheckedChange={perspective=it;prefs.edit().putBoolean("map_perspective",it).apply()})} }
-        item { Text(stringResource(R.string.map_perspective_explanation),color=muted,style=MaterialTheme.typography.bodySmall) }
         item { SectionTitle(R.string.gps_provider) }
         item { NavigatorChoice(stringResource(R.string.gps_satellite_only),!assistedGps && !googleGps){setProvider(0)} }
         item { NavigatorChoice(stringResource(R.string.gps_assisted),assistedGps){if(!assistedGps)consent=2} }
         item { NavigatorChoice(stringResource(R.string.gps_google),googleGps){if(!googleGps)consent=3} }
         item { Text(stringResource(R.string.gps_privacy),color=muted,style=MaterialTheme.typography.bodySmall) }
         if(gpsEnabled) item { OutlinedButton(onClick={setGpsEnabled(false)},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.gps_disable))} }
-        item { SectionTitle(R.string.offline_map) }
-        item { Text(stringResource(R.string.country_map_intro),color=muted) }
-        if(archives.isNotEmpty()) item { Text(stringResource(R.string.map_library_summary,archives.size,archives.sumOf{it.info.bytes}/1048576L),style=MaterialTheme.typography.bodyMedium,color=accent) }
-        if(homeMap!="offline" && archives.isNotEmpty()) item { OutlinedButton(onClick={setHomeMap("offline")},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.drivehome_offline))} }
-        if(mapError) item { Text(stringResource(R.string.map_invalid),color=accent) }
-        if(mapCancelled) item { Text(stringResource(R.string.country_cancelled),color=muted) }
-        CountryMap.entries.forEach { region ->
-         item(key="country-"+region.id) {
-          val installed=installedMaps[region.id]
-          Card(shape=RoundedCornerShape(14.dp)) {
-           Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-             Text(stringResource(region.title),style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f))
-             if(installed!=null)Text("✓",color=accent,style=MaterialTheme.typography.titleLarge)
-            }
-            Text(if(installed==null)stringResource(R.string.country_not_installed,region.approximateSize) else stringResource(R.string.country_installed,installed.bytes/1048576L),style=MaterialTheme.typography.bodySmall,color=muted)
-            Button(onClick={downloadPrompt=region},enabled=!mapBusy,modifier=Modifier.fillMaxWidth()){
-             Text(stringResource(if(installed==null)R.string.country_download else R.string.country_update))
-            }
-            if(downloadRegion==region){
-             val (received,total)=downloadProgress
-             if(received>=0L&&total>0L)LinearProgressIndicator(progress={(received.toDouble()/total).toFloat().coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth())
-             else LinearProgressIndicator(modifier=Modifier.fillMaxWidth())
-             Text(if(received<0L)stringResource(R.string.country_unpacking) else stringResource(R.string.country_downloaded,received/1048576L),style=MaterialTheme.typography.bodySmall)
-             TextButton(onClick={downloadCancel.set(true)}){Text(stringResource(android.R.string.cancel))}
-            }
-            if(showMapAdvanced){
-             TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse(region.url)))},enabled=!mapBusy){Text(stringResource(R.string.country_external_download))}
-             TextButton(onClick={importInto(region.id)},enabled=!mapBusy){Text(stringResource(R.string.import_map))}
-            }
-           }
-          }
-         }
-        }
-        item { TextButton(onClick={showMapAdvanced=!showMapAdvanced}){Text(stringResource(if(showMapAdvanced)R.string.launcher_hide_map_advanced else R.string.launcher_map_advanced))} }
-        if(showMapAdvanced){
-        item { SectionTitle(R.string.country_custom) }
-        installedMaps["custom"]?.let { info -> item { Text(stringResource(R.string.map_installed,info.name.ifBlank{info.archive.uppercase(java.util.Locale.ROOT)},info.schema,info.bytes/1048576L,info.maxZoom),color=muted) } }
-        item { Text(stringResource(R.string.map_privacy),color=muted) }
-        item { OutlinedButton(onClick={importInto("custom")},enabled=!mapBusy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.import_map))} }
-        }
-        item { Text(stringResource(R.string.country_credit),style=MaterialTheme.typography.bodySmall,color=muted) }
         item { SectionTitle(R.string.launcher_legacy_title) }
         item { Text(stringResource(R.string.launcher_legacy_note),color=muted,style=MaterialTheme.typography.bodySmall) }
         item { SectionTitle(R.string.system) }
@@ -455,7 +299,7 @@ class MainActivity : ComponentActivity() {
       }
      }
      }
-     if(!expanded || page!=0) NavigationBar(containerColor=panel,tonalElevation=0.dp,windowInsets=WindowInsets(0,0,0,0)) {
+     NavigationBar(containerColor=panel,tonalElevation=0.dp,windowInsets=WindowInsets(0,0,0,0)) {
       listOf(R.string.home,R.string.apps,R.string.settings).forEachIndexed { index,label ->
        NavigationBarItem(selected=page==index,onClick={page=index},icon={Icon(painterResource(listOf(R.drawable.ic_sport_home,R.drawable.ic_sport_apps,R.drawable.ic_map_settings)[index]),contentDescription=null,modifier=Modifier.size(24.dp))},label={Text(stringResource(label))},
         colors=NavigationBarItemDefaults.colors(selectedIconColor=accent,selectedTextColor=accent,indicatorColor=tint,unselectedIconColor=muted,unselectedTextColor=muted))
@@ -499,6 +343,39 @@ class MainActivity : ComponentActivity() {
    DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
     DropdownMenuItem(text={Text(favoriteLabel)},onClick={menu=false;onFavorite()})
     DropdownMenuItem(text={Text(stringResource(R.string.hide_app))},onClick={menu=false;onHide()})
+   }
+  }
+ }
+ @Composable private fun NavigatorPanel(navigators:List<LaunchApp>,selected:String,onNavigate:()->Unit,onChoose:()->Unit){
+  val chosen=navigators.firstOrNull{it.pkg==selected}
+  Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),border=BorderStroke(1.dp,MaterialTheme.colorScheme.primary.copy(alpha=0.28f))){
+   Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+     if(chosen!=null)AppIcon(chosen,Modifier.size(48.dp))
+     else Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(42.dp))
+     Column(Modifier.weight(1f)){
+      Text(stringResource(R.string.navigation),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
+      Text(chosen?.label?:stringResource(R.string.launcher_choose_nav),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis)
+      Text(stringResource(if(navigators.isEmpty())R.string.no_nav else R.string.launcher_external_caption),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+     }
+    }
+    Button(onClick=onNavigate,modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=RoundedCornerShape(14.dp)){
+     Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=null,modifier=Modifier.size(24.dp))
+     Spacer(Modifier.width(10.dp))
+     Text(if(chosen==null)stringResource(R.string.open_navigation)else stringResource(R.string.launcher_open_nav,chosen.label),maxLines=1,overflow=TextOverflow.Ellipsis)
+    }
+    if(navigators.isNotEmpty())Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+     navigators.take(3).forEach{app->
+      Column(Modifier.weight(1f).heightIn(min=72.dp).clickable{launch(app)}.padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+       AppIcon(app,Modifier.size(36.dp))
+       Spacer(Modifier.height(4.dp))
+       Text(app.label,style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+      }
+     }
+     IconButton(onClick=onChoose,modifier=Modifier.size(48.dp)){
+      Icon(painterResource(R.drawable.ic_sport_apps),contentDescription=stringResource(R.string.launcher_choose_nav))
+     }
+    }
    }
   }
  }

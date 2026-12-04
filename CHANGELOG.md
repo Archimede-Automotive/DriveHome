@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2 — Pure Launcher
+- Remove MapLibre and Maps SDK, map rendering and download/import from launcher. Navigation panel uses installed apps, selected navigator and chooser; no embedded third-party map claimed.
+- Preserve independent foreground GPS, speed, solar theme, media and preferences; retain Google location opt-in without Maps SDK. All legacy files preserved.
+- Signed APK comparison against v0.5.1 (57,413,467 B); CI checks no map or routing engine classes/assets. No direct Internet permission.
+
 ## 0.5.1 — Lightweight Launcher
 - Extract routing/search code, bundled BRouter and Italian GeoNames assets into the preserved DriveNav baseline. Retain all installed private files and settings; no migration/deletion on update.
 - Home map, GPS, speed, themes, map download/import, external navigator chooser and DriveWave retained. Legacy internal quick navigator preference means ask each time, never silently select an external app.

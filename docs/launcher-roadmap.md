@@ -7,3 +7,6 @@ Test: update in place; portrait/landscape, themes, resize/large text, map/GPS/ro
 
 ## 0.5.1 — lightweight launcher
 Explicit user approval after DriveNav archive verified 105/105 blobs. Remove routing engine, bundled city catalog, address/POI/saved-location UI and import service from launcher, not private files. Keep map archives and import, GPS, speed, solar theme, external navigator selection. DriveNav APK not available yet. No deletion or automatic export. Test update-in-place, offline map, GPS, speed, themes, external navigator installed/missing, map import, radio, app drawer. CI exact signed APK size comparison with 0.5.0. No new offline features.
+
+## 0.5.2 — Pure Launcher
+User approved external navigator architecture. No map SDK or map data manager in DriveHome. Real app icons and launch/chooser panel; foreground GPS and speed independent of map, solar theme and radio unchanged. Existing map/routing/places files retained and no automatic transfer. Native split screen/DriveNav widget later, subject to QS8 support. Google positioning retains existing explicit opt-in; no Maps SDK/API key or direct INTERNET permission. Test update in place, installed/missing navigator, GPS/expiry, themes, radio, app drawer, portrait/landscape, old data preservation.
