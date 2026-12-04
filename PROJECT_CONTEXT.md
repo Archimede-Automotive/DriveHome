@@ -398,5 +398,7 @@ DriveHome single module app, SharedPreferences per tema, preferiti, app nascoste
 
 - 04/12/2026: utente preferisce seguire direttamente GitHub Actions e avvisare quando la build è verde. Run nuovo commit visual QA: [{"id":47328619662,"status":"in_progress","conclusion":null}]. Nessuna modifica applicativa; release solo dopo verifica visiva.
 
+- 04/12/2026: utente vede verde in GitHub Actions. Verifica run 47328619662: build completata success (test/lint/APK), stato complessivo in_progress/null, visual [{"name":"Capture actual cockpit on Android emulator","status":"in_progress","conclusion":null}]; primo controllo artifact solo DriveHome-debug, non screenshot. Non pubblicare prima di esame screenshot. Nessuna modifica applicativa; mantenere 0.5.4. 
+
 ## Prompt da incollare in nuova chat
 Leggi integralmente il file PROJECT_CONTEXT.md del branch project-context nel repository privato archimede-projects/DriveHome su GitHub: https://github.com/archimede-projects/DriveHome/blob/project-context/PROJECT_CONTEXT.md . È il registro canonico del progetto. Segui il protocollo, verifica lo stato reale, riprendi dall'ultima attività e aggiorna lo stesso file prima di ogni risposta finale, anche per scambi informativi. Non introdurre permessi sensibili senza mia approvazione specifica. Usa GitHub Releases per gli APK, mai chiedermi di scaricare Artifacts.
