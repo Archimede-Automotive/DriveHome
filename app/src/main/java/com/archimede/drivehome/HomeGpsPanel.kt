@@ -35,7 +35,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.roundToInt
 
 /** Foreground-only location session, independent of any map renderer. */
-@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit) {
+@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,navigation:@Composable RowScope.()->Unit) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentSolarFix by rememberUpdatedState(onSolarFix)
@@ -44,15 +44,6 @@ import kotlin.math.roundToInt
  var status by remember { mutableIntStateOf(R.string.gps_off) }
  var cachedFix by remember { mutableStateOf(false) }
  var googleFix by remember { mutableStateOf(false) }
- val permissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-  val granted=result[Manifest.permission.ACCESS_FINE_LOCATION]==true
-  setGps(granted)
-  status=if(granted)R.string.gps_wait else R.string.gps_precise_required
- }
- val startGps:()->Unit={
-  if(ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED) {setGps(true)}
-  else permissions.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION))
- }
  DisposableEffect(gpsEnabled,assisted,google,lifecycle) {
   val manager=context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
   var listening=false
@@ -117,22 +108,20 @@ import kotlin.math.roundToInt
  val speed=rememberGpsSpeed(location,gpsEnabled&&showSpeed)
  val fix=location
  val gpsText=if(fix!=null)stringResource(if(cachedFix)R.string.gps_cached_accuracy else R.string.gps_accuracy,fix.accuracy.roundToInt())else stringResource(status)
- val toggleLabel=stringResource(if(gpsEnabled)R.string.gps_disable else R.string.gps_enable)
- Row(Modifier.fillMaxWidth().heightIn(min=52.dp).padding(horizontal=10.dp,vertical=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-  if(showSpeed){
-   Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-    Icon(painterResource(R.drawable.ic_cockpit_speed),contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(22.dp))
-    Text(speed?.toString()?:"—",fontSize=28.sp,fontWeight=FontWeight.Bold,maxLines=1)
-    Text("km/h",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+ BoxWithConstraints(Modifier.fillMaxWidth().padding(10.dp)){
+  val speedFont=if(maxWidth>=340.dp)52.sp else 44.sp
+  Row(Modifier.fillMaxWidth().heightIn(min=94.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+   Column(Modifier.weight(1f)){
+    Text(stringResource(R.string.launcher_gps_title),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    if(showSpeed){
+     Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+      Text(speed?.toString()?:"—",fontSize=speedFont,lineHeight=speedFont,fontWeight=FontWeight.Bold,maxLines=1)
+      Text("km/h",style=MaterialTheme.typography.labelSmall,modifier=Modifier.padding(bottom=6.dp))
+     }
+    }
+    Text(gpsText,style=MaterialTheme.typography.labelSmall,color=if(fix!=null)Color(0xFF53B97B)else MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
    }
-   Box(Modifier.height(26.dp).width(1.dp).background(MaterialTheme.colorScheme.outline.copy(alpha=0.5f)))
-  }
-  Column(Modifier.weight(1f)){
-   Text(stringResource(R.string.launcher_gps_title),style=MaterialTheme.typography.labelMedium,maxLines=1)
-   Text(gpsText,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
-  }
-  TextButton(onClick={if(gpsEnabled)setGps(false)else startGps()},modifier=Modifier.heightIn(min=48.dp)){
-   Text(stringResource(if(gpsEnabled)R.string.cockpit_gps_off_action else R.string.cockpit_gps_on_action),modifier=Modifier.semantics{contentDescription=toggleLabel},color=if(fix!=null)Color(0xFF53B97B)else MaterialTheme.colorScheme.onSurfaceVariant)
+   navigation()
   }
  }
 }

@@ -47,63 +47,22 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-@Composable internal fun CockpitSearch(value:String,onChange:(String)->Unit,onSubmit:()->Unit,book:CockpitAddressBook,recent:List<String>,selectedPackage:String?,currentPosition:()->String?,selector:@Composable ()->Unit){
+@Composable internal fun CockpitPlacesPanel(onNavigate:(String)->Unit,book:CockpitAddressBook,recent:List<String>,currentPosition:()->String?){
  var places by remember(book){mutableStateOf(book.load().getOrNull())}
  var dialog by remember{mutableStateOf("")}
  var draft by remember{mutableStateOf("")}
  var error by remember{mutableStateOf(false)}
  var positionUnavailable by remember{mutableStateOf(false)}
- var focused by remember{mutableStateOf(false)}
- val focus=LocalFocusManager.current
- val keyboard=LocalSoftwareKeyboardController.current
- val submit:()->Unit={keyboard?.hide();focus.clearFocus();onSubmit()}
  val save:(CockpitPlaces)->Boolean={next->val ok=book.save(next);if(ok)places=next;error=!ok;ok}
- val show:(String)->Unit={type->dialog=type;error=false;positionUnavailable=false;draft=when(type){"home"->places?.home.orEmpty();"work"->places?.work.orEmpty();else->value}}
- val unsupported=selectedPackage!=null&&!DestinationLaunchPolicy.supports(selectedPackage)&&value.isNotBlank()
- val searchLabel=stringResource(R.string.cockpit_where)
- val sendLabel=stringResource(if(value.isBlank())R.string.open_navigation else R.string.cockpit_start)
- FiestaPanel(corner=22.dp){
-  Row(Modifier.fillMaxWidth().heightIn(min=52.dp).padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-   Icon(painterResource(R.drawable.ic_search_destination),contentDescription=null,tint=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.size(24.dp))
-   BasicTextField(value,{onChange(DestinationLaunchPolicy.cleanInput(it))},modifier=Modifier.weight(1f).onFocusChanged{focused=it.isFocused}.semantics{contentDescription=searchLabel},singleLine=true,
-    textStyle=TextStyle(color=MaterialTheme.colorScheme.onSurface,fontSize=16.sp),cursorBrush=SolidColor(MaterialTheme.colorScheme.primary),
-    keyboardOptions=KeyboardOptions(imeAction=ImeAction.Go),keyboardActions=KeyboardActions(onGo={if(!unsupported)submit()}),
-    decorationBox={inner->Box(Modifier.fillMaxWidth()){if(value.isEmpty())Text(searchLabel,color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=16.sp,maxLines=1,overflow=TextOverflow.Ellipsis);inner()}})
-   if(value.isNotEmpty())IconButton(onClick={onChange("")},modifier=Modifier.size(48.dp)){Icon(painterResource(R.drawable.ic_search_clear),contentDescription=stringResource(R.string.cockpit_clear))}
-   selector()
-   IconButton(onClick=submit,enabled=!unsupported,modifier=Modifier.size(48.dp)){
-    Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=sendLabel,tint=if(unsupported)MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary)
-   }
-  }
- }
- if(focused&&value.trim().length>=2){
-  val homeLabel=stringResource(R.string.cockpit_home)
-  val workLabel=stringResource(R.string.cockpit_work)
-  val savedLabel=stringResource(R.string.cockpit_saved_position)
-  val entries=buildList<Pair<String,String>>{
-   places?.let{book->add(homeLabel to book.home);add(workLabel to book.work);book.favorites.forEach{add((if(DestinationLaunchPolicy.coordinates(it))savedLabel else it) to it)}}
-   recent.forEach{add((if(DestinationLaunchPolicy.coordinates(it))savedLabel else it) to it)}
-  }
-  val suggestions=DestinationLaunchPolicy.suggestions(value,entries)
-  FiestaPanel(corner=12.dp){
-   Text(stringResource(if(suggestions.isEmpty())R.string.cockpit_no_local_matches else R.string.cockpit_local_matches),modifier=Modifier.padding(8.dp),style=MaterialTheme.typography.labelSmall)
-   suggestions.forEach{(label,address)->
-    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable{onChange(address);keyboard?.hide();focus.clearFocus()}.padding(8.dp),verticalAlignment=Alignment.CenterVertically){
-     Text(label,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
-     if(label!=address&&!DestinationLaunchPolicy.coordinates(address))Text(address,modifier=Modifier.weight(1f),maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelSmall)
-    }
-   }
-  }
- }
- if(unsupported)Text(stringResource(R.string.cockpit_destination_unsupported),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+ val show:(String)->Unit={type->dialog=type;error=false;positionUnavailable=false;draft=when(type){"home"->places?.home.orEmpty();"work"->places?.work.orEmpty();else->""}}
  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-  val chips=listOf(Triple("home",R.string.cockpit_home,R.drawable.ic_place_home),Triple("work",R.string.cockpit_work,R.drawable.ic_place_work),Triple("recent",R.string.cockpit_recent,R.drawable.ic_cockpit_recent),Triple("favorites",R.string.cockpit_favorites,R.drawable.ic_place_star))
+  val chips=listOf(Triple("home",R.string.cockpit_home,R.drawable.ic_place_home),Triple("work",R.string.cockpit_work,R.drawable.ic_place_work),Triple("favorites",R.string.cockpit_favorites,R.drawable.ic_place_star))
   chips.forEach{(kind,label,icon)->
    val editLabel=stringResource(R.string.cockpit_edit)
    FiestaPanel(Modifier.weight(1f),corner=16.dp){
     Row(Modifier.fillMaxWidth().heightIn(min=48.dp).combinedClickable(onClick={
      val stored=when(kind){"home"->places?.home.orEmpty();"work"->places?.work.orEmpty();else->""}
-     if(stored.isNotBlank())onChange(stored)else show(kind)
+     if(stored.isNotBlank())onNavigate(stored)else show(kind)
     },onLongClick=if(kind=="home"||kind=="work")({show(kind)})else null,onLongClickLabel=if(kind=="home"||kind=="work")editLabel else null).padding(horizontal=3.dp),
      verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
      Icon(painterResource(icon),contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(18.dp))
@@ -121,7 +80,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
     if(type=="recent"){
      Text(stringResource(R.string.cockpit_recent_note),style=MaterialTheme.typography.bodySmall)
      if(recent.isEmpty())Text(stringResource(R.string.cockpit_no_addresses))
-     recent.forEach{address->Text(address,Modifier.fillMaxWidth().heightIn(min=48.dp).clickable{onChange(address);dialog=""}.padding(8.dp))}
+     recent.forEach{address->Text(address,Modifier.fillMaxWidth().heightIn(min=48.dp).clickable{dialog="";onNavigate(address)}.padding(8.dp))}
     }else if(places==null){Text(stringResource(R.string.cockpit_book_error))}
     else if(isAddress){
      Text(stringResource(R.string.cockpit_saved_note),style=MaterialTheme.typography.bodySmall)
@@ -130,9 +89,13 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
     }else{
      Text(stringResource(R.string.cockpit_saved_note),style=MaterialTheme.typography.bodySmall)
      places?.favorites.orEmpty().forEach{address->Row(verticalAlignment=Alignment.CenterVertically){
-      Text(if(DestinationLaunchPolicy.coordinates(address))stringResource(R.string.cockpit_saved_position)+" · "+address else address,Modifier.weight(1f).heightIn(min=48.dp).clickable{onChange(address);dialog=""}.padding(8.dp),maxLines=2,overflow=TextOverflow.Ellipsis)
+      Text(if(DestinationLaunchPolicy.coordinates(address))stringResource(R.string.cockpit_saved_position)+" · "+address else address,Modifier.weight(1f).heightIn(min=48.dp).clickable{dialog="";onNavigate(address)}.padding(8.dp),maxLines=2,overflow=TextOverflow.Ellipsis)
       IconButton(onClick={val old=places?:return@IconButton;save(old.copy(favorites=old.favorites.filter{it!=address}))}){Icon(painterResource(R.drawable.ic_search_clear),contentDescription=stringResource(R.string.cockpit_remove))}
      }}
+     if(recent.isNotEmpty()){
+      HorizontalDivider();Text(stringResource(R.string.cockpit_recent),style=MaterialTheme.typography.labelMedium)
+      recent.forEach{address->Text(address,Modifier.fillMaxWidth().heightIn(min=48.dp).clickable{dialog="";onNavigate(address)}.padding(8.dp))}
+     }
      OutlinedTextField(draft,{draft=DestinationLaunchPolicy.cleanInput(it)},singleLine=true,label={Text(stringResource(R.string.cockpit_address))},modifier=Modifier.fillMaxWidth())
     }
     if(type!="recent"&&places!=null){
@@ -148,8 +111,8 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
     val q=DestinationLaunchPolicy.clean(draft)
     if(q.isBlank())return@TextButton
     val next=when(type){"home"->old.copy(home=q);"work"->old.copy(work=q);else->old.copy(favorites=(listOf(q)+old.favorites.filter{it!=q}).take(12))}
-    if(save(next)){onChange(q);dialog=""}
-   },enabled=draft.isNotBlank()){Text(stringResource(R.string.cockpit_save_use))}
+    if(save(next)){dialog=""}
+   },enabled=draft.isNotBlank()){Text(stringResource(R.string.cockpit_save_only))}
   },dismissButton={TextButton(onClick={dialog=""}){Text(stringResource(android.R.string.cancel))}})
  }
 }

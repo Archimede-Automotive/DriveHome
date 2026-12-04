@@ -95,15 +95,15 @@ jobs:
       group: drivehome-release
       cancel-in-progress: false
     # A requested visual check must pass; otherwise physical-device QA follows the test release.
-    # The push exception is scoped to the authorized 0.5.6 CI-only change.
+    # The push exception is scoped to the authorized 0.5.7 test release.
     if: >-
       ${{ !cancelled() && needs.build.result == 'success' &&
       (needs.visual.result == 'success' || needs.visual.result == 'skipped') &&
       github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
       (github.event_name == 'push' &&
-      github.event.before == '1e3d885cb6208431cb6e3746f0ec29fcb7af958b' &&
-      github.event.head_commit.message == 'ci: make emulator optional and authorize 0.5.6 device test release')) }}
+      github.event.before == '2f3c1abffda1b11c0e36770e217dd666c3717310' &&
+      github.event.head_commit.message == 'feat: launcher-first cockpit 0.5.7 for physical-device testing')) }}
     needs: [build, visual]
     runs-on: ubuntu-latest
     permissions:
@@ -144,7 +144,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 scripts/verify_launcher_apk.py "DriveHome-$VERSION-test.apk" --baseline 11821850 >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/verify_launcher_apk.py "DriveHome-$VERSION-test.apk" --baseline 11842330 >> "$GITHUB_STEP_SUMMARY"
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             echo "Version already published; increment versionName and versionCode for a new release."
             exit 0

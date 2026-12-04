@@ -22,9 +22,11 @@ class CockpitPolicyTest{
   assertTrue(DestinationLaunchPolicy.suggestions("new",listOf("Casa" to "Via Roma")).isEmpty())
  }
  @Test fun fillsMapWhenSpaceIsAvailableAndKeepsMinimum(){
-  assertEquals(392,CockpitLayoutPolicy.widgetHeight(700,360f,1f,160,400,true,true,false,false,false))
-  assertEquals(400,CockpitLayoutPolicy.widgetHeight(460,360f,1f,160,400,true,true,false,false,false))
-  assertEquals(520,CockpitLayoutPolicy.widgetHeight(700,360f,1.8f,520,160,true,true,false,false,false))
-  assertEquals(290,CockpitLayoutPolicy.widgetHeight(530,420f,1f,160,400,true,true,false,true,false))
+  assertEquals(392,CockpitLayoutPolicy.widgetHeight(700,360f,1f,160,400,true,false,false,true))
+  assertEquals(400,CockpitLayoutPolicy.widgetHeight(460,360f,1f,160,400,true,false,false,true))
+  assertEquals(520,CockpitLayoutPolicy.widgetHeight(700,360f,1.8f,520,160,true,false,false,true))
+  assertEquals(290,CockpitLayoutPolicy.widgetHeight(530,420f,1f,160,400,true,false,true,true))
+  assertEquals(240,CockpitLayoutPolicy.widgetHeight(700,360f,1f,160,240,true,false,false,false))
+  assertEquals(320,CockpitLayoutPolicy.widgetHeight(700,360f,1f,320,160,true,false,false,false))
  }
 }

@@ -25,3 +25,6 @@ User-approved simplification following 0.5.5 phone feedback. One compact navigat
 
 ## Validation procedure update
 From 0.5.6, emulator visual verification is optional by explicit user decision; signed test prereleases require build, unit tests, lint, APK safety checks and original certificate verification. Double-check visual fidelity and functionality on physical phone and QS8; preserve design and data, record deviations before further development. A skipped emulator is not a visual pass. Earlier prepublication visual-gate wording is superseded by this procedure.
+
+## 0.5.7 — Launcher-first cockpit
+User authorized removal of incomplete search, direct navigation, large speed and settings-based GPS control. Optional fixed widget height with automatic default; preserve all data. Maps/Waze route handoff only, DriveNav unsupported saved destinations use explicit compatible-app chooser, no silent fallback. Hardware integration and configurable layout remain later milestones. Test signed update, GPS settings, speed stale/hidden, direct navigation and saved places, widget height and media.

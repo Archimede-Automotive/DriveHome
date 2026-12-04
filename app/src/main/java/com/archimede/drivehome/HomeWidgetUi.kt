@@ -42,7 +42,7 @@ import android.graphics.Bitmap
  },confirmButton={TextButton(onClick=onDismiss){Text(stringResource(android.R.string.cancel))}})
 }
 
-@Composable internal fun WidgetSettings(host:HomeWidgetHost,onAdd:()->Unit,onRemove:()->Unit){
+@Composable internal fun WidgetSettings(host:HomeWidgetHost,onAdd:()->Unit,onRemove:()->Unit,automatic:Boolean,onAutomatic:(Boolean)->Unit){
  Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
   Text(stringResource(R.string.widget_description),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
   val info=host.activeInfo
@@ -55,10 +55,11 @@ import android.graphics.Bitmap
    Text(stringResource(if(host.activeId>0)R.string.widget_replace else R.string.widget_add))
   }
   if(host.activeId>0){
-   Text(stringResource(R.string.widget_height,host.heightDp))
+   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.cockpit_widget_auto),modifier=Modifier.weight(1f));Switch(checked=automatic,onCheckedChange=onAutomatic)}
+   Text(if(automatic)stringResource(R.string.cockpit_widget_auto_note)else stringResource(R.string.widget_height,host.heightDp))
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-    OutlinedButton(onClick={host.resize(host.heightDp-80)},enabled=host.heightDp>160,modifier=Modifier.weight(1f)){Text(stringResource(R.string.widget_smaller))}
-    OutlinedButton(onClick={host.resize(host.heightDp+80)},enabled=host.heightDp<400,modifier=Modifier.weight(1f)){Text(stringResource(R.string.widget_larger))}
+    OutlinedButton(onClick={host.resize(host.heightDp-80)},enabled=!automatic&&host.heightDp>160,modifier=Modifier.weight(1f)){Text(stringResource(R.string.widget_smaller))}
+    OutlinedButton(onClick={host.resize(host.heightDp+80)},enabled=!automatic&&host.heightDp<400,modifier=Modifier.weight(1f)){Text(stringResource(R.string.widget_larger))}
    }
    TextButton(onClick=onRemove,enabled=host.pendingId<=0){Text(stringResource(R.string.widget_remove))}
   }

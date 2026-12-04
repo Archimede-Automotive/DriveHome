@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.7 — Launcher-first cockpit
+- Large GPS speed display and direct Navigate action; destination search belongs to navigator. Saved shortcuts launch compatible providers, editing and GPS snapshot retained. Recent session destinations inside Favorites.
+- GPS enable/disable in Settings, automatic/manual widget height. No new permission, SDK or external activity embedding.
+
 ## 0.5.6 — Automotive UX refinement
 - Compact selection-only navigator menu inside destination bar; one submit action. Local suggestions from explicit saved places and session recent destinations; no remote autocomplete.
 - Save a recent, accurate foreground GPS fix explicitly in the existing encrypted address book; coordinate intents for Maps and Waze, no new location permission.

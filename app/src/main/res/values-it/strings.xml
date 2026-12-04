@@ -74,7 +74,7 @@
 <string name="cockpit_edit">Modifica indirizzo salvato</string>
 <string name="cockpit_recent_note">Destinazioni inviate durante questa sessione. Non vengono salvate sul dispositivo.</string>
 <string name="cockpit_no_addresses">Nessuna destinazione</string>
-<string name="cockpit_saved_note">Gli indirizzi salvati restano cifrati sul dispositivo. Selezionandone uno compili il campo di ricerca.</string>
+<string name="cockpit_saved_note">I luoghi restano cifrati sul dispositivo. Tocca un luogo salvato per navigare; tieni premuto Casa o Lavoro per modificarlo.</string>
 <string name="cockpit_address">Indirizzo o luogo</string>
 <string name="cockpit_remove">Rimuovi indirizzo</string>
 <string name="cockpit_save_use">Salva e usa</string>
@@ -83,10 +83,15 @@
 <string name="cockpit_choose_navigator">Scegli navigatore · %1$s</string>
 <string name="cockpit_use_position">Usa la mia posizione attuale</string>
 <string name="cockpit_position_unavailable">Posizione GPS recente non disponibile. Attiva il GPS e riprova.</string>
-<string name="cockpit_position_confirm">Coordinate pronte. Salva e usa per confermare; inviate al navigatore solo quando avvii la navigazione.</string>
+<string name="cockpit_position_confirm">Coordinate pronte. Salva per confermare; inviate al navigatore solo quando avvii la navigazione.</string>
 <string name="cockpit_saved_position">Posizione salvata</string>
 <string name="cockpit_local_matches">Destinazioni salvate e recenti</string>
 <string name="cockpit_no_local_matches">Nessun suggerimento locale. Cerca nel navigatore scelto.</string>
 <string name="cockpit_gps_off_action">Spegni</string>
 <string name="cockpit_gps_on_action">Attiva</string>
+<string name="cockpit_choose_compatible">Scegli un navigatore compatibile con la destinazione salvata.</string>
+<string name="cockpit_save_only">Salva</string>
+<string name="cockpit_gps_setting">GPS nella Home</string>
+<string name="cockpit_widget_auto">Altezza widget automatica</string>
+<string name="cockpit_widget_auto_note">Usa lo spazio disponibile. Disattiva per scegliere l’altezza.</string>
 </resources>

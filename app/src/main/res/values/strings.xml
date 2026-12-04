@@ -74,7 +74,7 @@
 <string name="cockpit_edit">Edit saved address</string>
 <string name="cockpit_recent_note">Destinations sent during this session only. Not stored on disk.</string>
 <string name="cockpit_no_addresses">No destinations</string>
-<string name="cockpit_saved_note">Saved addresses stay encrypted on this device. Selecting one fills the search field.</string>
+<string name="cockpit_saved_note">Saved places stay encrypted on this device. Tap a saved place to navigate; hold Home or Work to edit.</string>
 <string name="cockpit_address">Address or place</string>
 <string name="cockpit_remove">Remove address</string>
 <string name="cockpit_save_use">Save and use</string>
@@ -83,10 +83,15 @@
 <string name="cockpit_choose_navigator">Choose navigator · %1$s</string>
 <string name="cockpit_use_position">Use my current location</string>
 <string name="cockpit_position_unavailable">No recent accurate GPS fix. Enable GPS and try again.</string>
-<string name="cockpit_position_confirm">Coordinates ready. Save and use to confirm; sent only when you start navigation.</string>
+<string name="cockpit_position_confirm">Coordinates ready. Save to confirm; sent only when you start navigation.</string>
 <string name="cockpit_saved_position">Saved position</string>
 <string name="cockpit_local_matches">Saved and recent destinations</string>
 <string name="cockpit_no_local_matches">No local matches. Search in the selected navigator.</string>
 <string name="cockpit_gps_off_action">GPS off</string>
 <string name="cockpit_gps_on_action">GPS on</string>
+<string name="cockpit_choose_compatible">Choose an app that accepts the saved destination.</string>
+<string name="cockpit_save_only">Save</string>
+<string name="cockpit_gps_setting">GPS in Home</string>
+<string name="cockpit_widget_auto">Automatic widget height</string>
+<string name="cockpit_widget_auto_note">Uses available space. Disable for manual height.</string>
 </resources>

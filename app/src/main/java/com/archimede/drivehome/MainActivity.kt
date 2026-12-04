@@ -104,6 +104,7 @@ class MainActivity : ComponentActivity() {
   var gpsEnabled by remember { mutableStateOf(prefs.getBoolean("gps_enabled",false)) }
   var assistedGps by remember { mutableStateOf(prefs.getBoolean("assisted_gps",false)) }
   var googleGps by remember { mutableStateOf(prefs.getBoolean("google_gps",false)) }
+  var autoWidgetSize by remember { mutableStateOf(prefs.getBoolean("widget_auto_size",true)) }
   var homeMedia by remember { mutableStateOf(prefs.getBoolean("dashboard_media",true)) }
   var homeActions by remember { mutableStateOf(prefs.getBoolean("dashboard_actions",true)) }
   var homeFavorites by remember { mutableStateOf(prefs.getBoolean("dashboard_favorites",false)) }
@@ -122,12 +123,11 @@ class MainActivity : ComponentActivity() {
   val navApps=apps.filter{isNavigator(it.pkg)}.distinctBy{it.pkg}
   val favoriteApps=apps.filter{it.id in favorites&&it.id !in hidden}
   var navigatorChooser by remember { mutableStateOf(false) }
-  var destination by remember { mutableStateOf("") }
+  var pendingDestination by remember { mutableStateOf("") }
   var recent by remember { mutableStateOf<List<String>>(emptyList()) }
   val addressBook=remember{CockpitAddressBook(this)}
-  val selectNavigator:(String)->Unit={pkg->quickNavigator=pkg;prefs.edit().putString("quick_navigator",pkg).apply()}
-  val startDestination:(LaunchApp)->Unit={app->
-   val q=DestinationLaunchPolicy.clean(destination)
+  val startDestination:(LaunchApp,String)->Unit={app,value->
+   val q=DestinationLaunchPolicy.clean(value)
    if(q.isEmpty())launch(app)
    else {
     val uri=DestinationLaunchPolicy.uri(app.pkg,q)
@@ -139,9 +139,18 @@ class MainActivity : ComponentActivity() {
   }
   var widgetPicker by rememberSaveable { mutableStateOf(false) }
   var widgetRemove by rememberSaveable { mutableStateOf(false) }
-  val quickNavigate:()->Unit={
+  val navigate:(String)->Unit={value->
+   val q=DestinationLaunchPolicy.clean(value)
    val target=navApps.firstOrNull{it.pkg==quickNavigator}
-   if(target!=null)startDestination(target) else navigatorChooser=true
+   if(target!=null&&(q.isEmpty()||DestinationLaunchPolicy.supports(target.pkg)))startDestination(target,q)
+   else {pendingDestination=q;navigatorChooser=true}
+  }
+  val gpsPermission=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()){result->
+   setGpsEnabled(result[android.Manifest.permission.ACCESS_FINE_LOCATION]==true)
+  }
+  val enableGps:()->Unit={
+   if(androidx.core.content.ContextCompat.checkSelfPermission(this@MainActivity,android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED)setGpsEnabled(true)
+   else gpsPermission.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION,android.Manifest.permission.ACCESS_COARSE_LOCATION))
   }
   val quickMusic:()->Unit={apps.firstOrNull{it.pkg=="com.archimede.drivewave"}?.let{launch(it)} ?: Toast.makeText(this,R.string.not_installed,Toast.LENGTH_SHORT).show()}
   val quickPhone:()->Unit={open(Intent(Intent.ACTION_DIAL))}
@@ -192,16 +201,17 @@ class MainActivity : ComponentActivity() {
     onDismissRequest={navigatorChooser=false},
     title={Text(stringResource(R.string.preferred_nav))},
     text={
-     val eligible=if(destination.isBlank())navApps else navApps.filter{DestinationLaunchPolicy.supports(it.pkg)}
+     val eligible=if(pendingDestination.isBlank())navApps else navApps.filter{DestinationLaunchPolicy.supports(it.pkg)}
      Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
-      if(eligible.isEmpty())Text(stringResource(if(destination.isBlank())R.string.no_nav else R.string.cockpit_destination_unsupported))
+      if(eligible.isEmpty())Text(stringResource(if(pendingDestination.isBlank())R.string.no_nav else R.string.cockpit_destination_unsupported))
       else LazyColumn(Modifier.heightIn(max=300.dp)){
        items(eligible,key={it.pkg}){app->
-        Row(Modifier.fillMaxWidth().heightIn(min=56.dp).clickable{navigatorChooser=false;startDestination(app)}.padding(4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+        Row(Modifier.fillMaxWidth().heightIn(min=56.dp).clickable{navigatorChooser=false;startDestination(app,pendingDestination);pendingDestination=""}.padding(4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
          AppIcon(app,Modifier.size(36.dp));Text(app.label,modifier=Modifier.weight(1f))
         }
        }
       }
+      if(pendingDestination.isNotBlank())Text(stringResource(R.string.cockpit_choose_compatible),style=MaterialTheme.typography.bodySmall)
       Text(stringResource(R.string.launcher_external_note),style=MaterialTheme.typography.bodySmall)
      }
     },
@@ -248,14 +258,29 @@ class MainActivity : ComponentActivity() {
         val widgetInfo=widgets.activeInfo
         val minimum=DashboardLayoutPolicy.providerMinimum(widgetInfo?.minHeight?:0,widgetInfo?.minResizeHeight?:0,
          (widgetInfo?.resizeMode?:0) and android.appwidget.AppWidgetProviderInfo.RESIZE_VERTICAL !=0,density)
-        val widgetHeight=CockpitLayoutPolicy.widgetHeight(maxHeight.value.toInt(),if(wide)maxWidth.value*0.60f else maxWidth.value,fontScale,minimum,widgets.heightDp,homeMedia,homeActions,showFavoriteStrip,wide,
-         destination.isNotBlank()&&navApps.firstOrNull{it.pkg==quickNavigator}?.let{!DestinationLaunchPolicy.supports(it.pkg)}==true).dp
+        val widgetHeight=CockpitLayoutPolicy.widgetHeight(maxHeight.value.toInt(),if(wide)maxWidth.value*0.60f else maxWidth.value,fontScale,minimum,widgets.heightDp,homeMedia,showFavoriteStrip,wide,autoWidgetSize).dp
         val searchBody:@Composable ()->Unit={
-         CockpitSearch(destination,{destination=it},quickNavigate,addressBook,recent,navApps.firstOrNull{it.pkg==quickNavigator}?.pkg,
-          currentPosition={ currentFix?.takeIf{gpsEnabled && androidx.core.content.ContextCompat.checkSelfPermission(this@MainActivity,android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED}?.let{fix->DestinationLaunchPolicy.position(fix.latitude,fix.longitude,(android.os.SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,fix.accuracy)} },
-          selector={ CompactNavigatorSelector(navApps,quickNavigator,selectNavigator) })
+         FiestaPanel(corner=18.dp){
+          HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null},
+           navigation={
+            val selected=navApps.firstOrNull{it.pkg==quickNavigator}
+            val launchLabel=stringResource(R.string.open_navigation)
+            Row(Modifier.weight(1f).heightIn(min=76.dp).background(MaterialTheme.colorScheme.primary.copy(alpha=0.13f),RoundedCornerShape(14.dp))
+             .border(1.dp,MaterialTheme.colorScheme.primary.copy(alpha=0.75f),RoundedCornerShape(14.dp))
+             .clickable(role=Role.Button,onClick={navigate("")}).semantics{contentDescription=launchLabel}.padding(8.dp),
+             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+             if(selected!=null)AppIcon(selected,Modifier.size(28.dp))
+             else Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(24.dp))
+             Column(Modifier.weight(1f)){
+              Text(stringResource(R.string.quick_navigation),fontSize=18.sp,fontWeight=FontWeight.Bold,maxLines=1)
+              Text(selected?.label?:stringResource(R.string.launcher_ask_navigator),style=MaterialTheme.typography.labelSmall,maxLines=2,overflow=TextOverflow.Ellipsis)
+             }
+            }
+           })
+         }
+         CockpitPlacesPanel(navigate,addressBook,recent,
+          currentPosition={currentFix?.takeIf{gpsEnabled && androidx.core.content.ContextCompat.checkSelfPermission(this@MainActivity,android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED}?.let{fix->DestinationLaunchPolicy.position(fix.latitude,fix.longitude,(android.os.SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,fix.accuracy)}})
         }
-        val instrumentBody:@Composable ()->Unit={HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null})}
         val mapBody:@Composable ()->Unit={
          FiestaPanel(corner=18.dp){
           if(hasWidget)HomeWidgetPanel(widgets,{page=2},widgetHeight)
@@ -265,8 +290,6 @@ class MainActivity : ComponentActivity() {
            Spacer(Modifier.height(8.dp));Text(stringResource(R.string.cockpit_widget_empty),textAlign=TextAlign.Center,style=MaterialTheme.typography.bodyMedium)
            TextButton(onClick={widgets.refresh();widgetPicker=true}){Text(stringResource(R.string.widget_add))}
           }
-          HorizontalDivider(color=MaterialTheme.colorScheme.outline.copy(alpha=0.35f))
-          instrumentBody()
          }
         }
         val mediaBody:@Composable ()->Unit={RadioPanel(onMissing={favoriteOnly=false;page=1},showOpen=!homeActions)}
@@ -312,7 +335,7 @@ class MainActivity : ComponentActivity() {
         item { DashboardToggle(R.string.dashboard_favorites,homeFavorites){homeFavorites=it;prefs.edit().putBoolean("dashboard_favorites",it).apply()} }
         item { HorizontalDivider() }
         item { SectionTitle(R.string.widget_title) }
-        item { WidgetSettings(widgets,{widgets.refresh();widgetPicker=true},{widgetRemove=true}) }
+        item { WidgetSettings(widgets,{widgets.refresh();widgetPicker=true},{widgetRemove=true},autoWidgetSize){autoWidgetSize=it;prefs.edit().putBoolean("widget_auto_size",it).apply()} }
         item { HorizontalDivider() }
         item { SectionTitle(R.string.quick_nav_settings) }
         item { Text(stringResource(R.string.quick_nav_explanation),color=muted,style=MaterialTheme.typography.bodySmall) }
@@ -361,7 +384,7 @@ class MainActivity : ComponentActivity() {
         item { NavigatorChoice(stringResource(R.string.gps_assisted),assistedGps){if(!assistedGps)consent=2} }
         item { NavigatorChoice(stringResource(R.string.gps_google),googleGps){if(!googleGps)consent=3} }
         item { Text(stringResource(R.string.gps_privacy),color=muted,style=MaterialTheme.typography.bodySmall) }
-        if(gpsEnabled) item { OutlinedButton(onClick={setGpsEnabled(false)},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.gps_disable))} }
+        item { DashboardToggle(R.string.cockpit_gps_setting,gpsEnabled){if(it)enableGps()else setGpsEnabled(false)} }
         item { SectionTitle(R.string.launcher_legacy_title) }
         item { Text(stringResource(R.string.launcher_legacy_note),color=muted,style=MaterialTheme.typography.bodySmall) }
         item { SectionTitle(R.string.system) }
@@ -411,22 +434,6 @@ class MainActivity : ComponentActivity() {
    DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
     DropdownMenuItem(text={Text(favoriteLabel)},onClick={menu=false;onFavorite()})
     DropdownMenuItem(text={Text(stringResource(R.string.hide_app))},onClick={menu=false;onHide()})
-   }
-  }
- }
- @Composable private fun CompactNavigatorSelector(navigators:List<LaunchApp>,selected:String,onSelect:(String)->Unit){
-  var expanded by remember{mutableStateOf(false)}
-  val active=navigators.firstOrNull{it.pkg==selected}
-  val label=stringResource(R.string.cockpit_choose_navigator,active?.label?:stringResource(R.string.launcher_ask_navigator))
-  Box{
-   Row(Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp).clickable(onClick={expanded=true},role=Role.Button).semantics{contentDescription=label},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
-    if(active!=null)AppIcon(active,Modifier.size(24.dp))
-    else Text("Nav",fontSize=12.sp,fontWeight=FontWeight.Medium)
-    Text("▾",color=MaterialTheme.colorScheme.onSurfaceVariant)
-   }
-   DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){
-    DropdownMenuItem(text={Text(stringResource(R.string.launcher_ask_navigator))},onClick={onSelect("drivehome");expanded=false})
-    navigators.forEach{app->DropdownMenuItem(text={Text(app.label)},leadingIcon={AppIcon(app,Modifier.size(24.dp))},onClick={onSelect(app.pkg);expanded=false})}
    }
   }
  }
