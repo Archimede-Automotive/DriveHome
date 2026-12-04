@@ -21,4 +21,13 @@
 <string name="country_search_north_installed">Indirizzi e attività: Nord Italia installato</string>
 <string name="country_search_north_download">Scarica Nord Italia (289,5 MB)</string>
 <string name="country_import_bytes">Preparazione %1$d / %2$d MB</string>
+<string name="route_home_favorites">Preferiti</string>
+<string name="route_category_post">Ufficio postale</string>
+<string name="route_category_market">Supermercato</string>
+<string name="route_category_fuel">Distributore</string>
+<string name="route_category_parking">Parcheggio</string>
+<string name="route_category_pharmacy">Farmacia</string>
+<string name="route_category_company">Azienda</string>
+<string name="route_category_restaurant">Ristorante</string>
+<string name="route_category_repair">Officina</string>
 </resources>

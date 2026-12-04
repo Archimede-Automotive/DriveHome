@@ -26,7 +26,7 @@ internal object CountrySearchPolicy {
   return (6371008.8*2*asin(sqrt(x.coerceIn(0.0,1.0)))).roundToInt()
  }
  fun poiAlternatives(query:String):List<String> = when(ItalianSearchIndex.normalize(query)){
-  "poste","posta","ufficio postale","poste italiane"->listOf("post office")
+  "poste","posta","ufficio postale","uffici postali","poste italiane"->listOf("post office","ufficio postale")
   "coop","ipercoop"->listOf("ipercoop")
   "benzina","carburante","distributore"->listOf("fuel")
   "parcheggi","parcheggio"->listOf("parking")

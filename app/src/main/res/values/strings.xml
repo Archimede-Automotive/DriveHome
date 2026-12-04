@@ -21,4 +21,13 @@
 <string name="country_search_north_installed">Addresses and places: Northern Italy installed</string>
 <string name="country_search_north_download">Download Northern Italy (289.5 MB)</string>
 <string name="country_import_bytes">Unpacking %1$d / %2$d MB</string>
+<string name="route_home_favorites">Favorites</string>
+<string name="route_category_post">Post office</string>
+<string name="route_category_market">Supermarket</string>
+<string name="route_category_fuel">Fuel station</string>
+<string name="route_category_parking">Parking</string>
+<string name="route_category_pharmacy">Pharmacy</string>
+<string name="route_category_company">Company</string>
+<string name="route_category_restaurant">Restaurant</string>
+<string name="route_category_repair">Car repair</string>
 </resources>

@@ -30,6 +30,7 @@ import kotlinx.coroutines.withContext
 
 internal class RoutingPreviewState {
  var searchOpen by mutableStateOf(false)
+ var searchEntry by mutableStateOf("text")
  var searchCenter by mutableStateOf<RoutePoint?>(null)
  var destination by mutableStateOf<RoutePoint?>(null)
  var destinationName by mutableStateOf("")
@@ -61,9 +62,9 @@ internal class RoutingPreviewState {
  val keyboard=LocalSoftwareKeyboardController.current
  val requester=remember{FocusRequester()}
  fun closeSearch(){focus.clearFocus();keyboard?.hide();setDialog(false);state.searchCenter=null}
- fun openSearch(){state.searchCenter=center;query="";filter=DestinationFilter.ALL;saveMode=null;setDialog(true);onExpandSearch()}
+ fun openSearch(entry:String="text"){state.searchCenter=center;state.searchEntry=entry;query="";filter=DestinationFilter.ALL;saveMode=null;setDialog(true);onExpandSearch()}
  BackHandler(dialog&&!saving&&pendingGps==null&&pendingDelete==null){if(saveMode!=null){saveMode=null;query=""}else closeSearch()}
- LaunchedEffect(dialog){if(dialog){delay(120);requester.requestFocus();keyboard?.show()}}
+ LaunchedEffect(dialog){if(dialog&&state.searchEntry=="text"){delay(120);requester.requestFocus();keyboard?.show()}}
  val mapPoint=stringResource(R.string.route_map_point)
  val gpsPoint=stringResource(R.string.route_saved_current_label)
  val notSet=stringResource(R.string.route_saved_not_set)
@@ -87,12 +88,18 @@ internal class RoutingPreviewState {
   }else searching=false
  }
  LaunchedEffect(dialog){
-  if(dialog){
    savedLoaded=false;saveError=false
-   try{val data=withContext(Dispatchers.IO){store.savedPlaces.load() to store.countrySearch.installed()};saved=data.first;detailCountries=data.second;savedLoaded=true}
+   try{val data=withContext(Dispatchers.IO){store.savedPlaces.load() to store.countrySearch.installed()};saved=data.first;detailCountries=data.second;savedLoaded=true
+    if(dialog){
+     when(state.searchEntry){
+      "fuel"->{query="distributore";filter=DestinationFilter.PLACES}
+      "home","work"->{val id=state.searchEntry;saveMode=id;favoriteName=""}
+     }
+     state.searchEntry="text"
+    }
+   }
    catch(e:CancellationException){throw e}
    catch(_:Exception){saveError=true}
-  }
  }
  fun choose(point:RoutePoint,name:String){
   val mode=saveMode
@@ -139,6 +146,22 @@ internal class RoutingPreviewState {
     Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
      Icon(painterResource(R.drawable.ic_search_destination),contentDescription=null,tint=MaterialTheme.colorScheme.primary)
      Text(stringResource(R.string.route_smart_title),style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f))
+    }
+   }
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+    for((id,title,icon) in listOf(Triple("home",homeLabel,R.drawable.ic_place_home),Triple("work",workLabel,R.drawable.ic_place_work),Triple("favorites",stringResource(R.string.route_home_favorites),R.drawable.ic_place_star),Triple("fuel",stringResource(R.string.route_quick_fuel),R.drawable.ic_search_fuel))){
+     Surface(shape=androidx.compose.foundation.shape.RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.surfaceVariant,modifier=Modifier.weight(1f).heightIn(min=56.dp).clickable(enabled=!state.busy&&(id=="favorites"||id=="fuel"||savedLoaded)){
+      val place=saved.firstOrNull{it.id==id}
+      if((id=="home"||id=="work")&&place!=null){
+       state.destination=place.point;state.destinationName=title+" · "+place.label;state.route=null;state.failure=null
+       onExpandSearch()
+      }else openSearch(id)
+     }){
+      Column(Modifier.fillMaxWidth().padding(vertical=6.dp,horizontal=2.dp),horizontalAlignment=Alignment.CenterHorizontally){
+       Icon(painterResource(icon),contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(22.dp))
+       Text(title,style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+      }
+     }
     }
    }
    mapContent(Modifier.weight(1f).fillMaxWidth())
@@ -235,7 +258,7 @@ internal class RoutingPreviewState {
      }
      Column(Modifier.weight(1f)){
       Text(place.name,style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.onSurface,maxLines=2,overflow=TextOverflow.Ellipsis)
-      Text(listOf(place.context,type).filter{it.isNotBlank()}.joinToString(" · "),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
+      Text(resultContext(place.context,place.kind,type),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
      }
     }
     HorizontalDivider()
@@ -253,6 +276,25 @@ internal class RoutingPreviewState {
   val entry=pendingDelete
   AlertDialog(onDismissRequest={pendingDelete=null},title={Text(stringResource(R.string.route_saved_delete))},text={Text(stringResource(R.string.route_saved_delete_confirm,entry?.second.orEmpty()))},confirmButton={TextButton(onClick={pendingDelete=null;entry?.let{delete(it.first)}}){Text(stringResource(R.string.route_saved_delete))}},dismissButton={TextButton(onClick={pendingDelete=null}){Text(stringResource(android.R.string.cancel))}})
  }
+}
+
+@Composable private fun resultContext(context:String,kind:String,type:String):String{
+ if(kind!="POI")return listOf(context,type).filter{it.isNotBlank()}.joinToString(" · ")
+ val raw=context.removeSuffix(" · IT").removeSuffix(" · MA")
+ val parts=raw.split(", ").filter{it.isNotBlank()}
+ val key=parts.lastOrNull().orEmpty()
+ val category=when(key){
+  "post office"->stringResource(R.string.route_category_post)
+  "supermarket"->stringResource(R.string.route_category_market)
+  "fuel"->stringResource(R.string.route_category_fuel)
+  "parking"->stringResource(R.string.route_category_parking)
+  "pharmacy"->stringResource(R.string.route_category_pharmacy)
+  "company"->stringResource(R.string.route_category_company)
+  "restaurant"->stringResource(R.string.route_category_restaurant)
+  "car repair"->stringResource(R.string.route_category_repair)
+  else->null
+ }
+ return if(category!=null) (parts.dropLast(1)+category).joinToString(" · ") else listOf(raw,type).filter{it.isNotBlank()}.joinToString(" · ")
 }
 
 @Composable private fun SavedPlaceRow(title:String,subtitle:String?,iconId:Int,enabled:Boolean,onChoose:()->Unit,onEdit:(()->Unit)?,onDelete:(()->Unit)?){

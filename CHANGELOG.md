@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.14.2.6 — Smart Search Intelligence, UI foundation
+- Persistent Home, Work, Favorites and Fuel shortcuts, existing saved destinations and localized common POI category labels.
+- Expanded postal aliases. Separate experimental POI generation; no change to trusted installed North database yet.
+
 ## 0.4.14.2.5 — Integrated search and North Italy pack
 - Search bar on offline home, integrated results with distances, fixed filters, saved destinations and quick POI searches.
 - Direct installation of release-pinned, preindexed northern Italy database; separate scope and atomic activation, no arbitrary SQLite execution. Older data retained.
