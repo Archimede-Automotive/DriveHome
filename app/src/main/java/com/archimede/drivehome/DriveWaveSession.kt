@@ -19,9 +19,9 @@ data class RadioState(
  val playing:Boolean=false,val canPlay:Boolean=false,val canPause:Boolean=false,
  val canStop:Boolean=false,val canPrevious:Boolean=false,val canNext:Boolean=false,val audible:Boolean=false
 )
-class DriveWaveSession(private val context:Context) {
- private val pkg="com.archimede.drivewave"
- private val digest="4e5f5b2728262093b1ab3f5105d7ca8c3c600e233e4f7f80c24a3e825cb165d8"
+internal class DriveWaveSession(private val context:Context,private val peer:AudioPeer=AudioPeer.WAVE) {
+ private val pkg=peer.pkg
+ private fun trusted()=peer.signer?.let{hasExactSigner(context,pkg,it)}==true
  private var future:ListenableFuture<MediaController>?=null
  private var controller:MediaController?=null
  private var active=false
@@ -33,11 +33,11 @@ class DriveWaveSession(private val context:Context) {
  fun start() {
   if(active) return
   active=true
-  val verified=hasExactSigner(context,pkg,digest)
+  val verified=trusted()
   state=RadioState(verified=verified)
   if(!verified) return
   try {
-   val token=SessionToken(context,ComponentName(pkg,"com.archimede.drivewave.RadioService"))
+   val token=SessionToken(context,ComponentName(pkg,peer.service))
    val pending=MediaController.Builder(context,token).setListener(object:MediaController.Listener {
     override fun onDisconnected(c:MediaController) {
      if(controller===c) {
@@ -50,12 +50,12 @@ class DriveWaveSession(private val context:Context) {
    pending.addListener({
     if(active && future===pending) {
      val c=runCatching{pending.get()}.getOrNull()
-     if(c!=null && hasExactSigner(context,pkg,digest)) {
+     if(c!=null && trusted()) {
       controller=c
       c.addListener(playerListener)
       refresh()
      } else {
-      state=RadioState(verified=hasExactSigner(context,pkg,digest))
+      state=RadioState(verified=trusted())
      }
     }
    },ContextCompat.getMainExecutor(context))

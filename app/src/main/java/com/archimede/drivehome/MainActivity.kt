@@ -73,10 +73,11 @@ class MainActivity : ComponentActivity() {
  private val prefs by lazy { getSharedPreferences("drivehome", MODE_PRIVATE) }
  private var apps by mutableStateOf(emptyList<LaunchApp>())
  private var page by mutableStateOf(0)
- private val radioSession by lazy { DriveWaveSession(this) }
+ private val radioSession by lazy { DriveWaveSession(this,AudioPeer.WAVE) }
+ private val musicSession by lazy { DriveWaveSession(this,AudioPeer.MUSIC) }
  private val widgets by lazy { HomeWidgetHost(this) }
- override fun onStart() { super.onStart(); radioSession.start(); widgets.start() }
- override fun onStop() { widgets.stop(); radioSession.close(); super.onStop() }
+ override fun onStart() { super.onStart(); radioSession.start(); musicSession.start(); widgets.start() }
+ override fun onStop() { widgets.stop(); radioSession.close(); musicSession.close(); super.onStop() }
  override fun onResume() {
   super.onResume()
   widgets.refresh()
@@ -158,7 +159,24 @@ class MainActivity : ComponentActivity() {
    if(androidx.core.content.ContextCompat.checkSelfPermission(this@MainActivity,android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED)setGpsEnabled(true)
    else gpsPermission.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION,android.Manifest.permission.ACCESS_COARSE_LOCATION))
   }
-  val quickMusic:()->Unit={apps.firstOrNull{it.pkg=="com.archimede.drivewave"}?.let{launch(it)}?:Toast.makeText(this,R.string.dashboard_radio_missing,Toast.LENGTH_SHORT).show()}
+  val peers=mapOf(AudioPeer.WAVE to radioSession,AudioPeer.MUSIC to musicSession)
+  val available=peers.keys.filter{peer->peers.getValue(peer).state.verified&&apps.any{it.pkg==peer.pkg}}.toSet()
+  val audible=available.filter{peers.getValue(it).state.connected&&peers.getValue(it).state.audible}.toSet()
+  var lastAudio by remember { mutableStateOf(prefs.getString("last_integrated_audio",null)?.let{v->AudioPeer.entries.firstOrNull{it.name==v}}) }
+  var previousAudible by remember { mutableStateOf(emptySet<AudioPeer>()) }
+  val newAudible=audible-previousAudible
+  val recentAudio=if(newAudible.size==1)newAudible.first()else lastAudio
+  val activeAudio=AudioSourcePolicy.choose(available,audible,recentAudio)
+  LaunchedEffect(available,audible){
+   previousAudible=audible
+   if(activeAudio!=null&&activeAudio!=lastAudio){lastAudio=activeAudio;prefs.edit().putString("last_integrated_audio",activeAudio.name).apply()}
+  }
+  var audioChooser by remember { mutableStateOf(false) }
+  val openPeer:(AudioPeer)->Unit={peer->apps.firstOrNull{it.pkg==peer.pkg}?.let{launch(it)};Unit}
+  val quickMusic:()->Unit={if(AudioSourcePolicy.selector(available))audioChooser=true else activeAudio?.let(openPeer);Unit}
+  val displayMedia=homeMedia&&activeAudio!=null
+  val audioDockLabel=when{available.size>1->R.string.gt_audio_label;activeAudio==AudioPeer.MUSIC->R.string.gt_music_label;else->R.string.quick_music}
+
   val quickPhone:()->Unit={open(Intent(Intent.ACTION_DIAL))}
   val quickVehicle:()->Unit={vehicleInfo=true}
 
@@ -200,6 +218,20 @@ class MainActivity : ComponentActivity() {
   }
   BackHandler(page!=0) { page=0 }
   MaterialTheme(colorScheme=colors) {
+   if(audioChooser&&AudioSourcePolicy.selector(available))AlertDialog(onDismissRequest={audioChooser=false},title={Text(stringResource(R.string.gt_audio_sources))},text={
+    Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+     available.sortedBy{it.ordinal}.forEach{peer->
+      val app=apps.firstOrNull{it.pkg==peer.pkg}
+      Row(Modifier.fillMaxWidth().heightIn(min=56.dp).clickable{audioChooser=false;openPeer(peer)}.padding(4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+       if(app!=null)AppIcon(app,Modifier.size(36.dp))
+       Column(Modifier.weight(1f)){Text(if(peer==AudioPeer.WAVE)"DriveWave" else "DriveMusic");Text(stringResource(if(peer==AudioPeer.WAVE)R.string.quick_music else R.string.gt_music_label),style=MaterialTheme.typography.labelSmall)}
+       if(peer==activeAudio)Text("✓",color=MaterialTheme.colorScheme.primary)
+      }
+     }
+    }
+   },confirmButton={TextButton(onClick={audioChooser=false}){Text(stringResource(R.string.gt_done))}})
+   LaunchedEffect(available){if(!AudioSourcePolicy.selector(available))audioChooser=false}
+
    if(widgetPicker) WidgetPicker(widgets,{widgetPicker=false},{info->widgetPicker=false;widgets.add(info)})
    if(widgetRemove) AlertDialog(onDismissRequest={widgetRemove=false},title={Text(stringResource(R.string.widget_remove))},text={Text(stringResource(R.string.widget_remove_note))},confirmButton={TextButton(onClick={widgetRemove=false;widgets.remove()}){Text(stringResource(R.string.widget_remove))}},dismissButton={TextButton(onClick={widgetRemove=false}){Text(stringResource(android.R.string.cancel))}})
 
@@ -266,7 +298,7 @@ class MainActivity : ComponentActivity() {
         val widgetInfo=widgets.activeInfo
         val minimum=DashboardLayoutPolicy.providerMinimum(widgetInfo?.minHeight?:0,widgetInfo?.minResizeHeight?:0,
          (widgetInfo?.resizeMode?:0) and android.appwidget.AppWidgetProviderInfo.RESIZE_VERTICAL !=0,density)
-        val widgetHeight=CockpitLayoutPolicy.widgetHeight(maxHeight.value.toInt(),if(wide)maxWidth.value*0.60f else maxWidth.value,fontScale,minimum,widgets.heightDp,homeMedia,showFavoriteStrip,wide,autoWidgetSize).dp
+        val widgetHeight=CockpitLayoutPolicy.widgetHeight(maxHeight.value.toInt(),if(wide)maxWidth.value*0.60f else maxWidth.value,fontScale,minimum,widgets.heightDp,displayMedia,showFavoriteStrip,wide,autoWidgetSize).dp
         val gaugeHeight=if(wide)140.dp else (maxHeight*0.31f).coerceIn(154.dp,250.dp)
         val searchBody:@Composable ()->Unit={
          HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null},gaugeHeight=gaugeHeight)
@@ -297,7 +329,7 @@ class MainActivity : ComponentActivity() {
           }
          }
         }
-        val mediaBody:@Composable ()->Unit={RadioPanel(onMissing=quickMusic,showOpen=true)}
+        val mediaBody:@Composable ()->Unit={activeAudio?.let{peer->IntegratedMediaPanel(peer,peers.getValue(peer),AudioSourcePolicy.selector(available),quickMusic)}}
         val favoritesBody:@Composable ()->Unit={HomeFavoriteStrip(favoriteApps,onAll={favoriteOnly=false;page=1})}
         // Keep the search composable in the same slot when IME changes available height.
         // Scroll is always available, even when the map and all controls fit.
@@ -305,13 +337,13 @@ class MainActivity : ComponentActivity() {
          Column(Modifier.weight(1.6f).fillMaxHeight().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
           searchBody();if(homeWidget)mapBody()
          }
-         if(homeMedia||showFavoriteStrip)Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
-          if(homeMedia)mediaBody()
+         if(displayMedia||showFavoriteStrip)Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
+          if(displayMedia)mediaBody()
           if(showFavoriteStrip)favoritesBody()
          }
         }else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(if(homeWidget)8.dp else 12.dp)){
          searchBody();if(homeWidget)mapBody()
-         if(homeMedia)mediaBody()
+         if(displayMedia)mediaBody()
          if(showFavoriteStrip)favoritesBody()
         }
        }
@@ -401,7 +433,7 @@ class MainActivity : ComponentActivity() {
       }
      }
      }
-     CockpitDock(page,{page=it},if(homeActions)quickMusic else null,if(homeActions)quickPhone else null)
+     CockpitDock(page,{page=it},if(homeActions&&activeAudio!=null)quickMusic else null,if(homeActions)quickPhone else null,musicLabel=audioDockLabel)
     }
    }
   }
@@ -495,38 +527,39 @@ class MainActivity : ComponentActivity() {
    }
   }
  }
- @Composable private fun RadioPanel(onMissing:()->Unit,showOpen:Boolean) {
-  val radio=apps.firstOrNull{it.pkg=="com.archimede.drivewave"}
-  val state=radioSession.state
+ @Composable private fun IntegratedMediaPanel(peer:AudioPeer,session:DriveWaveSession,hasSelector:Boolean,onSource:()->Unit) {
+  val radio=apps.firstOrNull{it.pkg==peer.pkg}
+  val state=session.state
+  val sourceName=if(peer==AudioPeer.WAVE)"DriveWave" else "DriveMusic"
   FiestaPanel(corner=14.dp) {
    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=6.dp)){
     val inline=maxWidth>=300.dp&&LocalDensity.current.fontScale<=1.15f
     val ready=radio!=null&&state.verified&&state.connected
     val status=when{
-     radio==null->stringResource(R.string.dashboard_radio_missing)
-     !state.verified->stringResource(R.string.unverified_radio)
-     !state.connected->stringResource(R.string.start_radio)
+     radio==null->stringResource(R.string.not_installed)
+     !state.verified->stringResource(R.string.gt_audio_unverified)
+     !state.connected->stringResource(R.string.gt_audio_connect)
      else->null
     }
     val info:@Composable (Modifier)->Unit={mod->
-     Row(mod.heightIn(min=48.dp).then(if(showOpen)Modifier.clickable{if(radio!=null)launch(radio)else onMissing()}else Modifier),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+     Row(mod.heightIn(min=48.dp).clickable(role=Role.Button,onClick=onSource),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
       val artwork=state.artwork
       if(artwork!=null&&ready)Image(artwork.asImageBitmap(),contentDescription=null,modifier=Modifier.size(40.dp))
       else if(radio!=null)AppIcon(radio,Modifier.size(40.dp))
       else Icon(painterResource(R.drawable.ic_quick_music),contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(32.dp))
       Column(Modifier.weight(1f)){
-       Text("DriveWave",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-       Text(if(ready)state.title?:stringResource(R.string.no_station) else if(showOpen&&radio!=null)stringResource(R.string.radio) else status.orEmpty(),style=MaterialTheme.typography.titleSmall,maxLines=if(ready)1 else 2,overflow=TextOverflow.Ellipsis)
-       val secondary=if(ready)state.subtitle else if(showOpen&&radio!=null)status else null
+       Text(sourceName+if(hasSelector)" ▾" else "",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+       Text(if(ready)state.title?:stringResource(if(peer==AudioPeer.WAVE)R.string.no_station else R.string.gt_no_track) else sourceName,style=MaterialTheme.typography.titleSmall,maxLines=if(ready)1 else 2,overflow=TextOverflow.Ellipsis)
+       val secondary=if(ready)state.subtitle else status
        if(!secondary.isNullOrBlank())Text(secondary,style=MaterialTheme.typography.labelSmall,maxLines=if(ready)1 else 2,overflow=TextOverflow.Ellipsis,color=MaterialTheme.colorScheme.onSurfaceVariant)
       }
      }
     }
     val controls:@Composable ()->Unit={
-     MediaButton("⏮",R.string.previous,state.canPrevious){radioSession.previous()}
+     MediaButton("⏮",R.string.previous,state.canPrevious){session.previous()}
      val playLabel=stringResource(if(state.playing) R.string.pause else R.string.play)
-     CockpitPlayButton(state.playing,if(state.playing)state.canPause else state.canPlay,playLabel){radioSession.toggle()}
-     MediaButton("⏭",R.string.next,state.canNext){radioSession.next()}
+     CockpitPlayButton(state.playing,if(state.playing)state.canPause else state.canPlay,playLabel){session.toggle()}
+     MediaButton("⏭",R.string.next,state.canNext){session.next()}
     }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
      if(ready&&inline)Row(Modifier.fillMaxWidth().heightIn(min=58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){

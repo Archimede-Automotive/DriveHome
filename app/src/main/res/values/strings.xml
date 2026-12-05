@@ -114,4 +114,9 @@
     <string name="gt_new_place">New favorite</string>
     <string name="gt_place_name">Place name</string>
 <string name="gt_add_favorite_apps">Choose favorite apps</string>
+<string name="gt_audio_label">Audio</string>
+<string name="gt_music_label">Music</string>
+<string name="gt_audio_unverified">Media app signature not verified</string>
+<string name="gt_audio_connect">Open the audio app to connect</string>
+<string name="gt_no_track">No track selected</string>
 </resources>

@@ -34,3 +34,6 @@ New approved GT home, optional map, named saved places, dynamic user-configured 
 
 ## 0.5.9 — GT refinement
 Dedicated DriveWave control until independent DriveMusic becomes available. External apps still launchable, no claim of automatic global media detection. Refine layout and visual styling, actual playback indicator. No new permissions. DriveMusic contract planned in docs/media-integration.md, not connected yet.
+
+## 0.5.10 development — road limits provider decision
+Do not make the launcher dependent on an active navigation route. Options verified: Google Roads speed limits restricted to Asset Tracking; TomTom Snap to Roads and HERE commercial data require license/credentials; OSM explicit maxspeed plus direction/conditional tags can be imported for offline lookup. Prefer a separate lightweight indexed regional OSM road-limit dataset or dedicated provider, not a second routing engine in Home. Validate matching and ambiguity near junctions/parallel roads, data age and conditional restrictions, invalidation with stale fix. Actual provider and data import remain undecided; no invented sign, no online requests or new permissions. Adaptive audio controller prepared; DriveMusic signer unavailable. No signed release authorized until provider scope and regression checks.

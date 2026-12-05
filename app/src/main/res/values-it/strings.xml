@@ -114,4 +114,9 @@
     <string name="gt_new_place">Nuovo preferito</string>
     <string name="gt_place_name">Nome del luogo</string>
 <string name="gt_add_favorite_apps">Scegli le app preferite</string>
+<string name="gt_audio_label">Audio</string>
+<string name="gt_music_label">Musica</string>
+<string name="gt_audio_unverified">Firma app audio non verificata</string>
+<string name="gt_audio_connect">Apri l’app audio per collegarla</string>
+<string name="gt_no_track">Nessun brano selezionato</string>
 </resources>
