@@ -1,3 +1,8 @@
+## 0.5.11 — GT weather and radio reliability
+- Optional Open-Meteo forecast with explicit opt-in, coarse area, foreground-only polling and expiring in-memory data.
+- Reconnect verified media controllers after disconnect; preserve actual command availability.
+- Compact favorite app tiles and GT spacing, fixed dock unchanged. No new sensitive permissions or OSM migration.
+
 # Changelog
 
 ## 0.5.10 — Adaptive audio and offline speed limits (test)

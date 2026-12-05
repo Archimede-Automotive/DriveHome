@@ -130,4 +130,17 @@
 <string name="road_limit_import_failed">Archivio non valido, dati scaduti o spazio insufficiente. Archivio precedente conservato.</string>
 <string name="road_limit_import">Importa archivio limiti (.sqlite.gz)</string>
 <string name="road_limit_download">Scarica archivio ufficiale (browser)</string>
+ <string name="weather_enable">Attiva meteo online</string>
+ <string name="weather_disclosure">Consenti a DriveHome di inviare la zona approssimata (coordinate arrotondate a 0,1°) e indirizzo IP a Open-Meteo via HTTPS per il meteo. Solo con Home visibile e GPS già autorizzato in primo piano; nessuno storico posizione. Aggiornamento ogni 30 minuti. Gratuito per uso non commerciale; puoi disattivarlo nelle impostazioni.</string>
+ <string name="weather_settings_note">Open-Meteo · CC BY 4.0 · API gratuita per uso non commerciale. Usa il GPS già autorizzato in primo piano e invia coordinate approssimate e IP via HTTPS. Nessun aggiornamento in background. Dato scaduto dopo 60 minuti.</string>
+ <string name="weather_disabled">Tocca per attivare</string>
+ <string name="weather_needs_gps">GPS necessario</string>
+ <string name="weather_attribution">Open-Meteo · %1$s</string>
+ <string name="weather_clear">Sereno</string>
+ <string name="weather_partly">Poco nuvoloso</string>
+ <string name="weather_cloudy">Nuvoloso</string>
+ <string name="weather_fog">Nebbia</string>
+ <string name="weather_rain">Pioggia</string>
+ <string name="weather_snow">Neve</string>
+ <string name="weather_storm">Temporale</string>
 </resources>

@@ -40,3 +40,6 @@ Do not make the launcher dependent on an active navigation route. Options verifi
 
 ## 0.5.10 — Free offline speed limits
 Regional OSM archive generator and separate Releases data packages, one active archive at a time; pilot Nord-Ovest. Import via SAF, size-bounded staging and validation, atomic replacement. No new permission, network in launcher or routing engine. Require explicit numeric car limits, direction, fresh moving accurate GPS and two agreeing fixes; unknown roads and ambiguous junctions suppress sign; conditional, variable, lane-specific and unsupported limits suppressed. Data expiry 90 days. Real signs prevail. Measure actual package size and physical coverage before expansion. DriveMusic still requires its reviewed signer and release.
+
+## 0.5.11 — Weather and reliability
+Opt-in Open-Meteo non-commercial API, normal INTERNET permission, rounded 0.1° existing foreground GPS, HTTPS only, 30 min attempts, 60 min in-memory expiry, attribution, no background GPS/network or coordinate history. No request until consent. Media controller retry with peer verification; queue restoration requires DriveWave update. Compact favorites and gauge, fixed dock. Preserve OSM import and all existing data. Device QA pending.

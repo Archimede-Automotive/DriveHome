@@ -25,6 +25,9 @@ internal class DriveWaveSession(private val context:Context,private val peer:Aud
  private var future:ListenableFuture<MediaController>?=null
  private var controller:MediaController?=null
  private var active=false
+ private val handler=android.os.Handler(android.os.Looper.getMainLooper())
+ private val retry=Runnable { if(active && controller==null && future==null) connect() }
+ private fun retryConnection(){handler.removeCallbacks(retry);if(active)handler.postDelayed(retry,3000L)}
  var state by mutableStateOf(RadioState())
   private set
  private val playerListener=object:Player.Listener {
@@ -33,16 +36,23 @@ internal class DriveWaveSession(private val context:Context,private val peer:Aud
  fun start() {
   if(active) return
   active=true
+  connect()
+ }
+ private fun connect() {
   val verified=trusted()
   state=RadioState(verified=verified)
-  if(!verified) return
+  if(!verified || !active) return
   try {
    val token=SessionToken(context,ComponentName(pkg,peer.service))
    val pending=MediaController.Builder(context,token).setListener(object:MediaController.Listener {
     override fun onDisconnected(c:MediaController) {
      if(controller===c) {
+      c.removeListener(playerListener)
       controller=null
-      state=RadioState(verified=true)
+      future?.let{MediaController.releaseFuture(it)}
+      future=null
+      state=RadioState(verified=trusted())
+      retryConnection()
      }
     }
    }).buildAsync()
@@ -55,14 +65,18 @@ internal class DriveWaveSession(private val context:Context,private val peer:Aud
       c.addListener(playerListener)
       refresh()
      } else {
+      future=null
+      MediaController.releaseFuture(pending)
       state=RadioState(verified=trusted())
+      retryConnection()
      }
     }
    },ContextCompat.getMainExecutor(context))
-  } catch (_:Exception) { state=RadioState(verified=true) }
+  } catch (_:Exception) { future?.let{MediaController.releaseFuture(it)};future=null;state=RadioState(verified=trusted());retryConnection() }
  }
  fun close() {
   active=false
+  handler.removeCallbacks(retry)
   controller?.removeListener(playerListener)
   controller=null
   future?.let{MediaController.releaseFuture(it)}
@@ -102,6 +116,6 @@ internal class DriveWaveSession(private val context:Context,private val peer:Aud
   else if(state.canPlay) { if(c.playbackState==Player.STATE_IDLE) c.prepare(); c.play() }
  }
  fun stop() { val c=controller ?: return; if(state.canStop) { if(state.canPause)c.pause();c.stop() } }
- fun previous() { if(state.canPrevious)controller?.seekToPreviousMediaItem() }
- fun next() { if(state.canNext)controller?.seekToNextMediaItem() }
+ fun previous() { refresh();if(state.canPrevious)controller?.seekToPreviousMediaItem() }
+ fun next() { refresh();if(state.canNext)controller?.seekToNextMediaItem() }
 }

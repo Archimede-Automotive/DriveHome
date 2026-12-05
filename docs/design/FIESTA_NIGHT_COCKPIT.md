@@ -32,3 +32,6 @@ Approved clean portrait GT concept, no DriveHome/Fiesta header text, time/date r
 
 ## 0.5.9 refinement
 Refine approved GT visual language with layered graphite gradient, angular gauge, subtle accent on Navigate, dynamic gauge height and consistent favorite tiles. Keep DriveWave mini-player even when external apps open; Radio dock is direct. Actual Media3 isPlaying drives decorative playback pulse only, never audio capture. DriveMusic independent later, no placeholder. Preserve old source prefs, favorites and widget. No live weather/road limit until real source. Physical visual QA still needed.
+
+## 0.5.11 approved refinement
+Weather header shows actual temperature and conditions with Open-Meteo attribution and time, tap for consent/settings. Reduce gauge budget and vertical spacing for favorites, responsive 2–4 tile widths; fixed dock, GT palette and navigation unchanged. No fabricated weather or media state.

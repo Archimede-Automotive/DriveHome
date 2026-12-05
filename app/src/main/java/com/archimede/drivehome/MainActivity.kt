@@ -123,6 +123,9 @@ class MainActivity : ComponentActivity() {
   var vehicleInfo by remember { mutableStateOf(false) }
   var consent by remember { mutableIntStateOf(0) }
   var currentFix by remember { mutableStateOf<android.location.Location?>(null) }
+  var weatherEnabled by remember { mutableStateOf(prefs.getBoolean("weather_opt_in_v1",false)) }
+  var weatherConsent by remember { mutableStateOf(false) }
+  val weather = rememberCockpitWeather(weatherEnabled && gpsEnabled,page==0,currentFix)
   var solarDay by remember { mutableStateOf<SolarDay?>(null) }
   var solarMinute by remember { mutableLongStateOf(Long.MIN_VALUE) }
   val setGpsEnabled:(Boolean)->Unit={gpsEnabled=it;if(!it){solarDay=null;solarMinute=Long.MIN_VALUE;currentFix=null};prefs.edit().putBoolean("gps_enabled",it).apply()}
@@ -265,6 +268,10 @@ class MainActivity : ComponentActivity() {
     text={Text(stringResource(R.string.vehicle_unconnected))},
     confirmButton={TextButton(onClick={vehicleInfo=false;page=2}){Text(stringResource(R.string.settings))}},
     dismissButton={TextButton(onClick={vehicleInfo=false}){Text(stringResource(android.R.string.cancel))}})
+   if(weatherConsent) AlertDialog(onDismissRequest={weatherConsent=false},
+    title={Text(stringResource(R.string.gt_weather))},text={Text(stringResource(R.string.weather_disclosure))},
+    confirmButton={TextButton(onClick={weatherEnabled=true;prefs.edit().putBoolean("weather_opt_in_v1",true).apply();weatherConsent=false}){Text(stringResource(R.string.consent_enable))}},
+    dismissButton={TextButton(onClick={weatherConsent=false}){Text(stringResource(android.R.string.cancel))}})
    if(consent!=0) AlertDialog(
     onDismissRequest={consent=0},
     title={Text(stringResource(if(consent==2)R.string.gps_assisted else R.string.gps_google))},
@@ -279,10 +286,8 @@ class MainActivity : ComponentActivity() {
        drawPath(path,Color(0xFFBD2237).copy(alpha=0.55f),style=Stroke(width=1.dp.toPx()))
       }
       Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-       if(page==0)Column(Modifier.weight(1f)){
-        Text(stringResource(R.string.gt_weather),fontSize=14.sp,fontWeight=FontWeight.Medium,color=ink)
-        Text(stringResource(R.string.gt_weather_unavailable),style=MaterialTheme.typography.labelSmall,color=muted)
-       }else Spacer(Modifier.weight(1f))
+       if(page==0)WeatherHeader(weather,weatherEnabled,gpsEnabled,Modifier.weight(1f),ink,muted,{if(weatherEnabled)page=2 else weatherConsent=true})
+       else Spacer(Modifier.weight(1f))
        Column(horizontalAlignment=Alignment.End){
         Text(now.format(DateTimeFormatter.ofPattern("HH:mm")),fontSize=25.sp,fontWeight=FontWeight.SemiBold)
         if(page==0)Text(now.format(DateTimeFormatter.ofPattern("EEE, d MMM")),style=MaterialTheme.typography.labelSmall,color=muted,maxLines=1)
@@ -302,7 +307,7 @@ class MainActivity : ComponentActivity() {
         val minimum=DashboardLayoutPolicy.providerMinimum(widgetInfo?.minHeight?:0,widgetInfo?.minResizeHeight?:0,
          (widgetInfo?.resizeMode?:0) and android.appwidget.AppWidgetProviderInfo.RESIZE_VERTICAL !=0,density)
         val widgetHeight=CockpitLayoutPolicy.widgetHeight(maxHeight.value.toInt(),if(wide)maxWidth.value*0.60f else maxWidth.value,fontScale,minimum,widgets.heightDp,displayMedia,showFavoriteStrip,wide,autoWidgetSize).dp
-        val gaugeHeight=if(wide)140.dp else (maxHeight*0.31f).coerceIn(154.dp,250.dp)
+        val gaugeHeight=if(wide)140.dp else (maxHeight*0.27f).coerceIn(132.dp,220.dp)
         val searchBody:@Composable ()->Unit={
          HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null},gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision)
          val selected=navApps.firstOrNull{it.pkg==quickNavigator}
@@ -344,7 +349,7 @@ class MainActivity : ComponentActivity() {
           if(displayMedia)mediaBody()
           if(showFavoriteStrip)favoritesBody()
          }
-        }else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(if(homeWidget)8.dp else 12.dp)){
+        }else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(if(homeWidget)8.dp else 6.dp)){
          searchBody();if(homeWidget)mapBody()
          if(displayMedia)mediaBody()
          if(showFavoriteStrip)favoritesBody()
@@ -373,6 +378,10 @@ class MainActivity : ComponentActivity() {
         item { DashboardToggle(R.string.dashboard_media,homeMedia){homeMedia=it;prefs.edit().putBoolean("dashboard_media",it).apply()} }
         item { DashboardToggle(R.string.dashboard_actions,homeActions){homeActions=it;prefs.edit().putBoolean("dashboard_actions",it).apply()} }
         item { DashboardToggle(R.string.dashboard_favorites,homeFavorites){homeFavorites=it;prefs.edit().putBoolean("dashboard_favorites",it).apply()} }
+        item { HorizontalDivider() }
+        item { SectionTitle(R.string.gt_weather) }
+        item { DashboardToggle(R.string.weather_enable,weatherEnabled){if(it)weatherConsent=true else {weatherEnabled=false;prefs.edit().remove("weather_opt_in_v1").apply()}} }
+        item { Text(stringResource(R.string.weather_settings_note),color=muted,style=MaterialTheme.typography.bodySmall) }
         item { HorizontalDivider() }
         item { SectionTitle(R.string.widget_title) }
         item { DashboardToggle(R.string.gt_widget_visible,homeWidget){homeWidget=it;prefs.edit().putBoolean("dashboard_widget_visible",it).apply()} }
@@ -488,9 +497,9 @@ class MainActivity : ComponentActivity() {
  }
  @Composable private fun HomeFavoriteStrip(favorites:List<LaunchApp>,onAll:()->Unit){
   Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
-   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+   Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable(onClick=onAll).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
     Text(stringResource(R.string.gt_favorite_apps),fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f))
-    if(favorites.isNotEmpty())TextButton(onClick=onAll){Text(stringResource(R.string.gt_manage))}
+    Text(stringResource(R.string.gt_manage)+" ›",color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
    }
    if(favorites.isEmpty()){
     FiestaPanel(corner=12.dp){
@@ -500,12 +509,13 @@ class MainActivity : ComponentActivity() {
      }
     }
    }else BoxWithConstraints(Modifier.fillMaxWidth()){
-    val tileWidth=((maxWidth-18.dp)/4).coerceAtLeast(72.dp)
+    val columns=if(maxWidth>=350.dp)4 else if(maxWidth>=250.dp)3 else 2
+    val tileWidth=((maxWidth-6.dp*(columns-1))/columns).coerceAtLeast(64.dp)
     androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
      items(favorites,key={it.id}){app->
       FiestaPanel(Modifier.width(tileWidth),corner=12.dp){
-       Column(Modifier.fillMaxWidth().heightIn(min=84.dp).clickable{launch(app)}.padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-        AppIcon(app,Modifier.size(38.dp));Spacer(Modifier.height(6.dp))
+       Column(Modifier.fillMaxWidth().heightIn(min=72.dp).clickable{launch(app)}.padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+        AppIcon(app,Modifier.size(34.dp));Spacer(Modifier.height(4.dp))
         Text(app.label,style=MaterialTheme.typography.labelSmall,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center)
        }
       }

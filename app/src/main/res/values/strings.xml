@@ -130,4 +130,17 @@
 <string name="road_limit_import_failed">Invalid archive, expired data or insufficient storage. Previous archive retained.</string>
 <string name="road_limit_import">Import road-limit archive (.sqlite.gz)</string>
 <string name="road_limit_download">Download official archive (browser)</string>
+ <string name="weather_enable">Enable online weather</string>
+ <string name="weather_disclosure">Allow DriveHome to send your approximate area (coordinates rounded to 0.1°) and IP address to Open-Meteo via HTTPS for weather. Only while Home is visible, using existing foreground GPS permission; no location history. Refresh every 30 minutes. Free for non-commercial use; you can disable it anytime in Settings.</string>
+ <string name="weather_settings_note">Open-Meteo · CC BY 4.0 · Non-commercial free API. Uses existing foreground GPS and sends approximate coordinates and IP over HTTPS. No background updates. Last reading expires after 60 minutes.</string>
+ <string name="weather_disabled">Tap to enable</string>
+ <string name="weather_needs_gps">GPS required</string>
+ <string name="weather_attribution">Open-Meteo · %1$s</string>
+ <string name="weather_clear">Clear</string>
+ <string name="weather_partly">Partly cloudy</string>
+ <string name="weather_cloudy">Cloudy</string>
+ <string name="weather_fog">Fog</string>
+ <string name="weather_rain">Rain</string>
+ <string name="weather_snow">Snow</string>
+ <string name="weather_storm">Storm</string>
 </resources>
