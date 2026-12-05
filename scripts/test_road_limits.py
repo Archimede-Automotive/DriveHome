@@ -26,6 +26,11 @@ class RoadLimitsTest(unittest.TestCase):
         path="/europe/italy/nord-ovest-261204.osm.pbf"
         url="http://download.geofabrik.de"+path
         self.assertEqual(checked_url(url,"nord-ovest"),"https://download.geofabrik.de"+path)
+        nested="https://download.geofabrik.de/europe/italy/nord-ovest/nord-ovest-261204.osm.pbf"
+        self.assertEqual(checked_url(nested,"nord-ovest"),nested)
+        self.assertEqual(checked_url(nested+".md5","nord-ovest",True),nested+".md5")
+        italy="https://download.geofabrik.de/europe/italy/italy-latest.osm.pbf"
+        self.assertEqual(checked_url(italy,"italy"),italy)
         req=urllib.request.Request("https://download.geofabrik.de/europe/italy/nord-ovest-latest.osm.pbf")
         redirected=SecureRedirect("nord-ovest").redirect_request(req,None,302,"",{},url)
         self.assertEqual(redirected.full_url,"https://download.geofabrik.de"+path)

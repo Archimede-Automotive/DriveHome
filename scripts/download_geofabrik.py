@@ -24,8 +24,8 @@ def checked_url(url, region, checksum=False):
     if checksum:
         name += r"\.md5"
     if (p.scheme not in ("http", "https") or p.netloc != HOST or
-            p.query or p.fragment or not re.fullmatch(re.escape(directory) + name, p.path)):
-        raise ValueError("unexpected Geofabrik redirect or URL")
+            p.query or p.fragment or not re.fullmatch(re.escape(directory) + "(?:" + re.escape(region) + "/)?" + name, p.path)):
+        raise ValueError("unexpected Geofabrik redirect host/path: " + repr((p.hostname, p.path[:200])))
     return urllib.parse.urlunsplit(("https", HOST, p.path, "", ""))
 
 class SecureRedirect(urllib.request.HTTPRedirectHandler):
@@ -44,7 +44,7 @@ def request(url):
 
 def download(region, target):
     directory = "/europe/" if region == "italy" else "/europe/italy/"
-    url = checked_url("https://" + HOST + directory + region + "-latest.osm.pbf", region)
+    url = checked_url("https://" + HOST + directory + region + "/" + region + "-latest.osm.pbf", region)
     if target.exists():
         raise ValueError("target already exists")
     temp = target.with_name(target.name + ".part")

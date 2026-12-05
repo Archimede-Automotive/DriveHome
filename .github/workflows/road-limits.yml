@@ -17,8 +17,8 @@ jobs:
     if: >-
       ${{ github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' && github.event.before == '2f66db9d87245a8e6eb050d1b5e94596b3e9c5f6' &&
-      github.event.head_commit.message == 'fix: cockpit limit layout and HTTPS OSM archive download')) }}
+      (github.event_name == 'push' && github.event.before == 'b630b683b6039737dd8eb2a4726218b343907e27' &&
+      github.event.head_commit.message == 'fix: support Geofabrik November 2026 directory structure')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
