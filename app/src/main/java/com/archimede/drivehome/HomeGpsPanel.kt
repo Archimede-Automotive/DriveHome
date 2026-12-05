@@ -42,7 +42,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.roundToInt
 
 /** Foreground-only location session, independent of any map renderer. */
-@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,gaugeHeight:androidx.compose.ui.unit.Dp=154.dp) {
+@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,gaugeHeight:androidx.compose.ui.unit.Dp=154.dp,roadStore:RoadLimitStore?=null,roadEnabled:Boolean=false,roadRevision:Int=0) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentSolarFix by rememberUpdatedState(onSolarFix)
@@ -112,6 +112,25 @@ import kotlin.math.roundToInt
   }
  }
 
+ val confirmation=remember(roadStore,roadEnabled,gpsEnabled,showSpeed,roadRevision){LimitConfirmation()}
+ var limitReading by remember(confirmation){mutableStateOf<Pair<Long,Int>?>(null)}
+ LaunchedEffect(location,cachedFix,roadStore,roadEnabled,gpsEnabled,showSpeed,roadRevision){
+  limitReading=null
+  val l=location
+  if(l==null||cachedFix||!gpsEnabled||!showSpeed||!roadEnabled||roadStore==null||!l.hasSpeed()||!l.hasBearing()||!l.hasBearingAccuracy()||l.isFromMockProvider){
+   confirmation.reset();return@LaunchedEffect
+  }
+  val fix=LimitFix(l.latitude,l.longitude,l.accuracy,l.bearing,l.bearingAccuracyDegrees,l.speed,l.elapsedRealtimeNanos/1_000_000L)
+  val value=roadStore.lookup(fix)
+  val now=SystemClock.elapsedRealtime()
+  val agreed=confirmation.accept(value?.takeIf{RoadLimitPolicy.usable(fix,now)},fix.elapsedMs)
+  if(agreed!=null){
+   limitReading=fix.elapsedMs to agreed
+   kotlinx.coroutines.delay((RoadLimitPolicy.MAX_AGE_MS-(now-fix.elapsedMs)).coerceAtLeast(0L))
+   limitReading=null;confirmation.reset()
+  }
+ }
+ val roadLimit=limitReading?.takeIf{it.first==location?.elapsedRealtimeNanos?.div(1_000_000L)&&roadEnabled&&gpsEnabled&&showSpeed}?.second
  val speed=rememberGpsSpeed(location,gpsEnabled&&showSpeed)
  val fix=location
  val gpsText=if(fix!=null)stringResource(if(cachedFix)R.string.gps_cached_accuracy else R.string.gps_accuracy,fix.accuracy.roundToInt())else stringResource(status)
@@ -141,9 +160,20 @@ import kotlin.math.roundToInt
        drawPath(edge(true),accent,style=Stroke(3.dp.toPx(),cap=StrokeCap.Round))
       }
      }
-     Column(Modifier.padding(horizontal=52.dp,vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally){
-      Text(speed?.toString()?:"—",fontSize=speedFont,lineHeight=speedFont,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Bold,maxLines=1)
-      Text("km/h",fontSize=14.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+     if(roadLimit==null){
+      Column(Modifier.padding(horizontal=52.dp,vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally){
+       Text(speed?.toString()?:"—",fontSize=speedFont,lineHeight=speedFont,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Bold,maxLines=1)
+       Text("km/h",fontSize=14.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+     }else{
+      Row(Modifier.fillMaxWidth().padding(horizontal=32.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+       val limitFont=if(maxWidth>=340.dp)80.sp else 58.sp
+       Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){
+        Text(speed?.toString()?:"—",fontSize=limitFont,lineHeight=limitFont,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Bold,maxLines=1,color=if(speed!=null&&speed>roadLimit)accent else MaterialTheme.colorScheme.onSurface)
+        Text("km/h",fontSize=14.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+       }
+       RoadLimitSign(roadLimit)
+      }
      }
     }
     Canvas(Modifier.fillMaxWidth(.56f).height(5.dp)){
@@ -151,6 +181,7 @@ import kotlin.math.roundToInt
      if(speed!=null&&animated>0f)drawLine(accent,Offset(0f,size.height/2),Offset(size.width*animated,size.height/2),strokeWidth=size.height,cap=StrokeCap.Round)
     }
    }
+   if(roadLimit!=null)Text("© OpenStreetMap contributors",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
    Spacer(Modifier.height(8.dp))
    Text(gpsText,style=MaterialTheme.typography.labelMedium,color=if(fix!=null)Color(0xFF53B97B)else MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
    Spacer(Modifier.height(4.dp))

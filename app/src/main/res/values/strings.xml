@@ -119,4 +119,15 @@
 <string name="gt_audio_unverified">Media app signature not verified</string>
 <string name="gt_audio_connect">Open the audio app to connect</string>
 <string name="gt_no_track">No track selected</string>
+<string name="road_limit_title">Offline road speed limits</string>
+<string name="road_limit_enable">Show mapped speed limit</string>
+<string name="road_limit_value">Mapped speed limit: %1$d km/h</string>
+<string name="road_limit_explanation">Free offline OSM data. Import one regional archive from official DriveHome releases. The sign appears only with reliable moving GPS and unambiguous explicit limits. Actual road signs always take precedence. No GPS data sent. Keep Settings open during import.</string>
+<string name="road_limit_dataset">Archive: %1$s · data %2$s</string>
+<string name="road_limit_no_data">No road-limit archive installed</string>
+<string name="road_limit_expired">Archive out of date: update it</string>
+<string name="road_limit_importing">Verifying and importing…</string>
+<string name="road_limit_import_failed">Invalid archive, expired data or insufficient storage. Previous archive retained.</string>
+<string name="road_limit_import">Import road-limit archive (.sqlite.gz)</string>
+<string name="road_limit_download">Download official archive (browser)</string>
 </resources>

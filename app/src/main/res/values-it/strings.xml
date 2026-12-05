@@ -119,4 +119,15 @@
 <string name="gt_audio_unverified">Firma app audio non verificata</string>
 <string name="gt_audio_connect">Apri l’app audio per collegarla</string>
 <string name="gt_no_track">Nessun brano selezionato</string>
+<string name="road_limit_title">Limiti stradali offline</string>
+<string name="road_limit_enable">Mostra limite stradale</string>
+<string name="road_limit_value">Limite cartografico: %1$d km/h</string>
+<string name="road_limit_explanation">Dati OSM gratuiti offline. Importa un archivio regionale dalle release ufficiali DriveHome. Il segnale compare solo con GPS in movimento affidabile e limiti espliciti non ambigui. La segnaletica reale prevale. Nessun invio del GPS. Mantieni aperte le impostazioni durante l’importazione.</string>
+<string name="road_limit_dataset">Archivio: %1$s · dati %2$s</string>
+<string name="road_limit_no_data">Nessun archivio limiti installato</string>
+<string name="road_limit_expired">Archivio scaduto: aggiornalo</string>
+<string name="road_limit_importing">Verifica e importazione…</string>
+<string name="road_limit_import_failed">Archivio non valido, dati scaduti o spazio insufficiente. Archivio precedente conservato.</string>
+<string name="road_limit_import">Importa archivio limiti (.sqlite.gz)</string>
+<string name="road_limit_download">Scarica archivio ufficiale (browser)</string>
 </resources>

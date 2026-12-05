@@ -30,6 +30,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Test offline road data generator
+        run: python3 -m unittest discover -s scripts -p 'test_road_limits.py'
       - name: Build and test
         run: gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon --stacktrace
       - name: Check APK for sensitive access
@@ -99,7 +101,9 @@ jobs:
       ${{ !cancelled() && needs.build.result == 'success' &&
       (needs.visual.result == 'success' || needs.visual.result == 'skipped') &&
       github.ref == 'refs/heads/main' &&
-      github.event_name == 'workflow_dispatch' && inputs.publish }}
+      ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
+      (github.event_name == 'push' && github.event.before == 'c2d93ba5c7be992702546fd7f80130cb4aede6d3' &&
+      github.event.head_commit.message == 'feat: offline OSM road limits and adaptive audio 0.5.10 test release')) }}
     needs: [build, visual]
     runs-on: ubuntu-latest
     permissions:

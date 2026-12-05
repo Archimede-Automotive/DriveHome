@@ -116,6 +116,9 @@ class MainActivity : ComponentActivity() {
   var homeActions by remember { mutableStateOf(prefs.getBoolean("dashboard_actions",true)) }
   var homeFavorites by remember { mutableStateOf(prefs.getBoolean("dashboard_favorites",true)) }
   var showSpeed by remember { mutableStateOf(prefs.getBoolean("home_speed",true)) }
+  var showRoadLimit by remember { mutableStateOf(prefs.getBoolean("road_limit_enabled",true)) }
+  val roadLimitStore=remember{RoadLimitStore(this@MainActivity)}
+  var roadLimitRevision by remember{mutableIntStateOf(0)}
   var quickNavigator by remember { mutableStateOf(prefs.getString("quick_navigator","drivehome").orEmpty()) }
   var vehicleInfo by remember { mutableStateOf(false) }
   var consent by remember { mutableIntStateOf(0) }
@@ -301,7 +304,7 @@ class MainActivity : ComponentActivity() {
         val widgetHeight=CockpitLayoutPolicy.widgetHeight(maxHeight.value.toInt(),if(wide)maxWidth.value*0.60f else maxWidth.value,fontScale,minimum,widgets.heightDp,displayMedia,showFavoriteStrip,wide,autoWidgetSize).dp
         val gaugeHeight=if(wide)140.dp else (maxHeight*0.31f).coerceIn(154.dp,250.dp)
         val searchBody:@Composable ()->Unit={
-         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null},gaugeHeight=gaugeHeight)
+         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null},gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision)
          val selected=navApps.firstOrNull{it.pkg==quickNavigator}
          FiestaPanel(corner=16.dp,emphasized=true){
           Row(Modifier.fillMaxWidth().heightIn(min=78.dp).clickable(role=Role.Button,onClick={navigate("")}).padding(12.dp),
@@ -386,6 +389,8 @@ class MainActivity : ComponentActivity() {
         item { SectionTitle(R.string.home_instruments) }
         item { Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.show_speed),modifier=Modifier.weight(1f));Switch(checked=showSpeed,onCheckedChange={showSpeed=it;prefs.edit().putBoolean("home_speed",it).apply()})} }
         item { Text(stringResource(R.string.instrument_disclosure),color=muted,style=MaterialTheme.typography.bodySmall) }
+        item { SectionTitle(R.string.road_limit_title) }
+        item { RoadLimitSettings(roadLimitStore,showRoadLimit,{showRoadLimit=it;prefs.edit().putBoolean("road_limit_enabled",it).apply()},{roadLimitRevision++}) }
         item { Text(stringResource(R.string.theme),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,modifier=Modifier.padding(vertical=8.dp)) }
         items(ThemeMode.entries.toList()) { option ->
          Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(12.dp)) {

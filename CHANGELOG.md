@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.10 — Adaptive audio and offline speed limits (test)
+- Authenticated adaptive media source UI; DriveMusic remains disabled until its released signer is known. No TamalutRadio integration.
+- Optional offline OSM road-limit archive, local import and directional conservative matching, map speed sign only on recent confirmed fixes; hide when stopped, uncertain, missing or expired. No paid API, new permission or background GPS.
+
 ## 0.5.9 — GT refinement and dedicated radio
 - Restore the verified DriveWave mini-player regardless of external app launches; Radio dock opens DriveWave. External apps remain in drawer/favorites; old source preferences retained but inactive.
 - Playback activity animation only for actual isPlaying, not a spectrum or EQ. Refined GT geometry/background, prominent navigation, horizontally scrollable favorite app tiles and adaptive gauge height. No new permissions or DriveMusic placeholder controls.
