@@ -2,7 +2,7 @@ name: Offline OSM road limits
 on:
   push:
     branches: [main]
-    paths: ['scripts/build_road_limits.py', '.github/workflows/road-limits.yml']
+    paths: ['scripts/build_road_limits.py', 'scripts/download_geofabrik.py', 'scripts/test_road_limits.py', '.github/workflows/road-limits.yml']
   workflow_dispatch:
     inputs:
       region:
@@ -17,8 +17,8 @@ jobs:
     if: >-
       ${{ github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' && github.event.before == '128da2c4176b6c745335a7798bd49ff4762ef695' &&
-      github.event.head_commit.message == 'ci: fix offline road archive workflow expression')) }}
+      (github.event_name == 'push' && github.event.before == '2f66db9d87245a8e6eb050d1b5e94596b3e9c5f6' &&
+      github.event.head_commit.message == 'fix: cockpit limit layout and HTTPS OSM archive download')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -38,17 +38,8 @@ jobs:
           REGION: ${{ inputs.region || 'nord-ovest' }}
         run: |
           set -euo pipefail
-          case "$REGION" in
-            nord-ovest|nord-est|centro|sud|isole) url="https://download.geofabrik.de/europe/italy/$REGION-latest.osm.pbf";;
-            italy) url="https://download.geofabrik.de/europe/italy-latest.osm.pbf";;
-            *) exit 1;;
-          esac
           mkdir -p road-data
-          curl --fail --location --retry 3 --proto '=https' "$url" -o source.osm.pbf
-          curl --fail --location --retry 3 --proto '=https' "$url.md5" -o source.md5
-          expected=$(awk 'NR==1 {print $1}' source.md5)
-          [[ "$expected" =~ ^[0-9a-fA-F]{32}$ ]]
-          echo "$expected  source.osm.pbf" | md5sum -c -
+          url=$(python scripts/download_geofabrik.py "$REGION" source.osm.pbf)
           python scripts/build_road_limits.py source.osm.pbf "$REGION" "road-data/DriveHome-limits-$REGION.sqlite.gz" | tee "$RUNNER_TEMP/road-limits-summary.txt"
           cd road-data
           sha256sum *.sqlite.gz > SHA256SUMS.txt

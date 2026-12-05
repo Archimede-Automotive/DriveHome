@@ -1,5 +1,7 @@
 import unittest
 from build_road_limits import numeric,limits,cells
+from download_geofabrik import checked_url,SecureRedirect
+import urllib.request
 class RoadLimitsTest(unittest.TestCase):
     def test_numeric(self):
         self.assertEqual(numeric("50"),50)
@@ -20,5 +22,16 @@ class RoadLimitsTest(unittest.TestCase):
         self.assertEqual({(x[0],x[1]) for x in r},{(8999,1800),(9000,1800)})
         self.assertTrue(all(x[-2:]==(50,70) for x in r))
         self.assertEqual(list(cells(0,0,0,0,0,0)),[])
+    def test_https_redirect(self):
+        path="/europe/italy/nord-ovest-261204.osm.pbf"
+        url="http://download.geofabrik.de"+path
+        self.assertEqual(checked_url(url,"nord-ovest"),"https://download.geofabrik.de"+path)
+        req=urllib.request.Request("https://download.geofabrik.de/europe/italy/nord-ovest-latest.osm.pbf")
+        redirected=SecureRedirect("nord-ovest").redirect_request(req,None,302,"",{},url)
+        self.assertEqual(redirected.full_url,"https://download.geofabrik.de"+path)
+        self.assertEqual(checked_url(url+".md5","nord-ovest",True),"https://download.geofabrik.de"+path+".md5")
+        for bad in ("http://example.org"+path,"https://download.geofabrik.de@evil.org"+path,"https://download.geofabrik.de"+path+"?x=1","https://download.geofabrik.de/europe/italy/sud-latest.osm.pbf"):
+            with self.assertRaises(ValueError):
+                checked_url(bad,"nord-ovest")
 if __name__=="__main__":
     unittest.main()

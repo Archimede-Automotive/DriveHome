@@ -102,8 +102,8 @@ jobs:
       (needs.visual.result == 'success' || needs.visual.result == 'skipped') &&
       github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
-      (github.event_name == 'push' && github.event.before == 'c2d93ba5c7be992702546fd7f80130cb4aede6d3' &&
-      github.event.head_commit.message == 'feat: offline OSM road limits and adaptive audio 0.5.10 test release')) }}
+      (github.event_name == 'push' && github.event.before == '2f66db9d87245a8e6eb050d1b5e94596b3e9c5f6' &&
+      github.event.head_commit.message == 'fix: cockpit limit layout and HTTPS OSM archive download')) }}
     needs: [build, visual]
     runs-on: ubuntu-latest
     permissions:

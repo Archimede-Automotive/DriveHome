@@ -136,6 +136,7 @@ import kotlin.math.roundToInt
  val gpsText=if(fix!=null)stringResource(if(cachedFix)R.string.gps_cached_accuracy else R.string.gps_accuracy,fix.accuracy.roundToInt())else stringResource(status)
  BoxWithConstraints(Modifier.fillMaxWidth()){
   val speedFont=if(maxWidth>=340.dp)96.sp else 76.sp
+  val limitFont=if(maxWidth>=340.dp)80.sp else 58.sp
   val accent=MaterialTheme.colorScheme.primary
   val outline=MaterialTheme.colorScheme.outline
   val track=MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=0.25f)
@@ -167,7 +168,6 @@ import kotlin.math.roundToInt
       }
      }else{
       Row(Modifier.fillMaxWidth().padding(horizontal=32.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-       val limitFont=if(maxWidth>=340.dp)80.sp else 58.sp
        Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){
         Text(speed?.toString()?:"—",fontSize=limitFont,lineHeight=limitFont,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Bold,maxLines=1,color=if(speed!=null&&speed>roadLimit)accent else MaterialTheme.colorScheme.onSurface)
         Text("km/h",fontSize=14.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
