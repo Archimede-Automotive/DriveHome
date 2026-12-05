@@ -102,8 +102,8 @@ jobs:
       (needs.visual.result == 'success' || needs.visual.result == 'skipped') &&
       github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
-      (github.event_name == 'push' && github.event.before == '2f66db9d87245a8e6eb050d1b5e94596b3e9c5f6' &&
-      github.event.head_commit.message == 'fix: cockpit limit layout and HTTPS OSM archive download')) }}
+      (github.event_name == 'push' && github.event.before == 'ca7e83002bbc41701649d38db826b0c24aebc246' &&
+      github.event.head_commit.message == 'ci: publish verified DriveHome 0.5.10 from current main')) }}
     needs: [build, visual]
     runs-on: ubuntu-latest
     permissions:
@@ -148,5 +148,11 @@ jobs:
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             echo "Version already published; increment versionName and versionCode for a new release."
             exit 0
+          fi
+          # GITHUB_TOKEN cannot create a tag on an older commit whose workflow files differ from main.
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)
+          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+            echo "::error::main advanced after this build; publish a verified build of the current main instead."
+            exit 1
           fi
           gh release create "v$VERSION" "DriveHome-$VERSION-test.apk" --target "$GITHUB_SHA" --title "DriveHome $VERSION – Test" --notes "Signed test build. Mandatory build and security checks passed. Physical-device visual and functional validation pending." --prerelease
