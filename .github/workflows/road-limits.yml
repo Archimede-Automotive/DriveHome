@@ -14,7 +14,11 @@ permissions:
   contents: read
 jobs:
   data:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == 'c2d93ba5c7be992702546fd7f80130cb4aede6d3' && github.event.head_commit.message == 'feat: offline OSM road limits and adaptive audio 0.5.10 test release'))
+    if: >-
+      ${{ github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.event.before == '128da2c4176b6c745335a7798bd49ff4762ef695' &&
+      github.event.head_commit.message == 'ci: fix offline road archive workflow expression')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
