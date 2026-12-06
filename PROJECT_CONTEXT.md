@@ -544,5 +544,7 @@ DriveHome single module app, SharedPreferences per tema, preferiti, app nascoste
 
 - 06/12/2026 — utente «Ok» alla direzione Universal Media Player. Accordo sulla direzione di prodotto, non autorizzazione a permessi sensibili né conferma esplicita di fine collaudo. Conservare obiettivo per prossima revisione, verificare compatibilità reale delle sessioni pubbliche e fallback per sorgenti esterne; nessuna modifica applicativa, permesso, firma o build. Collaudo 0.5.12 aperto.
 
+- 06/12/2026 — utente conferma con «Ok» la direzione Universal Media Player. Approvazione dell'obiettivo di prodotto, non autorizzazione a permessi sensibili, listener notifiche o accessi privilegiati. Da valutare compatibilità reale delle sorgenti e fallback esplicito, senza promettere universalità. Collaudo 0.5.12 resta aperto; nessuna modifica applicativa, firma, permesso o build.
+
 ## Prompt da incollare in nuova chat
 Leggi integralmente il file PROJECT_CONTEXT.md del branch project-context nel repository privato archimede-projects/DriveHome su GitHub: https://github.com/archimede-projects/DriveHome/blob/project-context/PROJECT_CONTEXT.md . È il registro canonico del progetto. Segui il protocollo, verifica lo stato reale, riprendi dall'ultima attività e aggiorna lo stesso file prima di ogni risposta finale, anche per scambi informativi. Non introdurre permessi sensibili senza mia approvazione specifica. Usa GitHub Releases per gli APK, mai chiedermi di scaricare Artifacts.
