@@ -143,4 +143,15 @@
  <string name="weather_rain">Pioggia</string>
  <string name="weather_snow">Neve</string>
  <string name="weather_storm">Temporale</string>
+ <string name="weather_near">Zona %1$s</string>
+ <string name="weather_wait_gps">In attesa del GPS…</string>
+ <string name="weather_loading">Aggiornamento meteo…</string>
+ <string name="weather_network_error">Errore connessione · nuovo tentativo</string>
+ <string name="weather_service_error">Errore servizio meteo · nuovo tentativo</string>
+ <string name="weather_town_credit">Zona stimata offline: dati ISTAT / GeoNames (CC BY 4.0), tramite Italian Cities v2. Non indica il confine comunale.</string>
+ <string name="fm_radio">Radio FM</string>
+ <string name="fm_external">App esterna</string>
+ <string name="fm_choose">Scegli app Radio FM originale</string>
+ <string name="fm_note">Seleziona l’app radio originale installata sull’autoradio. Apertura esplicita; nessun controllo del tuner o dato stazione in DriveHome per ora. Ricezione subordinata a hardware e antenna.</string>
+ <string name="fm_remove">Rimuovi scorciatoia radio</string>
 </resources>

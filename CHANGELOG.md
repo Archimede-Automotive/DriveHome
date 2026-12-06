@@ -202,3 +202,8 @@
 - Navigation-first dashboard, app drawer, favorites, theme settings and DriveWave shortcut.
 - Android build workflow and theme unit tests.
 - Initial implementation; hardware validation and stable release signing pending.
+
+## 0.5.12 — Adaptive GT and OEM radio preparation
+- Adaptive visible-panel layout, fixed dock.
+- Weather status and backoff, condition icons, local approximate town label (ISTAT/GeoNames CC BY 4.0).
+- Configurable original FM app shortcut; no tuner integration or new permissions. CANBUS hardware validation checklist.

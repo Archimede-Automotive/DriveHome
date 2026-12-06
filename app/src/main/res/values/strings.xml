@@ -143,4 +143,15 @@
  <string name="weather_rain">Rain</string>
  <string name="weather_snow">Snow</string>
  <string name="weather_storm">Storm</string>
+ <string name="weather_near">Near %1$s</string>
+ <string name="weather_wait_gps">Waiting for GPS…</string>
+ <string name="weather_loading">Updating weather…</string>
+ <string name="weather_network_error">Connection error · retrying</string>
+ <string name="weather_service_error">Weather service error · retrying</string>
+ <string name="weather_town_credit">Approximate town: offline ISTAT / GeoNames data (CC BY 4.0), via Italian Cities v2. Not municipal boundaries.</string>
+ <string name="fm_radio">FM radio</string>
+ <string name="fm_external">External app</string>
+ <string name="fm_choose">Choose original FM radio app</string>
+ <string name="fm_note">Select the factory radio app installed on your head unit. Opens it explicitly; no tuner control or station data in DriveHome yet. Reception depends on hardware and antenna.</string>
+ <string name="fm_remove">Remove radio shortcut</string>
 </resources>

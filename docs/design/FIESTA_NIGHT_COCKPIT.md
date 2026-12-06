@@ -35,3 +35,6 @@ Refine approved GT visual language with layered graphite gradient, angular gauge
 
 ## 0.5.11 approved refinement
 Weather header shows actual temperature and conditions with Open-Meteo attribution and time, tap for consent/settings. Reduce gauge budget and vertical spacing for favorites, responsive 2–4 tile widths; fixed dock, GT palette and navigation unchanged. No fabricated weather or media state.
+
+## 0.5.12 approved refinement
+Weather condition vectors, nearest area label and diagnostic states. Adapt gauge height to visible media/favorites/widget and available space, center remaining content if it fits, scroll otherwise; dock remains fixed. Optional FM external launch in existing audio selector, no fake radio state. Preserve GT palette and navigation.

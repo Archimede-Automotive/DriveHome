@@ -5,3 +5,6 @@ Independent app, stable signing identity established at its release; Media3 sess
 
 ## 0.5.10 development — adaptive audio
 Shared controller for verified peers, one/none/both layout policy, chooser via mini-player name or dock only for multiple verified peers, actual isPlaying state takes priority over paused source. Opening a peer never sends Play. DriveMusic remains fail-closed until a released signer and reciprocal service contract are verified. No integration with TamalutRadio. Package visibility only, no new permission. This is preparation, not a released two-player integration.
+
+## 0.5.12 OEM radio shortcut
+User explicitly selects installed launchable activity in Settings, excluding known ecosystem radio/music peers and TamalutRadio. FM enters the audio chooser only while configured app is present; no external playback detection, frequency, metadata or transport claims. Existing verified Media3 peers remain unchanged. No MCU/CAN access or new permission. See hardware-qs8.md.

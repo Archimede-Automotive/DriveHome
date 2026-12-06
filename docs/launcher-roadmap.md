@@ -43,3 +43,6 @@ Regional OSM archive generator and separate Releases data packages, one active a
 
 ## 0.5.11 — Weather and reliability
 Opt-in Open-Meteo non-commercial API, normal INTERNET permission, rounded 0.1° existing foreground GPS, HTTPS only, 30 min attempts, 60 min in-memory expiry, attribution, no background GPS/network or coordinate history. No request until consent. Media controller retry with peer verification; queue restoration requires DriveWave update. Compact favorites and gauge, fixed dock. Preserve OSM import and all existing data. Device QA pending.
+
+## 0.5.12 — Adaptive GT and hardware preparation
+Weather retries 1/2/4/8/15 minutes after failure, 30 min after success, foreground consent unchanged. Nearest Italian town label from bundled offline ISTAT/GeoNames CC BY 4.0 subset, no extra location request; approximate area only. Weather icons and failure statuses. Adaptive gauge size uses visible panels and viewport; scroll and fixed dock preserved. Optional user-selected original FM launch activity in existing audio chooser, not tuner/metadata control; no new permissions. See docs/hardware-qs8.md for parked read-only validation. Trip and live vehicle telemetry deferred until validated. Device QA pending.

@@ -12,6 +12,8 @@ internal object WeatherPolicy {
   return Area((lat*10).roundToInt()/10.0,(lon*10).roundToInt()/10.0)
  }
  fun due(now:Long,last:Long?)=last==null||now-last>=REFRESH_MS
+ fun retryDelay(failures:Int):Long=if(failures<=0)REFRESH_MS else (60_000L*(1L shl (failures-1).coerceIn(0,4))).coerceAtMost(15*60_000L)
+ fun ready(now:Long,last:Long?,failures:Int)=last==null||now-last>=retryDelay(failures)
  fun fresh(now:Long,received:Long)=now-received in 0L..EXPIRY_MS
  fun validTemperature(value:Double)=value.isFinite()&&value in -90.0..65.0
  fun category(code:Int)=when(code){

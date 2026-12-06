@@ -2,6 +2,15 @@ package com.archimede.drivehome
 
 /** Automatic fill or explicit widget height; provider minimum always respected. */
 internal object CockpitLayoutPolicy {
+ /** Allocate the visible dashboard, not hidden panels. Keep scroll as the small-screen fallback. */
+ fun gaugeHeight(height:Int,media:Boolean,favorites:Boolean,widget:Boolean,wide:Boolean,fontScale:Float):Int {
+  val h=height.coerceAtLeast(0)
+  if(wide)return (h*0.40f).toInt().coerceIn(132,240)
+  val scale=fontScale.coerceIn(1f,2f)
+  val reserved=((230+(if(media)112 else 0)+(if(favorites)130 else 0)+(if(widget)190 else 0))*scale).toInt()
+  return (h-reserved).coerceIn(132,340)
+ }
+
  fun widgetHeight(height:Int,width:Float,fontScale:Float,minWidget:Int,preferred:Int,media:Boolean,favorites:Boolean,wide:Boolean,automatic:Boolean):Int{
   val floor=minWidget.coerceIn(160,800)
   val manual=maxOf(floor,preferred.coerceIn(160,400))

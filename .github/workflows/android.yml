@@ -102,8 +102,8 @@ jobs:
       (needs.visual.result == 'success' || needs.visual.result == 'skipped') &&
       github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
-      (github.event_name == 'push' && github.event.before == 'fae202f40487b732dd27878e5b507011b2892a61' &&
-      github.event.head_commit.message == 'feat: DriveHome 0.5.11 consented weather and cockpit refinements')) }}
+      (github.event_name == 'push' && github.event.before == '4ea3a447671bbe72a13db8621cab037f305afe9c' &&
+      github.event.head_commit.message == 'feat: DriveHome 0.5.12 adaptive GT weather and OEM radio shortcut')) }}
     needs: [build, visual]
     runs-on: ubuntu-latest
     permissions:
