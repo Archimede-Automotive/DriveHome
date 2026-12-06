@@ -19,15 +19,23 @@ data class RadioState(
  val playing:Boolean=false,val canPlay:Boolean=false,val canPause:Boolean=false,
  val canStop:Boolean=false,val canPrevious:Boolean=false,val canNext:Boolean=false,val audible:Boolean=false
 )
-internal class DriveWaveSession(private val context:Context,private val peer:AudioPeer=AudioPeer.WAVE) {
- private val pkg=peer.pkg
- private fun trusted()=peer.signer?.let{hasExactSigner(context,pkg,it)}==true
+internal class DriveWaveSession(
+ private val context:Context,
+ private val peer:AudioPeer?=AudioPeer.WAVE,
+ private val externalComponent:ComponentName?=null,
+ private val externalSigner:String?=null
+) {
+ private val external=peer==null
+ private val component=if(peer!=null)ComponentName(peer.pkg,peer.service) else requireNotNull(externalComponent)
+ private val pkg=component.packageName
+ private fun trusted()=(if(peer!=null)peer.signer else externalSigner)?.let{hasExactSigner(context,pkg,it)}==true
  private var future:ListenableFuture<MediaController>?=null
  private var controller:MediaController?=null
  private var active=false
  private val handler=android.os.Handler(android.os.Looper.getMainLooper())
  private val retry=Runnable { if(active && controller==null && future==null) connect() }
- private fun retryConnection(){handler.removeCallbacks(retry);if(active)handler.postDelayed(retry,3000L)}
+ private var failures=0
+ private fun retryConnection(){handler.removeCallbacks(retry);failures++;if(active&&(!external||failures<=3))handler.postDelayed(retry,if(external)30_000L else 3000L)}
  var state by mutableStateOf(RadioState())
   private set
  private val playerListener=object:Player.Listener {
@@ -36,6 +44,7 @@ internal class DriveWaveSession(private val context:Context,private val peer:Aud
  fun start() {
   if(active) return
   active=true
+  failures=0
   connect()
  }
  private fun connect() {
@@ -43,7 +52,7 @@ internal class DriveWaveSession(private val context:Context,private val peer:Aud
   state=RadioState(verified=verified)
   if(!verified || !active) return
   try {
-   val token=SessionToken(context,ComponentName(pkg,peer.service))
+   val token=SessionToken(context,component)
    val pending=MediaController.Builder(context,token).setListener(object:MediaController.Listener {
     override fun onDisconnected(c:MediaController) {
      if(controller===c) {
@@ -62,6 +71,7 @@ internal class DriveWaveSession(private val context:Context,private val peer:Aud
      val c=runCatching{pending.get()}.getOrNull()
      if(c!=null && trusted()) {
       controller=c
+      failures=0
       c.addListener(playerListener)
       refresh()
      } else {
@@ -82,12 +92,14 @@ internal class DriveWaveSession(private val context:Context,private val peer:Aud
   future?.let{MediaController.releaseFuture(it)}
   future=null
   state=RadioState()
+  lastArtwork=null;lastBitmap=null
  }
  private var lastArtwork:ByteArray?=null
  private var lastBitmap:Bitmap?=null
  private fun refresh() {
   val c=controller ?: return
-  val metadata=c.mediaMetadata
+  if(!trusted()){close();return}
+  val metadata=if(c.isCommandAvailable(Player.COMMAND_GET_METADATA))c.mediaMetadata else androidx.media3.common.MediaMetadata.EMPTY
   val bytes=metadata.artworkData
   if(!java.util.Arrays.equals(lastArtwork,bytes)) {
    lastArtwork=bytes
@@ -101,21 +113,24 @@ internal class DriveWaveSession(private val context:Context,private val peer:Aud
   }
   val title=(metadata.title ?: metadata.displayTitle)?.toString()?.takeIf{it.isNotBlank()}
   val subtitle=(metadata.artist ?: metadata.subtitle)?.toString()?.takeIf{it.isNotBlank() && it!=title}
-  val hasItem=c.currentMediaItem!=null
-  val playPause=c.isCommandAvailable(Player.COMMAND_PLAY_PAUSE) && hasItem
+  val hasItem=c.isCommandAvailable(Player.COMMAND_GET_CURRENT_MEDIA_ITEM)&&c.currentMediaItem!=null
+  val playPause=c.isCommandAvailable(Player.COMMAND_PLAY_PAUSE) && (hasItem||(external&&(title!=null||c.isPlaying)))
+  val previous=c.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)&&(if(external) !c.isCommandAvailable(Player.COMMAND_GET_TIMELINE)||c.hasPreviousMediaItem() else c.hasPreviousMediaItem())
+  val next=c.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)&&(if(external) !c.isCommandAvailable(Player.COMMAND_GET_TIMELINE)||c.hasNextMediaItem() else c.hasNextMediaItem())
   state=RadioState(verified=true,connected=true,title=title,subtitle=subtitle,artwork=lastBitmap,
    playing=c.playWhenReady && c.playbackState!=Player.STATE_IDLE && c.playbackState!=Player.STATE_ENDED,
-   canPlay=playPause && (c.playbackState!=Player.STATE_IDLE || c.isCommandAvailable(Player.COMMAND_PREPARE)),canPause=playPause,
+   canPlay=playPause && (external||c.playbackState!=Player.STATE_IDLE || c.isCommandAvailable(Player.COMMAND_PREPARE)),canPause=playPause,
    canStop=hasItem && c.isCommandAvailable(Player.COMMAND_STOP),
-   canPrevious=c.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM) && c.hasPreviousMediaItem(),
-   canNext=c.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM) && c.hasNextMediaItem(),audible=c.isPlaying)
+   canPrevious=previous||(external&&c.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS)),
+   canNext=next||(external&&c.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT)),audible=c.isPlaying)
  }
  fun toggle() {
+  refresh()
   val c=controller ?: return
   if(state.playing && state.canPause) c.pause()
-  else if(state.canPlay) { if(c.playbackState==Player.STATE_IDLE) c.prepare(); c.play() }
+  else if(state.canPlay) { if(!external&&c.playbackState==Player.STATE_IDLE&&c.isCommandAvailable(Player.COMMAND_PREPARE)) c.prepare(); c.play() }
  }
- fun stop() { val c=controller ?: return; if(state.canStop) { if(state.canPause)c.pause();c.stop() } }
- fun previous() { refresh();if(state.canPrevious)controller?.seekToPreviousMediaItem() }
- fun next() { refresh();if(state.canNext)controller?.seekToNextMediaItem() }
+ fun stop() { refresh();val c=controller ?: return; if(state.canStop) { if(state.canPause)c.pause();c.stop() } }
+ fun previous() { refresh();val c=controller?:return;if(state.canPrevious){if(c.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)&&(!c.isCommandAvailable(Player.COMMAND_GET_TIMELINE)||c.hasPreviousMediaItem()))c.seekToPreviousMediaItem() else if(external&&c.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS))c.seekToPrevious()} }
+ fun next() { refresh();val c=controller?:return;if(state.canNext){if(c.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)&&(!c.isCommandAvailable(Player.COMMAND_GET_TIMELINE)||c.hasNextMediaItem()))c.seekToNextMediaItem() else if(external&&c.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT))c.seekToNext()} }
 }

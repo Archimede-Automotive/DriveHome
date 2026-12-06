@@ -32,7 +32,7 @@
 
 <string name="dashboard_layout_title">Home layout</string>
 <string name="dashboard_layout_description">Choose visible panels. The central widget fills available space; short windows scroll.</string>
-<string name="dashboard_media">DriveWave mini-player</string>
+<string name="dashboard_media">Audio mini-player</string>
 <string name="dashboard_actions">Quick actions</string>
 <string name="dashboard_favorites">Favorite apps strip</string>
 <string name="dashboard_radio_missing">DriveWave not installed</string>
@@ -154,4 +154,8 @@
  <string name="fm_choose">Choose original FM radio app</string>
  <string name="fm_note">Select the factory radio app installed on your head unit. Opens it explicitly; no tuner control or station data in DriveHome yet. Reception depends on hardware and antenna.</string>
  <string name="fm_remove">Remove radio shortcut</string>
+ <string name="audio_add_source">Choose audio apps</string>
+ <string name="audio_remove_source">Remove</string>
+ <string name="audio_session_connected">Media session connected</string>
+ <string name="audio_source_consent">Choose up to four apps. DriveHome will connect to their public media services while the launcher is open, if permitted by the app. It can read playback metadata and send only visible playback commands on your request. No notification access or playback history. Unavailable sessions remain app shortcuts. Uncheck an app to revoke access.</string>
 </resources>

@@ -40,7 +40,7 @@ jobs:
           set -euo pipefail
           aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
           "$aapt" dump xmltree app/build/outputs/apk/debug/app-debug.apk AndroidManifest.xml > "$RUNNER_TEMP/drivehome-manifest.txt"
-          if grep -Ei 'NotificationListenerService|BIND_NOTIFICATION_LISTENER_SERVICE|READ_SMS|RECEIVE_SMS|READ_CONTACTS|READ_CALL_LOG|BIND_ACCESSIBILITY_SERVICE|QUERY_ALL_PACKAGES|SYSTEM_ALERT_WINDOW|ACCESS_BACKGROUND_LOCATION|permission.AD_ID|ACCESS_ADSERVICES_|ACTIVITY_RECOGNITION|READ_EXTERNAL_STORAGE|MANAGE_EXTERNAL_STORAGE' "$RUNNER_TEMP/drivehome-manifest.txt"; then
+          if grep -Ei 'NotificationListenerService|BIND_NOTIFICATION_LISTENER_SERVICE|MEDIA_CONTENT_CONTROL|READ_SMS|RECEIVE_SMS|READ_CONTACTS|READ_CALL_LOG|BIND_ACCESSIBILITY_SERVICE|QUERY_ALL_PACKAGES|SYSTEM_ALERT_WINDOW|ACCESS_BACKGROUND_LOCATION|permission.AD_ID|ACCESS_ADSERVICES_|ACTIVITY_RECOGNITION|READ_EXTERNAL_STORAGE|MANAGE_EXTERNAL_STORAGE' "$RUNNER_TEMP/drivehome-manifest.txt"; then
             echo "::error::Unexpected sensitive capability in APK"
             exit 1
           fi
@@ -102,8 +102,8 @@ jobs:
       (needs.visual.result == 'success' || needs.visual.result == 'skipped') &&
       github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
-      (github.event_name == 'push' && github.event.before == '4ea3a447671bbe72a13db8621cab037f305afe9c' &&
-      github.event.head_commit.message == 'feat: DriveHome 0.5.12 adaptive GT weather and OEM radio shortcut')) }}
+      (github.event_name == 'push' && github.event.before == 'd7e26eee8a435192f601ad78c323468dfce7c0ff' &&
+      github.event.head_commit.message == 'feat: DriveHome 0.5.13 consented universal media sources')) }}
     needs: [build, visual]
     runs-on: ubuntu-latest
     permissions:

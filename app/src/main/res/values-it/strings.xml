@@ -32,7 +32,7 @@
 
 <string name="dashboard_layout_title">Layout Home</string>
 <string name="dashboard_layout_description">Scegli i pannelli da mostrare. Il widget centrale occupa lo spazio disponibile; sugli schermi piccoli puoi scorrere.</string>
-<string name="dashboard_media">Mini-player DriveWave</string>
+<string name="dashboard_media">Mini-player audio</string>
 <string name="dashboard_actions">Comandi rapidi</string>
 <string name="dashboard_favorites">Barra app preferite</string>
 <string name="dashboard_radio_missing">DriveWave non installata</string>
@@ -154,4 +154,8 @@
  <string name="fm_choose">Scegli app Radio FM originale</string>
  <string name="fm_note">Seleziona l’app radio originale installata sull’autoradio. Apertura esplicita; nessun controllo del tuner o dato stazione in DriveHome per ora. Ricezione subordinata a hardware e antenna.</string>
  <string name="fm_remove">Rimuovi scorciatoia radio</string>
+ <string name="audio_add_source">Scegli app audio</string>
+ <string name="audio_remove_source">Rimuovi</string>
+ <string name="audio_session_connected">Sessione multimediale collegata</string>
+ <string name="audio_source_consent">Scegli fino a quattro app. DriveHome si collega ai loro servizi multimediali pubblici quando il launcher è aperto, se l’app lo consente. Può leggere i dati di riproduzione e inviare solo i comandi visibili su tua richiesta. Nessun accesso alle notifiche o storico ascolti. Le sessioni non accessibili restano scorciatoie. Deseleziona un’app per revocare l’accesso.</string>
 </resources>

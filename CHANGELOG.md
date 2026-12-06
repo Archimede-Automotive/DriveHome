@@ -207,3 +207,8 @@
 - Adaptive visible-panel layout, fixed dock.
 - Weather status and backoff, condition icons, local approximate town label (ISTAT/GeoNames CC BY 4.0).
 - Configurable original FM app shortcut; no tuner integration or new permissions. CANBUS hardware validation checklist.
+
+## 0.5.13 — Universal Media Player (first phase)
+- Persist selected audio source; external app fallback card instead of stale DriveWave panel.
+- Opt-in public Media3/legacy media service connections for up to four approved apps; observed playback transitions, true commands and signer checks.
+- No notification access, privileged media permission, autoplay or new sensitive permissions. Hardware FM and individual app compatibility pending.

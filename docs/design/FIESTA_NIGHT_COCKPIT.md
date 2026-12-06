@@ -38,3 +38,6 @@ Weather header shows actual temperature and conditions with Open-Meteo attributi
 
 ## 0.5.12 approved refinement
 Weather condition vectors, nearest area label and diagnostic states. Adapt gauge height to visible media/favorites/widget and available space, center remaining content if it fits, scroll otherwise; dock remains fixed. Optional FM external launch in existing audio selector, no fake radio state. Preserve GT palette and navigation.
+
+## 0.5.13 media delta
+One media card follows the chosen source and observed playback starts across accessible sessions. Show real app icon/name and actual metadata/commands only when connected; fallback card opens the external app and has no transport controls or playback animation. Audio chooser shows configured sources and selection, dock remains fixed. No invented FM frequency or audio state.
