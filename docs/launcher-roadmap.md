@@ -49,3 +49,6 @@ Weather retries 1/2/4/8/15 minutes after failure, 30 min after success, foregrou
 
 ## 0.5.13 — Universal Media Player (permission-safe first phase)
 Persist selected audio package; fallback card for external shortcut; actual observed playback transitions can switch between accessible sessions. In Settings explicitly approve up to four installed launchable third-party apps for direct public Media3/legacy media services. Pin installed signer, exclude TamalutRadio and ecosystem peers; peer trust unchanged. One deterministic public service per app, server may reject. Start/stop with launcher lifecycle, no global active-session enumeration, notification access, autoplay or remote metadata fetching. No extra permissions. Real app compatibility and QS8 tuner still require testing.
+
+## 0.5.14 — Multi-region offline road limits
+Retain existing v1 Nord-Ovest data, install concurrent macro-regional extracts, update only same region, explicit removal, inventory and browser release downloads. Merge indexed candidate cells across regions, unknown/stale/conflicting road geometry suppresses unsafe matches; same GPS and two-fix gates. Data CI produces remaining four extracts separately; no direct download/auto-update or APK embedding. No new permissions. Physical QA and verified release availability pending.

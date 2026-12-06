@@ -49,3 +49,19 @@ internal class LimitConfirmation {
   return value.takeIf{confirmed}
  }
 }
+
+/** All regions share a bounded candidate pool. Expired geometry remains an unknown competitor. */
+internal class RegionalLimitRows {
+ private val rows=linkedSetOf<LimitSegment>()
+ private var count=0
+ private var valid=true
+ fun add(row:LimitSegment,fresh:Boolean):Boolean{
+  if(!valid)return false
+  if(++count>RoadLimitPolicy.MAX_ROWS||row.ay !in -85_000_000..85_000_000||row.by !in -85_000_000..85_000_000||
+   row.ax !in -180_000_000..180_000_000||row.bx !in -180_000_000..180_000_000||
+   row.forward !in 0..150||row.backward !in 0..150){valid=false;return false}
+  rows.add(if(fresh)row else row.copy(forward=0,backward=0))
+  return true
+ }
+ fun match(f:LimitFix,now:Long):Int?=if(valid)RoadLimitPolicy.match(f,now,rows.toList()) else null
+}

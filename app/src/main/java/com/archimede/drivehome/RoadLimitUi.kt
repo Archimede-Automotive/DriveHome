@@ -34,15 +34,16 @@ import java.time.ZoneOffset
 @Composable internal fun RoadLimitSettings(store:RoadLimitStore,enabled:Boolean,onEnabled:(Boolean)->Unit,onChanged:()->Unit){
  val context=LocalContext.current
  val scope=rememberCoroutineScope()
- var data by remember{mutableStateOf<RoadLimitDataset?>(null)}
+ var data by remember{mutableStateOf<List<RoadLimitDataset>>(emptyList())}
+ var removal by remember{mutableStateOf<RoadLimitDataset?>(null)}
  var busy by remember{mutableStateOf(false)}
  var failed by remember{mutableStateOf(false)}
- LaunchedEffect(store){data=store.info()}
+ LaunchedEffect(store){try{data=store.info()}catch(e:CancellationException){throw e}catch(_:Exception){failed=true}}
  val pick=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
   if(uri!=null&&!busy){
    busy=true;failed=false
    scope.launch{
-    try{data=store.install(uri);onChanged()}
+    try{store.install(uri);onChanged();data=store.info()}
     catch(e:CancellationException){throw e}
     catch(_:Exception){failed=true}
     finally{busy=false}
@@ -52,12 +53,46 @@ import java.time.ZoneOffset
  Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.road_limit_enable),Modifier.weight(1f));Switch(enabled,onEnabled)}
   Text(stringResource(R.string.road_limit_explanation),style=MaterialTheme.typography.bodySmall)
-  Text(data?.let{stringResource(R.string.road_limit_dataset,it.region,Instant.ofEpochMilli(it.timestamp).atZone(ZoneOffset.UTC).toLocalDate().toString())}?:stringResource(R.string.road_limit_no_data),style=MaterialTheme.typography.bodyMedium)
-  if(data?.let{!RoadLimitPolicy.freshData(it.timestamp,System.currentTimeMillis())}==true)Text(stringResource(R.string.road_limit_expired),color=MaterialTheme.colorScheme.error)
+  Text(stringResource(R.string.road_limit_inventory,data.size,data.sumOf{it.bytes}/1_000_000),style=MaterialTheme.typography.titleSmall)
+  for(region in RoadLimitStore.REGIONS){
+   val entry=data.firstOrNull{it.region==region}
+   if(region=="italy"&&entry==null)continue
+   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+    Column(Modifier.weight(1f)){
+     Text(roadRegionLabel(region),style=MaterialTheme.typography.bodyMedium)
+     Text(if(entry==null)stringResource(R.string.road_limit_region_missing) else stringResource(R.string.road_limit_region_details,Instant.ofEpochMilli(entry.timestamp).atZone(ZoneOffset.UTC).toLocalDate().toString(),entry.bytes/1_000_000),style=MaterialTheme.typography.bodySmall)
+     if(entry!=null&&!RoadLimitPolicy.freshData(entry.timestamp,System.currentTimeMillis()))Text(stringResource(R.string.road_limit_expired),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
+    }
+    if(entry!=null)TextButton(onClick={removal=entry},enabled=!busy){Text(stringResource(R.string.road_limit_remove))}
+   }
+  }
   if(busy){LinearProgressIndicator(Modifier.fillMaxWidth());Text(stringResource(R.string.road_limit_importing))}
   if(failed)Text(stringResource(R.string.road_limit_import_failed),color=MaterialTheme.colorScheme.error)
   OutlinedButton(onClick={pick.launch(arrayOf("*/*"))},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.road_limit_import))}
   TextButton(onClick={try{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/archimede-projects/DriveHome/releases")))}catch(_:Exception){Toast.makeText(context,R.string.not_installed,Toast.LENGTH_SHORT).show()}},enabled=!busy){Text(stringResource(R.string.road_limit_download))}
   TextButton(onClick={try{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://www.openstreetmap.org/copyright")))}catch(_:Exception){Toast.makeText(context,R.string.not_installed,Toast.LENGTH_SHORT).show()}}){Text("© OpenStreetMap contributors · ODbL")}
  }
+ removal?.let{entry->
+  AlertDialog(onDismissRequest={removal=null},title={Text(stringResource(R.string.road_limit_remove))},
+   text={Text(stringResource(R.string.road_limit_remove_confirm,roadRegionLabel(entry.region)))},
+   confirmButton={TextButton(onClick={
+    removal=null;busy=true;failed=false
+    scope.launch{
+     try{store.remove(entry.region);onChanged();data=store.info()}
+     catch(e:CancellationException){throw e}
+     catch(_:Exception){failed=true}
+     finally{busy=false}
+    }
+   }){Text(stringResource(R.string.road_limit_remove))}},
+   dismissButton={TextButton(onClick={removal=null}){Text(stringResource(android.R.string.cancel))}})
+ }
 }
+
+@Composable private fun roadRegionLabel(region:String)=stringResource(when(region){
+ "nord-ovest"->R.string.road_region_nord_ovest
+ "nord-est"->R.string.road_region_nord_est
+ "centro"->R.string.road_region_centro
+ "sud"->R.string.road_region_sud
+ "isole"->R.string.road_region_isole
+ else->R.string.road_region_italy
+})

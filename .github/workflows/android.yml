@@ -102,8 +102,8 @@ jobs:
       (needs.visual.result == 'success' || needs.visual.result == 'skipped') &&
       github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
-      (github.event_name == 'push' && github.event.before == 'd7e26eee8a435192f601ad78c323468dfce7c0ff' &&
-      github.event.head_commit.message == 'feat: DriveHome 0.5.13 consented universal media sources')) }}
+      (github.event_name == 'push' && github.event.before == '75a47cc019b1891672bb985f81d6c9a6087fb384' &&
+      github.event.head_commit.message == 'feat: DriveHome 0.5.14 multi-region offline road limits')) }}
     needs: [build, visual]
     runs-on: ubuntu-latest
     permissions:

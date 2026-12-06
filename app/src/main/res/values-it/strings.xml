@@ -122,14 +122,14 @@
 <string name="road_limit_title">Limiti stradali offline</string>
 <string name="road_limit_enable">Mostra limite stradale</string>
 <string name="road_limit_value">Limite cartografico: %1$d km/h</string>
-<string name="road_limit_explanation">Dati OSM gratuiti offline. Importa un archivio regionale dalle release ufficiali DriveHome. Il segnale compare solo con GPS in movimento affidabile e limiti espliciti non ambigui. La segnaletica reale prevale. Nessun invio del GPS. Mantieni aperte le impostazioni durante l’importazione.</string>
+<string name="road_limit_explanation">Importa gli archivi regionali OSM ufficiali (.sqlite.gz). Più regioni funzionano insieme offline; reimporta la stessa regione per aggiornarla. Mantieni aperte le impostazioni durante l’importazione. Il segnale compare solo con GPS in movimento affidabile e dati espliciti non ambigui. La segnaletica reale prevale. Nessun invio del GPS.</string>
 <string name="road_limit_dataset">Archivio: %1$s · dati %2$s</string>
 <string name="road_limit_no_data">Nessun archivio limiti installato</string>
 <string name="road_limit_expired">Archivio scaduto: aggiornalo</string>
 <string name="road_limit_importing">Verifica e importazione…</string>
-<string name="road_limit_import_failed">Archivio non valido, dati scaduti o spazio insufficiente. Archivio precedente conservato.</string>
+<string name="road_limit_import_failed">Operazione archivio non riuscita: dati non validi o scaduti, spazio insufficiente o errore file. Controlla gli archivi installati.</string>
 <string name="road_limit_import">Importa archivio limiti (.sqlite.gz)</string>
-<string name="road_limit_download">Scarica archivio ufficiale (browser)</string>
+<string name="road_limit_download">Scarica o aggiorna archivi (browser)</string>
  <string name="weather_enable">Attiva meteo online</string>
  <string name="weather_disclosure">Consenti a DriveHome di inviare la zona approssimata (coordinate arrotondate a 0,1°) e indirizzo IP a Open-Meteo via HTTPS per il meteo. Solo con Home visibile e GPS già autorizzato in primo piano; nessuno storico posizione. Aggiornamento ogni 30 minuti. Gratuito per uso non commerciale; puoi disattivarlo nelle impostazioni.</string>
  <string name="weather_settings_note">Open-Meteo · CC BY 4.0 · API gratuita per uso non commerciale. Usa il GPS già autorizzato in primo piano e invia coordinate approssimate e IP via HTTPS. Nessun aggiornamento in background. Dato scaduto dopo 60 minuti.</string>
@@ -158,4 +158,15 @@
  <string name="audio_remove_source">Rimuovi</string>
  <string name="audio_session_connected">Sessione multimediale collegata</string>
  <string name="audio_source_consent">Scegli fino a quattro app. DriveHome si collega ai loro servizi multimediali pubblici quando il launcher è aperto, se l’app lo consente. Può leggere i dati di riproduzione e inviare solo i comandi visibili su tua richiesta. Nessun accesso alle notifiche o storico ascolti. Le sessioni non accessibili restano scorciatoie. Deseleziona un’app per revocare l’accesso.</string>
+ <string name="road_limit_inventory">Pacchetti installati: %1$d · %2$d MB</string>
+ <string name="road_limit_region_missing">Non installato</string>
+ <string name="road_limit_region_details">Dati %1$s · %2$d MB</string>
+ <string name="road_limit_remove">Rimuovi</string>
+ <string name="road_limit_remove_confirm">Rimuovere l’archivio %1$s installato? Le altre regioni e il file originale scaricato restano invariati.</string>
+ <string name="road_region_nord_ovest">Nord-Ovest</string>
+ <string name="road_region_nord_est">Nord-Est</string>
+ <string name="road_region_centro">Centro</string>
+ <string name="road_region_sud">Sud</string>
+ <string name="road_region_isole">Isole</string>
+ <string name="road_region_italy">Italia (unico archivio)</string>
 </resources>

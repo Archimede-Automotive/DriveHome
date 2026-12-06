@@ -41,3 +41,6 @@ Weather condition vectors, nearest area label and diagnostic states. Adapt gauge
 
 ## 0.5.13 media delta
 One media card follows the chosen source and observed playback starts across accessible sessions. Show real app icon/name and actual metadata/commands only when connected; fallback card opens the external app and has no transport controls or playback animation. Audio chooser shows configured sources and selection, dock remains fixed. No invented FM frequency or audio state.
+
+## 0.5.14 road-limit settings
+Preserve GT gauge and sign styling; show regional inventory, size/date, status, manual import/update and confirmed removal in Settings. No fictitious sign or default limit. Other cockpit panels unchanged.

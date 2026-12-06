@@ -212,3 +212,8 @@
 - Persist selected audio source; external app fallback card instead of stale DriveWave panel.
 - Opt-in public Media3/legacy media service connections for up to four approved apps; observed playback transitions, true commands and signer checks.
 - No notification access, privileged media permission, autoplay or new sensitive permissions. Hardware FM and individual app compatibility pending.
+
+## 0.5.14 — Multi-region offline road limits
+- Preserve legacy v1 archive, install multiple regional packages and update only matching region.
+- Merge indexed candidates across extracts; conflicts, stale or unknown geometry suppress the sign.
+- Region inventory, size/date, explicit removal, manual browser downloads; remaining macro-regions built separately in CI. No new permissions.

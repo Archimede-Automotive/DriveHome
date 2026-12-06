@@ -6,10 +6,10 @@ on:
   workflow_dispatch:
     inputs:
       region:
-        description: OSM extract (one active archive per device)
+        description: OSM extract or four missing macro-regions
         type: choice
         default: nord-ovest
-        options: [nord-ovest, nord-est, centro, sud, isole, italy]
+        options: [nord-ovest, nord-est, centro, sud, isole, italy, missing]
 permissions:
   contents: read
 jobs:
@@ -17,14 +17,19 @@ jobs:
     if: >-
       ${{ github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' && github.event.before == 'b630b683b6039737dd8eb2a4726218b343907e27' &&
-      github.event.head_commit.message == 'fix: support Geofabrik November 2026 directory structure')) }}
+      (github.event_name == 'push' && github.event.before == '75a47cc019b1891672bb985f81d6c9a6087fb384' &&
+      github.event.head_commit.message == 'feat: DriveHome 0.5.14 multi-region offline road limits')) }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        region: ${{ fromJSON((github.event_name == 'push' || inputs.region == 'missing') && '["nord-est","centro","sud","isole"]' || format('["{0}"]', inputs.region || 'nord-ovest')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
       contents: write
     concurrency:
-      group: road-limits-data
+      group: road-limits-data-${{ matrix.region }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
@@ -35,7 +40,7 @@ jobs:
       - run: python -m pip install 'osmium==4.3.2'
       - name: Build from Geofabrik
         env:
-          REGION: ${{ inputs.region || 'nord-ovest' }}
+          REGION: ${{ matrix.region }}
         run: |
           set -euo pipefail
           mkdir -p road-data
@@ -48,7 +53,7 @@ jobs:
       - name: Publish separate data release
         env:
           GH_TOKEN: ${{ github.token }}
-          REGION: ${{ inputs.region || 'nord-ovest' }}
+          REGION: ${{ matrix.region }}
         run: |
           set -euo pipefail
           tag="limits-$REGION-$(date -u +%Y%m%d)-$GITHUB_RUN_ID"
