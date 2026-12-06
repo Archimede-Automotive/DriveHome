@@ -10,3 +10,7 @@ Geofabrik announced 19 November 2026 (https://blog.geofabrik.de/) that regional 
 
 ## Multi-region lookup (0.5.14)
 No GPS-based external requests or hard-coded regional boundary guesses. Query the same nearby indexed grid cells in every installed database, merge and deduplicate segments with a global 4096 raw-row cap, reject conflicts/unknown candidates as before. Expired extracts may supply geometry only as unknown competitors, never a limit. Keep GPS gates and confirmation unchanged. Catalog held in memory, I/O serialized, refreshed on import/removal. Settings lists all five macro-regions, timestamps and installed decimal MB; browser links to official releases for manual downloads and updates, explicit confirmed region removal preserves other archives and downloaded originals. No unattended downloading, no embedded credentials. Each archive remains capped at 1.8 GB expanded; install/update needs staging space and overall storage varies by coverage. Real border matching, disk performance on 8227L/QS8, expiration and migration require physical QA. A missing package or missing/ambiguous OSM tags can still suppress the sign. Do not equate macro-regional availability with full road coverage.
+
+## Guida ai download autonomi
+
+Consultare la [guida aggiornata alle fonti cartografiche offline](fonti-cartografiche-offline.md) per i link ai pacchetti limiti regionali, i siti per altri Paesi, i formati e i limiti di compatibilità attuali.
