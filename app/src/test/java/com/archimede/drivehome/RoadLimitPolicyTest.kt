@@ -33,5 +33,19 @@ class RoadLimitPolicyTest {
   val invalid=RegionalLimitRows()
   assertFalse(invalid.add(road.copy(forward=151),true));assertNull(invalid.match(fix,now))
  }
+ @Test fun diagnosticsAndFastConfirmation(){
+  assertEquals(LimitStatus.NO_ROAD,RoadLimitPolicy.diagnose(fix,now,emptyList()).status)
+  assertEquals(LimitStatus.UNKNOWN,RoadLimitPolicy.diagnose(fix,now,listOf(road.copy(forward=0))).status)
+  assertEquals(LimitStatus.AMBIGUOUS,RoadLimitPolicy.diagnose(fix,now,listOf(road,road.copy(forward=30))).status)
+  val c=LimitConfirmation()
+  assertNull(c.accept(50,1000));assertNull(c.accept(50,1200));assertNull(c.accept(50,1400));assertEquals(50,c.accept(50,1600))
+  assertNull(c.accept(null,1800))
+ }
+ @Test fun displayHoldIsBoundedByDistanceTimeAndBearing(){
+  assertTrue(RoadLimitPolicy.canHold(fix,fix.copy(lat=45.00002,elapsedMs=now+500),now+500))
+  assertFalse(RoadLimitPolicy.canHold(fix,fix.copy(lat=45.0002,elapsedMs=now+500),now+500))
+  assertFalse(RoadLimitPolicy.canHold(fix,fix.copy(bearing=40f,elapsedMs=now+500),now+500))
+  assertFalse(RoadLimitPolicy.canHold(fix,fix.copy(elapsedMs=now+1001),now+1001))
+ }
  @Test fun expiration(){assertTrue(RoadLimitPolicy.freshData(1,1000));assertFalse(RoadLimitPolicy.freshData(1000,1));assertFalse(RoadLimitPolicy.freshData(1,RoadLimitPolicy.MAX_DATA_AGE_MS+2))}
 }

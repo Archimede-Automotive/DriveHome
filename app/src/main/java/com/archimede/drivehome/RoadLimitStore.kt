@@ -21,6 +21,9 @@ internal class RoadLimitStore(private val context:Context){
  private val mutex=Mutex()
  private data class Installed(val file:File,val data:RoadLimitDataset)
  private var catalog:List<Installed>?=null
+ private data class Grid(val lowY:Int,val highY:Int,val lowX:Int,val highX:Int)
+ private data class CachedRows(val grid:Grid,val rows:RegionalLimitRows,val elapsed:Long,val wall:Long)
+ private var cachedRows:CachedRows?=null
  companion object {
   const val MAX_BYTES=1_800_000_000L
   const val APPLICATION_ID=1145588813
@@ -74,7 +77,7 @@ internal class RoadLimitStore(private val context:Context){
  suspend fun remove(region:String)=withContext(Dispatchers.IO){
   mutex.withLock{
    val selected=installed().firstOrNull{it.data.region==region}?:return@withLock
-   catalog=null
+   catalog=null;cachedRows=null
    if(legacy.isFile&&selected.file!=legacy&&readInstalled(legacy).data.region==region)check(legacy.delete())
    check(selected.file.delete())
   }
@@ -107,36 +110,44 @@ internal class RoadLimitStore(private val context:Context){
    coroutineContext.ensureActive()
    val target=regionFile(data.region)
    Files.move(temp.toPath(),target.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING)
-   catalog=null
+   catalog=null;cachedRows=null
    if(legacy.isFile&&runCatching{readInstalled(legacy).data.region==data.region}.getOrDefault(false))legacy.delete()
    data.copy(bytes=target.length())
   }finally{temp.delete()}
  }}
- suspend fun lookup(f:LimitFix):Int?=withContext(Dispatchers.IO){mutex.withLock{
+ suspend fun lookup(f:LimitFix):LimitResult=withContext(Dispatchers.IO){mutex.withLock{
   val now=android.os.SystemClock.elapsedRealtime()
-  if(!RoadLimitPolicy.usable(f,now))return@withLock null
+  if(!RoadLimitPolicy.usable(f,now))return@withLock LimitResult(LimitStatus.SLOW)
   try{
-   val rows=RegionalLimitRows()
-   val lowY=RoadLimitPolicy.cell(f.lat-.001);val highY=RoadLimitPolicy.cell(f.lat+.001)
-   val lowX=RoadLimitPolicy.cell(f.lon-.001);val highX=RoadLimitPolicy.cell(f.lon+.001)
-   for(entry in installed()){
-    coroutineContext.ensureActive()
-    val fresh=RoadLimitPolicy.freshData(entry.data.timestamp,System.currentTimeMillis())
-    val ok=open(entry.file).use database@{db->
-     for(y in lowY..highY){
-      db.rawQuery("SELECT ay,ax,by,bx,forward,backward FROM segments WHERE cy=? AND cx BETWEEN ? AND ? LIMIT 4097",arrayOf(y.toString(),lowX.toString(),highX.toString())).use{c->
-       while(c.moveToNext()){
-        val row=LimitSegment(c.getInt(0),c.getInt(1),c.getInt(2),c.getInt(3),c.getInt(4),c.getInt(5))
-        if(!rows.add(row,fresh))return@database false
+   val entries=installed()
+   if(entries.isEmpty())return@withLock LimitResult(LimitStatus.NO_ARCHIVE)
+   val wall=System.currentTimeMillis()
+   if(entries.none{RoadLimitPolicy.freshData(it.data.timestamp,wall)})return@withLock LimitResult(LimitStatus.EXPIRED)
+   val grid=Grid(RoadLimitPolicy.cell(f.lat-.001),RoadLimitPolicy.cell(f.lat+.001),RoadLimitPolicy.cell(f.lon-.001),RoadLimitPolicy.cell(f.lon+.001))
+   val cache=cachedRows?.takeIf{it.grid==grid&&now-it.elapsed in 0L..5000L&&wall-it.wall in 0L..5000L&&entries.all{e->RoadLimitPolicy.freshData(e.data.timestamp,it.wall)==RoadLimitPolicy.freshData(e.data.timestamp,wall)}}
+   val rows=cache?.rows?:RegionalLimitRows().also{pool->
+    for(entry in entries){
+     coroutineContext.ensureActive()
+     val fresh=RoadLimitPolicy.freshData(entry.data.timestamp,wall)
+     val ok=open(entry.file).use database@{db->
+      for(y in grid.lowY..grid.highY){
+       db.rawQuery("SELECT ay,ax,by,bx,forward,backward FROM segments WHERE cy=? AND cx BETWEEN ? AND ? LIMIT 4097",arrayOf(y.toString(),grid.lowX.toString(),grid.highX.toString())).use{cursor->
+        while(cursor.moveToNext()){
+         val row=LimitSegment(cursor.getInt(0),cursor.getInt(1),cursor.getInt(2),cursor.getInt(3),cursor.getInt(4),cursor.getInt(5))
+         if(!pool.add(row,fresh))return@database false
+        }
        }
       }
+      true
      }
-     true
+     if(!ok)return@withLock LimitResult(LimitStatus.ERROR)
+     if(!RoadLimitPolicy.usable(f,android.os.SystemClock.elapsedRealtime()))return@withLock LimitResult(LimitStatus.SLOW)
     }
-    if(!ok||!RoadLimitPolicy.usable(f,android.os.SystemClock.elapsedRealtime()))return@withLock null
+    cachedRows=CachedRows(grid,pool,now,wall)
    }
-   rows.match(f,android.os.SystemClock.elapsedRealtime())
+   val completed=android.os.SystemClock.elapsedRealtime()
+   if(!RoadLimitPolicy.usable(f,completed))LimitResult(LimitStatus.SLOW)else rows.diagnose(f,completed)
   }catch(e:kotlinx.coroutines.CancellationException){throw e}
-   catch(_:Exception){catalog=null;null}
+   catch(_:Exception){catalog=null;cachedRows=null;LimitResult(LimitStatus.ERROR)}
  }}
 }

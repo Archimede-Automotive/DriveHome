@@ -40,9 +40,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.collect
 
 /** Foreground-only location session, independent of any map renderer. */
-@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,gaugeHeight:androidx.compose.ui.unit.Dp=154.dp,roadStore:RoadLimitStore?=null,roadEnabled:Boolean=false,roadRevision:Int=0) {
+@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,gaugeHeight:androidx.compose.ui.unit.Dp=154.dp,roadStore:RoadLimitStore?=null,roadEnabled:Boolean=false,roadRevision:Int=0,roadDiagnostics:Boolean=false) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentSolarFix by rememberUpdatedState(onSolarFix)
@@ -113,30 +115,56 @@ import kotlin.math.roundToInt
  }
 
  val confirmation=remember(roadStore,roadEnabled,gpsEnabled,showSpeed,roadRevision){LimitConfirmation()}
- var limitReading by remember(confirmation){mutableStateOf<Pair<Long,Int>?>(null)}
- LaunchedEffect(location,cachedFix,roadStore,roadEnabled,gpsEnabled,showSpeed,roadRevision){
-  limitReading=null
-  val l=location
-  if(l==null||cachedFix||!gpsEnabled||!showSpeed||!roadEnabled||roadStore==null||!l.hasSpeed()||!l.hasBearing()||!l.hasBearingAccuracy()||l.isFromMockProvider){
-   confirmation.reset();return@LaunchedEffect
-  }
-  val fix=LimitFix(l.latitude,l.longitude,l.accuracy,l.bearing,l.bearingAccuracyDegrees,l.speed,l.elapsedRealtimeNanos/1_000_000L)
-  val value=roadStore.lookup(fix)
-  val now=SystemClock.elapsedRealtime()
-  val agreed=confirmation.accept(value?.takeIf{RoadLimitPolicy.usable(fix,now)},fix.elapsedMs)
-  if(agreed!=null){
-   limitReading=fix.elapsedMs to agreed
-   kotlinx.coroutines.delay((RoadLimitPolicy.MAX_AGE_MS-(now-fix.elapsedMs)).coerceAtLeast(0L))
-   limitReading=null;confirmation.reset()
+ var limitReading by remember(confirmation){mutableStateOf<Pair<LimitFix,Int>?>(null)}
+ var limitStatus by remember(confirmation){mutableStateOf(LimitStatus.WAIT_GPS)}
+ fun asLimitFix(l:Location?,cached:Boolean):LimitFix?{
+  if(l==null||cached||l.isFromMockProvider||!l.hasSpeed()||!l.hasBearing()||!l.hasBearingAccuracy())return null
+  return LimitFix(l.latitude,l.longitude,l.accuracy,l.bearing,l.bearingAccuracyDegrees,l.speed,l.elapsedRealtimeNanos/1_000_000L)
+ }
+ // Sequential collector: newer fixes conflate rather than cancel a disk query.
+ LaunchedEffect(confirmation){
+  if(!gpsEnabled||!showSpeed||!roadEnabled||roadStore==null)return@LaunchedEffect
+  snapshotFlow{location to cachedFix}.conflate().collect{(l,cached)->
+   val fix=asLimitFix(l,cached)
+   val now=SystemClock.elapsedRealtime()
+   if(fix==null||!RoadLimitPolicy.usable(fix,now)){
+    limitReading=null;confirmation.reset()
+    limitStatus=when{
+     l==null||cached||l.isFromMockProvider||!l.hasAccuracy()||l.accuracy>12f->LimitStatus.WAIT_GPS
+     !l.hasSpeed()||l.speed<3f->LimitStatus.STATIONARY
+     !l.hasBearing()||!l.hasBearingAccuracy()||l.bearingAccuracyDegrees>25f->LimitStatus.DIRECTION
+     else->LimitStatus.WAIT_GPS
+    }
+   }else{
+    val result=roadStore.lookup(fix)
+    val completed=SystemClock.elapsedRealtime()
+    val newest=asLimitFix(location,cachedFix)
+    val valid=RoadLimitPolicy.usable(fix,completed)&&newest!=null&&RoadLimitPolicy.usable(newest,completed)
+    val agreed=confirmation.accept(result.value?.takeIf{valid},fix.elapsedMs)
+    if(!valid){limitReading=null;limitStatus=LimitStatus.SLOW}
+    else if(result.value==null){limitReading=null;limitStatus=result.status}
+    else if(agreed!=null&&newest!=null&&RoadLimitPolicy.canHold(fix,newest,completed)){limitReading=fix to agreed;limitStatus=LimitStatus.CONFIRMED}
+    else{
+     if(limitReading?.second!=result.value)limitReading=null
+     limitStatus=if(newest!=null&&!RoadLimitPolicy.canHold(fix,newest,completed))LimitStatus.SLOW else LimitStatus.CONFIRMING
+    }
+   }
   }
  }
- val roadLimit=limitReading?.takeIf{it.first==location?.elapsedRealtimeNanos?.div(1_000_000L)&&roadEnabled&&gpsEnabled&&showSpeed}?.second
+ LaunchedEffect(limitReading){
+  val reading=limitReading?:return@LaunchedEffect
+  kotlinx.coroutines.delay((RoadLimitPolicy.MAX_AGE_MS-(SystemClock.elapsedRealtime()-reading.first.elapsedMs)).coerceAtLeast(0L))
+  if(limitReading==reading){limitReading=null;confirmation.reset();limitStatus=LimitStatus.WAIT_GPS}
+ }
+ val currentLimitFix=asLimitFix(location,cachedFix)
+ val roadLimit=limitReading?.takeIf{reading->roadEnabled&&gpsEnabled&&showSpeed&&currentLimitFix!=null&&RoadLimitPolicy.canHold(reading.first,currentLimitFix,SystemClock.elapsedRealtime())}?.second
  val speed=rememberGpsSpeed(location,gpsEnabled&&showSpeed)
  val fix=location
  val gpsText=if(fix!=null)stringResource(if(cachedFix)R.string.gps_cached_accuracy else R.string.gps_accuracy,fix.accuracy.roundToInt())else stringResource(status)
  BoxWithConstraints(Modifier.fillMaxWidth()){
-  val speedFont=if(maxWidth>=340.dp)96.sp else 76.sp
-  val limitFont=if(maxWidth>=340.dp)80.sp else 58.sp
+  val compact=gaugeHeight<132.dp
+  val speedFont=if(compact)56.sp else if(maxWidth>=340.dp)96.sp else 76.sp
+  val limitFont=if(compact)48.sp else if(maxWidth>=340.dp)80.sp else 58.sp
   val accent=MaterialTheme.colorScheme.primary
   val outline=MaterialTheme.colorScheme.outline
   val track=MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=0.25f)
@@ -182,6 +210,7 @@ import kotlin.math.roundToInt
     }
    }
    if(roadLimit!=null)Text("© OpenStreetMap contributors",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+   if(roadDiagnostics&&roadEnabled&&showSpeed)Text(stringResource(limitStatus.label()),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
    Spacer(Modifier.height(8.dp))
    Text(gpsText,style=MaterialTheme.typography.labelMedium,color=if(fix!=null)Color(0xFF53B97B)else MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
    Spacer(Modifier.height(4.dp))

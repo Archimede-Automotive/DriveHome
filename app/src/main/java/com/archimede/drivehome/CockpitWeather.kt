@@ -37,7 +37,7 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
 internal data class CockpitWeather(val temperature:Int,val category:Int,val received:Long,val clock:String,val town:String?=null)
-internal enum class WeatherStatus { GPS, LOADING, NETWORK, SERVICE, READY }
+internal enum class WeatherStatus { GPS, LOADING, NETWORK, SERVICE, RETRY, READY }
 internal data class WeatherDisplay(val sample:CockpitWeather?=null,val status:WeatherStatus=WeatherStatus.GPS)
 private fun requestWeather(area:WeatherPolicy.Area):CockpitWeather? {
  val url=URL("https://api.open-meteo.com/v1/forecast?latitude=${area.latitude}&longitude=${area.longitude}&current=temperature_2m,weather_code&temperature_unit=celsius")
@@ -80,6 +80,7 @@ private fun requestWeather(area:WeatherPolicy.Area):CockpitWeather? {
  LaunchedEffect(enabled,home,resumed){
   if(!enabled){result=null;lastAttempt=null;failures=0;status=WeatherStatus.GPS;return@LaunchedEffect}
   if(!home||!resumed)return@LaunchedEffect
+  if(status==WeatherStatus.LOADING){failures=(failures+1).coerceAtMost(5);status=WeatherStatus.RETRY}
   while(true){
    val now=SystemClock.elapsedRealtime()
    if(result?.let{!WeatherPolicy.fresh(now,it.received)}==true)result=null
@@ -93,7 +94,7 @@ private fun requestWeather(area:WeatherPolicy.Area):CockpitWeather? {
     lastAttempt=now
     status=WeatherStatus.LOADING
     var error=WeatherStatus.SERVICE
-    val sample=try{withContext(Dispatchers.IO){requestWeather(area)}}catch(e:CancellationException){throw e}catch(_:IOException){error=WeatherStatus.NETWORK;null}catch(_:Exception){null}
+    val sample=try{withContext(Dispatchers.IO){requestWeather(area)}}catch(e:CancellationException){failures=(failures+1).coerceAtMost(5);status=WeatherStatus.RETRY;throw e}catch(_:IOException){error=WeatherStatus.NETWORK;null}catch(_:Exception){null}
     if(sample!=null){
      if(catalog==null)catalog=withContext(Dispatchers.IO){
       runCatching{context.assets.open("weather/italy-towns.tsv").bufferedReader(Charsets.UTF_8).useLines{lines->lines.take(8000).mapNotNull(WeatherTownIndex::parse).toList()}}.getOrDefault(emptyList())
@@ -102,7 +103,7 @@ private fun requestWeather(area:WeatherPolicy.Area):CockpitWeather? {
      result=sample.copy(town=town)
      failures=0;status=WeatherStatus.READY
     }else{failures=(failures+1).coerceAtMost(5);status=error}
-   }else if(status==WeatherStatus.GPS){status=if(result!=null)WeatherStatus.READY else WeatherStatus.LOADING}
+   }else if(status==WeatherStatus.GPS||status==WeatherStatus.LOADING){status=if(result!=null)WeatherStatus.READY else WeatherStatus.RETRY}
    delay(5000L)
   }
  }
@@ -121,9 +122,10 @@ private fun requestWeather(area:WeatherPolicy.Area):CockpitWeather? {
     Text("${sample.temperature}°C · "+stringResource(condition),fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=ink,maxLines=2)
    }
    Text(stringResource(R.string.weather_attribution,sample.clock),style=MaterialTheme.typography.labelSmall,color=muted)
+   if(value.status==WeatherStatus.NETWORK||value.status==WeatherStatus.SERVICE||value.status==WeatherStatus.RETRY)Text(stringResource(R.string.weather_last_sample),style=MaterialTheme.typography.labelSmall,color=muted)
   }else{
    Text(stringResource(R.string.gt_weather),fontSize=14.sp,fontWeight=FontWeight.Medium,color=ink)
-   val message=when{!enabled->R.string.weather_disabled;!gps->R.string.weather_needs_gps;value.status==WeatherStatus.GPS->R.string.weather_wait_gps;value.status==WeatherStatus.NETWORK->R.string.weather_network_error;value.status==WeatherStatus.SERVICE->R.string.weather_service_error;else->R.string.weather_loading}
+   val message=when{!enabled->R.string.weather_disabled;!gps->R.string.weather_needs_gps;value.status==WeatherStatus.GPS->R.string.weather_wait_gps;value.status==WeatherStatus.NETWORK->R.string.weather_network_error;value.status==WeatherStatus.SERVICE->R.string.weather_service_error;value.status==WeatherStatus.RETRY->R.string.weather_retry_wait;else->R.string.weather_loading}
    Text(stringResource(message),style=MaterialTheme.typography.labelSmall,color=muted)
   }
  }

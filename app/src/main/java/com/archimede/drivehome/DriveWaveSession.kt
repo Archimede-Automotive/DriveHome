@@ -111,9 +111,10 @@ internal class DriveWaveSession(
     BitmapFactory.decodeByteArray(bytes,0,bytes.size,BitmapFactory.Options().apply{inSampleSize=sample})
    }.getOrNull() else null
   }
-  val title=(metadata.title ?: metadata.displayTitle)?.toString()?.takeIf{it.isNotBlank()}
+  val item=if(c.isCommandAvailable(Player.COMMAND_GET_CURRENT_MEDIA_ITEM))c.currentMediaItem else null
+  val title=(metadata.title ?: metadata.displayTitle ?: item?.mediaMetadata?.title ?: item?.mediaMetadata?.displayTitle)?.toString()?.takeIf{it.isNotBlank()}
   val subtitle=(metadata.artist ?: metadata.subtitle)?.toString()?.takeIf{it.isNotBlank() && it!=title}
-  val hasItem=c.isCommandAvailable(Player.COMMAND_GET_CURRENT_MEDIA_ITEM)&&c.currentMediaItem!=null
+  val hasItem=item!=null
   val playPause=c.isCommandAvailable(Player.COMMAND_PLAY_PAUSE) && (hasItem||(external&&(title!=null||c.isPlaying)))
   val previous=c.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)&&(if(external) !c.isCommandAvailable(Player.COMMAND_GET_TIMELINE)||c.hasPreviousMediaItem() else c.hasPreviousMediaItem())
   val next=c.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)&&(if(external) !c.isCommandAvailable(Player.COMMAND_GET_TIMELINE)||c.hasNextMediaItem() else c.hasNextMediaItem())
@@ -128,7 +129,7 @@ internal class DriveWaveSession(
   refresh()
   val c=controller ?: return
   if(state.playing && state.canPause) c.pause()
-  else if(state.canPlay) { if(!external&&c.playbackState==Player.STATE_IDLE&&c.isCommandAvailable(Player.COMMAND_PREPARE)) c.prepare(); c.play() }
+  else if(state.canPlay) { if(peer==AudioPeer.MUSIC&&c.playbackState==Player.STATE_IDLE&&c.isCommandAvailable(Player.COMMAND_PREPARE)) c.prepare(); c.play() }
  }
  fun stop() { refresh();val c=controller ?: return; if(state.canStop) { if(state.canPause)c.pause();c.stop() } }
  fun previous() { refresh();val c=controller?:return;if(state.canPrevious){if(c.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)&&(!c.isCommandAvailable(Player.COMMAND_GET_TIMELINE)||c.hasPreviousMediaItem()))c.seekToPreviousMediaItem() else if(external&&c.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS))c.seekToPrevious()} }

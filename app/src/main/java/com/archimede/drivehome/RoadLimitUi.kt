@@ -31,7 +31,7 @@ import java.time.ZoneOffset
   Text(limit.toString(),fontSize=if(limit>=100)23.sp else 28.sp,fontWeight=FontWeight.Bold,color=Color(0xFF151515),maxLines=1)
  }
 }
-@Composable internal fun RoadLimitSettings(store:RoadLimitStore,enabled:Boolean,onEnabled:(Boolean)->Unit,onChanged:()->Unit){
+@Composable internal fun RoadLimitSettings(store:RoadLimitStore,enabled:Boolean,onEnabled:(Boolean)->Unit,onChanged:()->Unit,diagnostics:Boolean=false,onDiagnostics:(Boolean)->Unit={}){
  val context=LocalContext.current
  val scope=rememberCoroutineScope()
  var data by remember{mutableStateOf<List<RoadLimitDataset>>(emptyList())}
@@ -52,6 +52,7 @@ import java.time.ZoneOffset
  }
  Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.road_limit_enable),Modifier.weight(1f));Switch(enabled,onEnabled)}
+  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.road_limit_diagnostics),Modifier.weight(1f));Switch(diagnostics,onDiagnostics)}
   Text(stringResource(R.string.road_limit_explanation),style=MaterialTheme.typography.bodySmall)
   Text(stringResource(R.string.road_limit_inventory,data.size,data.sumOf{it.bytes}/1_000_000),style=MaterialTheme.typography.titleSmall)
   for(region in RoadLimitStore.REGIONS){
@@ -70,6 +71,7 @@ import java.time.ZoneOffset
   if(failed)Text(stringResource(R.string.road_limit_import_failed),color=MaterialTheme.colorScheme.error)
   OutlinedButton(onClick={pick.launch(arrayOf("*/*"))},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.road_limit_import))}
   TextButton(onClick={try{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/archimede-projects/DriveHome/releases")))}catch(_:Exception){Toast.makeText(context,R.string.not_installed,Toast.LENGTH_SHORT).show()}},enabled=!busy){Text(stringResource(R.string.road_limit_download))}
+  TextButton(onClick={try{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/archimede-projects/DriveHome/blob/main/docs/fonti-cartografiche-offline.md")))}catch(_:Exception){Toast.makeText(context,R.string.not_installed,Toast.LENGTH_SHORT).show()}},enabled=!busy){Text(stringResource(R.string.road_limit_guide))}
   TextButton(onClick={try{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://www.openstreetmap.org/copyright")))}catch(_:Exception){Toast.makeText(context,R.string.not_installed,Toast.LENGTH_SHORT).show()}}){Text("© OpenStreetMap contributors · ODbL")}
  }
  removal?.let{entry->
@@ -96,3 +98,18 @@ import java.time.ZoneOffset
  "isole"->R.string.road_region_isole
  else->R.string.road_region_italy
 })
+
+internal fun LimitStatus.label()=when(this){
+ LimitStatus.WAIT_GPS->R.string.limit_diag_gps
+ LimitStatus.DIRECTION->R.string.limit_diag_direction
+ LimitStatus.STATIONARY->R.string.limit_diag_stationary
+ LimitStatus.NO_ARCHIVE->R.string.limit_diag_archive
+ LimitStatus.EXPIRED->R.string.road_limit_expired
+ LimitStatus.NO_ROAD->R.string.limit_diag_no_road
+ LimitStatus.UNKNOWN->R.string.limit_diag_unknown
+ LimitStatus.AMBIGUOUS->R.string.limit_diag_ambiguous
+ LimitStatus.ERROR->R.string.limit_diag_error
+ LimitStatus.SLOW->R.string.limit_diag_slow
+ LimitStatus.CONFIRMING->R.string.limit_diag_confirming
+ LimitStatus.CONFIRMED->R.string.limit_diag_confirmed
+}

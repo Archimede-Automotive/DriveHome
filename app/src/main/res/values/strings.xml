@@ -169,4 +169,19 @@
  <string name="road_region_sud">Sud</string>
  <string name="road_region_isole">Isole</string>
  <string name="road_region_italy">Italy (combined)</string>
+ <string name="road_limit_diagnostics">Road-limit diagnostics on Home</string>
+ <string name="road_limit_guide">Country download guide</string>
+ <string name="limit_diag_gps">Limit: GPS not reliable</string>
+ <string name="limit_diag_direction">Limit: GPS direction unavailable or uncertain</string>
+ <string name="limit_diag_stationary">Limit: stopped or moving too slowly</string>
+ <string name="limit_diag_archive">Limit: no archive installed</string>
+ <string name="limit_diag_no_road">Limit: no nearby road in installed data</string>
+ <string name="limit_diag_unknown">Limit: OSM value unavailable</string>
+ <string name="limit_diag_ambiguous">Limit: conflicting roads or values</string>
+ <string name="limit_diag_error">Limit: data error or too many candidate roads</string>
+ <string name="limit_diag_slow">Limit: fix superseded during lookup</string>
+ <string name="limit_diag_confirming">Limit: awaiting confirmation</string>
+ <string name="limit_diag_confirmed">Limit: confirmed</string>
+ <string name="weather_retry_wait">Waiting for next attempt…</string>
+ <string name="weather_last_sample">Last valid data · retry pending</string>
 </resources>

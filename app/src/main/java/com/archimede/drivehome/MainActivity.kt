@@ -128,6 +128,7 @@ class MainActivity : ComponentActivity() {
   var showRoadLimit by remember { mutableStateOf(prefs.getBoolean("road_limit_enabled",true)) }
   val roadLimitStore=remember{RoadLimitStore(this@MainActivity)}
   var roadLimitRevision by remember{mutableIntStateOf(0)}
+  var roadDiagnostics by remember{mutableStateOf(prefs.getBoolean("road_limit_diagnostics",false))}
   var quickNavigator by remember { mutableStateOf(prefs.getString("quick_navigator","drivehome").orEmpty()) }
   var vehicleInfo by remember { mutableStateOf(false) }
   var consent by remember { mutableIntStateOf(0) }
@@ -363,10 +364,10 @@ class MainActivity : ComponentActivity() {
         val gaugeHeight=CockpitLayoutPolicy.gaugeHeight(maxHeight.value.toInt(),displayMedia,showFavoriteStrip,homeWidget,wide,fontScale).dp
         val rightPanels=displayMedia||showFavoriteStrip
         val searchBody:@Composable ()->Unit={
-         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null},gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision)
+         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null},gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics)
          val selected=navApps.firstOrNull{it.pkg==quickNavigator}
          FiestaPanel(corner=16.dp,emphasized=true){
-          Row(Modifier.fillMaxWidth().heightIn(min=78.dp).clickable(role=Role.Button,onClick={navigate("")}).padding(12.dp),
+          Row(Modifier.fillMaxWidth().heightIn(min=if(wide)56.dp else 78.dp).clickable(role=Role.Button,onClick={navigate("")}).padding(if(wide)8.dp else 12.dp),
            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
            if(selected!=null)AppIcon(selected,Modifier.size(42.dp))
            else Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(36.dp))
@@ -472,7 +473,7 @@ class MainActivity : ComponentActivity() {
         item { Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.show_speed),modifier=Modifier.weight(1f));Switch(checked=showSpeed,onCheckedChange={showSpeed=it;prefs.edit().putBoolean("home_speed",it).apply()})} }
         item { Text(stringResource(R.string.instrument_disclosure),color=muted,style=MaterialTheme.typography.bodySmall) }
         item { SectionTitle(R.string.road_limit_title) }
-        item { RoadLimitSettings(roadLimitStore,showRoadLimit,{showRoadLimit=it;prefs.edit().putBoolean("road_limit_enabled",it).apply()},{roadLimitRevision++}) }
+        item { RoadLimitSettings(roadLimitStore,showRoadLimit,{showRoadLimit=it;prefs.edit().putBoolean("road_limit_enabled",it).apply()},{roadLimitRevision++},roadDiagnostics,{roadDiagnostics=it;prefs.edit().putBoolean("road_limit_diagnostics",it).apply()}) }
         item { Text(stringResource(R.string.theme),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,modifier=Modifier.padding(vertical=8.dp)) }
         items(ThemeMode.entries.toList()) { option ->
          Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(12.dp)) {
@@ -656,7 +657,7 @@ class MainActivity : ComponentActivity() {
       if(ready)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){controls()}
      }
      if(ready)PlaybackPulse(state.audible,Modifier.fillMaxWidth().height(20.dp))
-     else TextButton(onClick=onOpen,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.open_external_app))}
+     if(!ready||state.title.isNullOrBlank()&&!state.canPlay&&!state.canPause)TextButton(onClick=onOpen,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.open_external_app))}
     }
    }
   }

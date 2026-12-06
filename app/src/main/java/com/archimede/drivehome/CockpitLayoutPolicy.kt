@@ -5,7 +5,7 @@ internal object CockpitLayoutPolicy {
  /** Allocate the visible dashboard, not hidden panels. Keep scroll as the small-screen fallback. */
  fun gaugeHeight(height:Int,media:Boolean,favorites:Boolean,widget:Boolean,wide:Boolean,fontScale:Float):Int {
   val h=height.coerceAtLeast(0)
-  if(wide)return (h*0.40f).toInt().coerceIn(132,240)
+  if(wide)return (h*0.34f).toInt().coerceIn(96,200)
   val scale=fontScale.coerceIn(1f,2f)
   val reserved=((230+(if(media)112 else 0)+(if(favorites)130 else 0)+(if(widget)190 else 0))*scale).toInt()
   return (h-reserved).coerceIn(132,340)
