@@ -184,4 +184,8 @@
  <string name="limit_diag_confirmed">Limit: confirmed</string>
  <string name="weather_retry_wait">Waiting for next attempt…</string>
  <string name="weather_last_sample">Last valid data · retry pending</string>
+ <string name="road_shadow_enable">DriveRoad experimental comparison</string>
+ <string name="road_shadow_disclosure">Off by default. Uses existing offline archives and foreground GPS only. Session counters are not saved. The dashboard limit is unchanged. Comparisons are not proof of legal limits.</string>
+ <string name="road_shadow_samples">Samples: %1$d · Agree: %2$d · Differ: %3$d</string>
+ <string name="road_shadow_availability">DriveRoad only: %1$d · Previous only: %2$d · Neither: %3$d · Errors: %4$d</string>
 </resources>

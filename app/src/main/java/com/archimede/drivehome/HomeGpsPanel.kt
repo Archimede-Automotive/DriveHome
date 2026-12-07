@@ -42,9 +42,15 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
+import java.util.concurrent.Executors
+import com.archimede.driveroad.GpsFix
+import com.archimede.driveroad.MatchStage
 
 /** Foreground-only location session, independent of any map renderer. */
-@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,gaugeHeight:androidx.compose.ui.unit.Dp=154.dp,roadStore:RoadLimitStore?=null,roadEnabled:Boolean=false,roadRevision:Int=0,roadDiagnostics:Boolean=false) {
+@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,gaugeHeight:androidx.compose.ui.unit.Dp=154.dp,roadStore:RoadLimitStore?=null,roadEnabled:Boolean=false,roadRevision:Int=0,roadDiagnostics:Boolean=false,shadowEnabled:Boolean=false,onShadowComparison:(ShadowComparison)->Unit={}) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentSolarFix by rememberUpdatedState(onSolarFix)
@@ -53,6 +59,10 @@ import kotlinx.coroutines.flow.collect
  var status by remember { mutableIntStateOf(R.string.gps_off) }
  var cachedFix by remember { mutableStateOf(false) }
  var googleFix by remember { mutableStateOf(false) }
+ var shadowForeground by remember { mutableStateOf(false) }
+ var shadowEpoch by remember { mutableIntStateOf(0) }
+ var shadowFloor by remember { mutableLongStateOf(0L) }
+ val shadowCallback by rememberUpdatedState(onShadowComparison)
  DisposableEffect(gpsEnabled,assisted,google,lifecycle) {
   val manager=context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
   var listening=false
@@ -74,13 +84,14 @@ import kotlinx.coroutines.flow.collect
    @Suppress("DEPRECATION")
    override fun onStatusChanged(provider:String?,status:Int,extras:android.os.Bundle?) {}
    override fun onProviderEnabled(provider:String) {if(location==null)status=R.string.gps_wait}
-   override fun onProviderDisabled(provider:String) {if(location==null)status=R.string.gps_unavailable}
+   override fun onProviderDisabled(provider:String) {shadowEpoch++;shadowFloor=SystemClock.elapsedRealtimeNanos();if(location==null)status=R.string.gps_unavailable}
   }
-  fun stop() {foreground=false;googleSession?.stop();googleSession=null;if(listening)runCatching{manager.removeUpdates(listener)};listening=false;location=null;cachedFix=false;googleFix=false;clearFix()}
+  fun stop() {shadowForeground=false;shadowEpoch++;shadowFloor=SystemClock.elapsedRealtimeNanos();foreground=false;googleSession?.stop();googleSession=null;if(listening)runCatching{manager.removeUpdates(listener)};listening=false;location=null;cachedFix=false;googleFix=false;clearFix()}
   fun start() {
    if(!gpsEnabled || foreground)return
    if(ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED) {status=R.string.gps_precise_required;return}
    foreground=true
+   shadowForeground=true;shadowEpoch++;shadowFloor=SystemClock.elapsedRealtimeNanos()
    status=R.string.gps_wait
    val providers=buildList {
     if((assisted || google) && Build.VERSION.SDK_INT>=31 && manager.allProviders.contains(LocationManager.FUSED_PROVIDER))add(LocationManager.FUSED_PROVIDER)
@@ -98,7 +109,7 @@ import kotlinx.coroutines.flow.collect
     val session=GooglePositionSession(context) { value,cached -> accept(value,cached,true) }
     if(session.start())googleSession=session
    }
-   if(!listening && googleSession==null){foreground=false;if(location==null)status=R.string.gps_unavailable}
+   if(!listening && googleSession==null){shadowForeground=false;foreground=false;if(location==null)status=R.string.gps_unavailable}
   }
   val observer=LifecycleEventObserver { _,event -> when(event) {Lifecycle.Event.ON_RESUME->start();Lifecycle.Event.ON_PAUSE,Lifecycle.Event.ON_STOP->stop();else->Unit} }
   lifecycle.addObserver(observer)
@@ -120,6 +131,39 @@ import kotlinx.coroutines.flow.collect
  fun asLimitFix(l:Location?,cached:Boolean):LimitFix?{
   if(l==null||cached||l.isFromMockProvider||!l.hasSpeed()||!l.hasBearing()||!l.hasBearingAccuracy())return null
   return LimitFix(l.latitude,l.longitude,l.accuracy,l.bearing,l.bearingAccuracyDegrees,l.speed,l.elapsedRealtimeNanos/1_000_000L)
+ }
+ // Shadow evaluation is opt-in, foreground-only and never feeds roadLimit.
+ // Separate single worker keeps DriveRoad ownership stable; conflate latest fix.
+ LaunchedEffect(roadStore,shadowEnabled,gpsEnabled,shadowForeground,shadowEpoch,roadRevision){
+  if(!shadowEnabled||!gpsEnabled||!shadowForeground||roadStore==null)return@LaunchedEffect
+  val epoch=shadowEpoch
+  val floor=shadowFloor
+  val dispatcher=Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+  try{
+   val probe=withContext(dispatcher){RoadShadowProbe()}
+   snapshotFlow{location to cachedFix}.conflate().collect{(l,cached)->
+    val now=SystemClock.elapsedRealtime()
+    if(l==null||cached||l.isFromMockProvider||!l.hasAccuracy()||l.elapsedRealtimeNanos<=floor||
+     !l.accuracy.isFinite()||l.accuracy<=0f||(now-l.elapsedRealtimeNanos/1_000_000L) !in 0L..3500L){
+     withContext(dispatcher){probe.reset()}
+    }else{
+     val fix=GpsFix(l.latitude,l.longitude,l.accuracy.toDouble(),l.elapsedRealtimeNanos/1_000_000L)
+     val legacy=asLimitFix(l,cached)
+     val comparison=try{
+      val (stage,value)=withContext(dispatcher){roadStore.withShadowReader{probe.observe(it,fix)}}
+      if(stage==MatchStage.DATA_ERROR||stage==MatchStage.OVERFLOW)ShadowComparison.ERROR
+      else{
+       val oldResult=legacy?.takeIf{RoadLimitPolicy.usable(it,SystemClock.elapsedRealtime())}?.let{roadStore.lookup(it)}
+       if(oldResult?.status==LimitStatus.ERROR)ShadowComparison.ERROR
+       else compareShadow(value,oldResult?.value)
+      }
+     }catch(e:CancellationException){throw e}
+      catch(_:Exception){withContext(dispatcher){probe.reset()};ShadowComparison.ERROR}
+     if(shadowForeground&&shadowEpoch==epoch&&SystemClock.elapsedRealtime()-fix.elapsedMs in 0L..3500L)
+      shadowCallback(comparison)
+    }
+   }
+  }finally{dispatcher.close()}
  }
  // Sequential collector: newer fixes conflate rather than cancel a disk query.
  LaunchedEffect(confirmation){

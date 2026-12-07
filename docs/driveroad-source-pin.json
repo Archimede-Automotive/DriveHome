@@ -1,0 +1,66 @@
+{
+  "repository": "archimede-projects/DriveRoad",
+  "commit": "3149bba0b1529533782eaabbcba03f54c74a9485",
+  "files": [
+    {
+      "path": "app/src/main/java/com/archimede/driveroad/android/AndroidRoadSession.kt",
+      "upstream": "android-adapter/src/main/kotlin/com/archimede/driveroad/android/AndroidRoadSession.kt",
+      "git_blob_sha1": "476db694db68788d0c6006c23bc49d962fbc3d8e"
+    },
+    {
+      "path": "app/src/main/java/com/archimede/driveroad/android/AndroidRoadSqlConnection.kt",
+      "upstream": "android-adapter/src/main/kotlin/com/archimede/driveroad/android/AndroidRoadSqlConnection.kt",
+      "git_blob_sha1": "1471ccc91f0f8a07b7220d36c61f7c4749b62dde"
+    },
+    {
+      "path": "app/src/main/java/com/archimede/driveroad/ContinuityMatcher.kt",
+      "upstream": "src/main/kotlin/com/archimede/driveroad/ContinuityMatcher.kt",
+      "git_blob_sha1": "52dfe895fa52ddfa530bdfa3aec2b3247f6cb5bf"
+    },
+    {
+      "path": "app/src/main/java/com/archimede/driveroad/ExplicitSpeedParser.kt",
+      "upstream": "src/main/kotlin/com/archimede/driveroad/ExplicitSpeedParser.kt",
+      "git_blob_sha1": "71cbf696aafbc68c929cd69427175b0cc5aea0b0"
+    },
+    {
+      "path": "app/src/main/java/com/archimede/driveroad/FixWindow.kt",
+      "upstream": "src/main/kotlin/com/archimede/driveroad/FixWindow.kt",
+      "git_blob_sha1": "714ee1647e2b50b06d32540ab80b68a69fa14a6a"
+    },
+    {
+      "path": "app/src/main/java/com/archimede/driveroad/Integrity.kt",
+      "upstream": "src/main/kotlin/com/archimede/driveroad/Integrity.kt",
+      "git_blob_sha1": "f09516b78376dd39a17b1d0361ba3e4f0e6ea506"
+    },
+    {
+      "path": "app/src/main/java/com/archimede/driveroad/LiveRoadLimit.kt",
+      "upstream": "src/main/kotlin/com/archimede/driveroad/LiveRoadLimit.kt",
+      "git_blob_sha1": "aecbedae644f7b4538946cfa1ae20d9a5e261dad"
+    },
+    {
+      "path": "app/src/main/java/com/archimede/driveroad/RestrictionFilter.kt",
+      "upstream": "src/main/kotlin/com/archimede/driveroad/RestrictionFilter.kt",
+      "git_blob_sha1": "5e0a07940c0a4afee74bce16507c4e6909070cb7"
+    },
+    {
+      "path": "app/src/main/java/com/archimede/driveroad/RoadDatasetReader.kt",
+      "upstream": "src/main/kotlin/com/archimede/driveroad/RoadDatasetReader.kt",
+      "git_blob_sha1": "34d69815229f330863de0a046322f05a5a009a34"
+    },
+    {
+      "path": "app/src/main/java/com/archimede/driveroad/RoadModels.kt",
+      "upstream": "src/main/kotlin/com/archimede/driveroad/RoadModels.kt",
+      "git_blob_sha1": "53e247ffd2908b9195653d842e87a8862ef084f6"
+    },
+    {
+      "path": "app/src/main/java/com/archimede/driveroad/RoadSpeedPolicy.kt",
+      "upstream": "src/main/kotlin/com/archimede/driveroad/RoadSpeedPolicy.kt",
+      "git_blob_sha1": "58fe2fa0e9a23e6dfe006d94782a2fde09b2d497"
+    },
+    {
+      "path": "app/src/main/java/com/archimede/driveroad/VerifiedDatasetStore.kt",
+      "upstream": "src/main/kotlin/com/archimede/driveroad/VerifiedDatasetStore.kt",
+      "git_blob_sha1": "00ebf34cd6e94f77399a58c2a579695f2f23154e"
+    }
+  ]
+}

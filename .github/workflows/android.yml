@@ -32,6 +32,8 @@ jobs:
           gradle-version: '8.9'
       - name: Test offline road data generator
         run: python3 -m unittest discover -s scripts -p 'test_road_limits.py'
+      - name: Verify pinned DriveRoad source snapshot
+        run: python3 scripts/verify_driveroad_source.py
       - name: Build and test
         run: gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon --stacktrace
       - name: Check APK for sensitive access

@@ -73,6 +73,23 @@ internal class RoadLimitStore(private val context:Context){
  suspend fun info():List<RoadLimitDataset> = withContext(Dispatchers.IO){
   mutex.withLock{installed().map{it.data}}
  }
+ /** Experimental shadow reader shares the existing catalog mutex. Open validated
+  * app-private v1 files read-only, with no second archive or migration of data
+  * beyond the store's existing legacy-file handling. Caller owns one worker. */
+ suspend fun <T> withShadowReader(block:(com.archimede.driveroad.RegionalRoadReader)->T):T=mutex.withLock{
+  val connections=mutableListOf<com.archimede.driveroad.android.AndroidRoadSqlConnection>()
+  try{
+   val readers=installed().map{entry->
+    val sql=com.archimede.driveroad.android.AndroidRoadSqlConnection.open(entry.file.toPath())
+    connections.add(sql)
+    com.archimede.driveroad.RoadDatasetReader.open(sql).also{
+     require(it.info.format==com.archimede.driveroad.DatasetFormat.DRIVEHOME_V1&&
+      it.info.region==entry.data.region&&it.info.timestampMs==entry.data.timestamp)
+    }
+   }
+   block(com.archimede.driveroad.RegionalRoadReader(readers))
+  }finally{connections.asReversed().forEach{it.close()}}
+ }
  /** Explicit removal of only the named region, never the source file selected via SAF. */
  suspend fun remove(region:String)=withContext(Dispatchers.IO){
   mutex.withLock{

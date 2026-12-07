@@ -184,4 +184,8 @@
  <string name="limit_diag_confirmed">Limite: dato confermato</string>
  <string name="weather_retry_wait">In attesa del prossimo tentativo…</string>
  <string name="weather_last_sample">Ultimo dato valido · nuovo tentativo</string>
+ <string name="road_shadow_enable">Confronto sperimentale DriveRoad</string>
+ <string name="road_shadow_disclosure">Disattivato di default. Usa solo gli archivi offline esistenti e il GPS in primo piano. I conteggi della sessione non vengono salvati. Il limite nel cruscotto non cambia. I confronti non provano il limite legale.</string>
+ <string name="road_shadow_samples">Campioni: %1$d · Concordi: %2$d · Discordi: %3$d</string>
+ <string name="road_shadow_availability">Solo DriveRoad: %1$d · Solo precedente: %2$d · Nessuno: %3$d · Errori: %4$d</string>
 </resources>

@@ -217,3 +217,6 @@
 - Preserve legacy v1 archive, install multiple regional packages and update only matching region.
 - Merge indexed candidates across extracts; conflicts, stale or unknown geometry suppress the sign.
 - Region inventory, size/date, explicit removal, manual browser downloads; remaining macro-regions built separately in CI. No new permissions.
+
+## 0.5.16 — DriveRoad shadow pilot (development)
+- Opt-in session-only comparison on existing local v1 road-limit archives; no change to dashboard limit source, GPS permissions or network. Counts only, no location history. Pin exact DriveRoad source, including verified bounded low-speed motion window. Build/security and physical QA pending; no automatic release.

@@ -129,6 +129,9 @@ class MainActivity : ComponentActivity() {
   val roadLimitStore=remember{RoadLimitStore(this@MainActivity)}
   var roadLimitRevision by remember{mutableIntStateOf(0)}
   var roadDiagnostics by remember{mutableStateOf(prefs.getBoolean("road_limit_diagnostics",false))}
+  // Session-only opt-in: never enabled automatically after restart.
+  var roadShadowEnabled by remember{mutableStateOf(false)}
+  var roadShadowStats by remember{mutableStateOf(RoadShadowStats())}
   var quickNavigator by remember { mutableStateOf(prefs.getString("quick_navigator","drivehome").orEmpty()) }
   var vehicleInfo by remember { mutableStateOf(false) }
   var consent by remember { mutableIntStateOf(0) }
@@ -364,7 +367,7 @@ class MainActivity : ComponentActivity() {
         val gaugeHeight=CockpitLayoutPolicy.gaugeHeight(maxHeight.value.toInt(),displayMedia,showFavoriteStrip,homeWidget,wide,fontScale).dp
         val rightPanels=displayMedia||showFavoriteStrip
         val searchBody:@Composable ()->Unit={
-         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null},gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics)
+         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null},gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,shadowEnabled=roadShadowEnabled,onShadowComparison={if(roadShadowEnabled)roadShadowStats=roadShadowStats.record(it)})
          val selected=navApps.firstOrNull{it.pkg==quickNavigator}
          FiestaPanel(corner=16.dp,emphasized=true){
           Row(Modifier.fillMaxWidth().heightIn(min=if(wide)56.dp else 78.dp).clickable(role=Role.Button,onClick={navigate("")}).padding(if(wide)8.dp else 12.dp),
@@ -474,6 +477,17 @@ class MainActivity : ComponentActivity() {
         item { Text(stringResource(R.string.instrument_disclosure),color=muted,style=MaterialTheme.typography.bodySmall) }
         item { SectionTitle(R.string.road_limit_title) }
         item { RoadLimitSettings(roadLimitStore,showRoadLimit,{showRoadLimit=it;prefs.edit().putBoolean("road_limit_enabled",it).apply()},{roadLimitRevision++},roadDiagnostics,{roadDiagnostics=it;prefs.edit().putBoolean("road_limit_diagnostics",it).apply()}) }
+        item {
+         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+          Text(stringResource(R.string.road_shadow_enable),Modifier.weight(1f))
+          Switch(roadShadowEnabled,{roadShadowEnabled=it;roadShadowStats=RoadShadowStats()})
+         }
+         Text(stringResource(R.string.road_shadow_disclosure),color=muted,style=MaterialTheme.typography.bodySmall)
+         if(roadShadowEnabled){
+          Text(stringResource(R.string.road_shadow_samples,roadShadowStats.samples,roadShadowStats.agree,roadShadowStats.differ),style=MaterialTheme.typography.bodySmall)
+          Text(stringResource(R.string.road_shadow_availability,roadShadowStats.roadOnly,roadShadowStats.legacyOnly,roadShadowStats.neither,roadShadowStats.errors),style=MaterialTheme.typography.bodySmall)
+         }
+        }
         item { Text(stringResource(R.string.theme),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,modifier=Modifier.padding(vertical=8.dp)) }
         items(ThemeMode.entries.toList()) { option ->
          Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(12.dp)) {
