@@ -34,3 +34,7 @@ Ford Fiesta VI, Hizpo QS8 8/128 verticale, Galaxy S25 FE, OBD da identificare. V
 Fiesta Night Cockpit GT: #0E0E10, #1B1C20, #D32E3E, #B7B9BE; giorno/notte/solare, controlli grandi e contrasto. Conservare mockup approvati; nuove schermate sostanziali: proposta, approvazione, freeze reference, implementazione, screenshot comparativo, correzione. Nessun valore fittizio.
 ## Regole
 Versioni e SHA verificati live prima di ogni intervento; distinguere implementato, build, test, emulatore, APK, device e guida. CI obbligatoria e firma permanente, niente overwrite. Non cambiare app estranee, permessi sensibili, sicurezza ECU o UI approvata senza specifico gate. Nessun tracking/ads/root/server obbligatorio. Priorità P3 rifiniture grafiche, P4 DriveCam/Guard/Service/Control/Core da valutare senza creazione automatica.
+
+## Readback Phase I
+- DriveWave commit 70761809 readback: 5 soli file docs/CI, PR #1 rinominata Phase I consolidation e resta draft. Nuovo [run 48116787160](https://github.com/archimede-projects/DriveWave/actions/runs/48116787160): in_progress / non concluso all'ultima verifica; non dichiarare green prima del readback success.
+- Staging centrale creato in questo branch, commit 431afae8 verificato (3 soli file Markdown). Nessuna modifica runtime delle cinque app, nessuna nuova APK. DriveEcosystem da creare via UI privata nell'organizzazione; connettore non espone l'azione di creazione né i segreti/dispatch Actions.
