@@ -223,4 +223,7 @@
  <string name="gt_obd_unavailable">OBD non integrato</string>
  <string name="gt_obd_motor">MOTORE</string>
  <string name="gt_obd_voltage">ECU</string>
+ <string name="gt_suggested_shortcuts">Mostra app suggerite nella Home</string>
+ <string name="gt_dismiss_suggestion">Nascondi suggerimento</string>
+ <string name="gt_more_apps">Altro</string>
 </resources>

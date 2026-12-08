@@ -1,3 +1,9 @@
+## 0.5.21 — GT reference proportion corrections
+- Corrected elliptical GPS dial to a circular arc with a larger numerical speed, separated labels and layered metallic rim; proportion-based height allocation.
+- Balanced upper panels, larger compass, Trip metric and OBD icons, geometric GT slashes, centered navigation action and framed illuminated dock.
+- Favorites title with three red slashes, readable real app tiles, fixed More shortcut; optional installed-app suggestions (Maps, Spotify, YouTube, phone, WhatsApp) without changing saved favorites. Long-press suggestions to add or dismiss.
+- Compact media panel, preserved actual media controls, no new permissions or simulated OBD data. Device visual validation pending.
+
 ## 0.5.20 — GT Hybrid cockpit (visual candidate)
 - Approved 8 Dec reference: black/red silver-rim GPS dial, true limit only, dual Trip rows with independent long-press reset, compass, GT Hybrid instrument, customizable vehicle name, fixed dock and Casa/Lavoro/Preferiti retained.
 - Theme options moved to top of Settings; Android status clock remains the only clock. Existing favorite apps, navigation and media data/controls remain real.

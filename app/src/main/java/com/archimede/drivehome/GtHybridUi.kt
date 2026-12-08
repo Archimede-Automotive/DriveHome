@@ -33,14 +33,44 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.cos
 import kotlin.math.sin
 
+/** Three red GT slashes, geometric rather than text glyphs. */
+@Composable internal fun GtSlashMark(modifier:Modifier=Modifier){
+ val red=MaterialTheme.colorScheme.primary
+ Canvas(modifier){
+  val w=size.width;val h=size.height
+  for(i in 0..2){
+   val x=w*i*.29f
+   val p=Path().apply{moveTo(x,h);lineTo(x+w*.23f,0f);lineTo(x+w*.40f,0f);lineTo(x+w*.17f,h);close()}
+   drawPath(p,Brush.linearGradient(listOf(red,red.copy(alpha=.65f)),start=Offset(x,0f),end=Offset(x+w*.25f,h)))
+  }
+ }
+}
+@Composable private fun GtObdIcon(temperature:Boolean,modifier:Modifier=Modifier){
+ val red=MaterialTheme.colorScheme.primary
+ Canvas(modifier){
+  val w=size.width;val h=size.height;val stroke=1.5.dp.toPx()
+  if(temperature){
+   val p=Path().apply{moveTo(w*.37f,h*.63f);lineTo(w*.37f,h*.16f);quadraticBezierTo(w*.5f,-h*.02f,w*.63f,h*.16f);lineTo(w*.63f,h*.63f)}
+   drawPath(p,red,style=Stroke(stroke,cap=StrokeCap.Round))
+   drawCircle(red,w*.25f,Offset(w*.5f,h*.72f),style=Stroke(stroke))
+   drawLine(red,Offset(w*.5f,h*.25f),Offset(w*.5f,h*.73f),stroke,StrokeCap.Round)
+  }else{
+   drawRect(red,Offset(w*.09f,h*.27f),Size(w*.82f,h*.58f),style=Stroke(stroke))
+   for(x in listOf(.25f,.75f))drawLine(red,Offset(w*x,h*.27f),Offset(w*x,h*.14f),stroke)
+   drawLine(red,Offset(w*.22f,h*.56f),Offset(w*.42f,h*.56f),stroke)
+   drawLine(red,Offset(w*.60f,h*.56f),Offset(w*.80f,h*.56f),stroke)
+   drawLine(red,Offset(w*.70f,h*.44f),Offset(w*.70f,h*.68f),stroke)
+  }
+ }
+}
 /** Visual shell only. Do not display a connected state or readings without a real approved OBD source. */
 @Composable internal fun GtHybridPanel(modifier:Modifier=Modifier){
  val scheme=MaterialTheme.colorScheme
  val dark=scheme.background.red<.5f
  val shape=RoundedCornerShape(10.dp)
- Column(modifier.testTag("hybrid_zone").background(scheme.background,shape).border(1.dp,scheme.primary.copy(alpha=.85f),shape).padding(horizontal=4.dp,vertical=3.dp),horizontalAlignment=Alignment.CenterHorizontally){
+ Column(modifier.testTag("hybrid_zone").heightIn(min=112.dp).background(scheme.background,shape).border(1.dp,scheme.primary.copy(alpha=.85f),shape).padding(horizontal=4.dp,vertical=3.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
   Text(stringResource(R.string.gt_obd_unavailable),fontSize=9.sp,lineHeight=11.sp,color=scheme.onSurfaceVariant,textAlign=TextAlign.Center,maxLines=2)
-  Box(Modifier.fillMaxWidth().height(47.dp),contentAlignment=Alignment.Center){
+  Box(Modifier.fillMaxWidth().height(52.dp),contentAlignment=Alignment.Center){
    Canvas(Modifier.matchParentSize()){
     val top=Offset(4.dp.toPx(),4.dp.toPx())
     val oval=Size((size.width-8.dp.toPx()).coerceAtLeast(1f),size.height*1.72f)
@@ -62,12 +92,18 @@ import kotlin.math.sin
   HorizontalDivider(color=scheme.primary.copy(alpha=.6f))
   Row(Modifier.fillMaxWidth().padding(top=2.dp),verticalAlignment=Alignment.CenterVertically){
    Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){
-    Text("— °C",fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1)
+    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
+     GtObdIcon(true,Modifier.size(12.dp))
+     Text("— °C",fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1)
+    }
     Text(stringResource(R.string.gt_obd_motor),fontSize=8.sp,lineHeight=10.sp,maxLines=1,color=scheme.onSurfaceVariant)
    }
    Box(Modifier.width(1.dp).height(22.dp).background(scheme.primary.copy(alpha=.5f)))
    Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){
-    Text("— V",fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1)
+    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
+     GtObdIcon(false,Modifier.size(12.dp))
+     Text("— V",fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1)
+    }
     Text(stringResource(R.string.gt_obd_voltage),fontSize=8.sp,lineHeight=10.sp,maxLines=1,color=scheme.onSurfaceVariant)
    }
   }
@@ -79,13 +115,15 @@ import kotlin.math.sin
  val scheme=MaterialTheme.colorScheme
  val red=scheme.primary
  val fontScale=LocalDensity.current.fontScale.coerceIn(1f,2f)
- val h=maxOf(preferredHeight,if(limit!=null)132.dp else 116.dp)*fontScale
- val speedFont=if(h<140.dp)44.sp else if(h<180.dp)57.sp else 72.sp
+ val h=maxOf(preferredHeight,if(limit!=null)158.dp else 150.dp)*fontScale
+ val speedFont=(h.value*(if(limit!=null).36f else .43f)/fontScale).coerceIn(48f,108f).sp
  Box(Modifier.fillMaxWidth().height(h).testTag("gt_speed_dial")){
   Canvas(Modifier.matchParentSize()){
    val w=size.width;val height=size.height
-   val cx=w*.5f;val cy=height*.79f
-   val rx=w*.43f;val ry=height*.71f
+   val cx=w*.5f
+   val r=GtDialPolicy.radius(w/density,height/density)*density
+   val rx=r;val ry=r
+   val cy=r+4.dp.toPx()
    val top=Offset(cx-rx,cy-ry)
    val oval=Size(rx*2,ry*2)
    val start=GtDialPolicy.START;val sweep=GtDialPolicy.SWEEP
@@ -94,7 +132,7 @@ import kotlin.math.sin
     return Offset(cx+(cos(a)*rx*f).toFloat(),cy+(sin(a)*ry*f).toFloat())
    }
    val face=if(dark)Color(0xFF08090C)else Color(0xFFF3F4F7)
-   drawArc(face,start,sweep,true,top,oval)
+   drawArc(Brush.radialGradient(if(dark)listOf(Color(0xFF15161A),face,Color.Black)else listOf(Color.White,face),center=Offset(cx,cy),radius=r),start,sweep,true,top,oval)
    if(dark){
     val cell=7.dp.toPx()
     for(ix in 0..((w/(cell*1.5f)).toInt()+1))for(iy in 0..((height/(cell*1.73f)).toInt()+1)){
@@ -107,15 +145,26 @@ import kotlin.math.sin
         if(k==0)moveTo(px,py)else lineTo(px,py)
        };close()
       }
-      val wing=x<w*.17f||x>w*.83f
-      drawPath(p,if(wing)red.copy(alpha=.24f)else Color(0xFF22242A).copy(alpha=.55f),style=Stroke(.7.dp.toPx()))
+      val dist=kotlin.math.sqrt((x-cx)*(x-cx)+(y-cy)*(y-cy))
+      val wing=dist>r*.99f&& (x<w*.22f||x>w*.78f)
+      val inside=dist<r*.93f
+      if(wing||inside){
+       val intensity=if(wing)(.12f+.42f*(1f-kotlin.math.abs(y-height*.46f)/height).coerceIn(0f,1f))else .09f
+       drawPath(p,if(wing)Color(0xFF220009).copy(alpha=.68f)else Color(0xFF101115))
+       drawPath(p,if(wing)red.copy(alpha=intensity)else Color(0xFF777981).copy(alpha=.16f),style=Stroke(.65.dp.toPx()))
+      }
      }
     }
-    val wings=Path().apply{moveTo(0f,height*.25f);lineTo(w*.22f,height*.02f);moveTo(w,height*.25f);lineTo(w*.78f,height*.02f)}
+    val wings=Path().apply{
+     moveTo(0f,height*.19f);quadraticBezierTo(w*.13f,height*.09f,w*.27f,height*.02f)
+     moveTo(w,height*.19f);quadraticBezierTo(w*.87f,height*.09f,w*.73f,height*.02f)
+    }
     for(i in 4 downTo 1)drawPath(wings,red.copy(alpha=.03f*i),style=Stroke((i*3).dp.toPx()))
     drawPath(wings,red.copy(alpha=.80f),style=Stroke(1.6.dp.toPx()))
    }
-   drawArc(Brush.linearGradient(if(dark)listOf(Color(0xFFF1F1F4),Color(0xFF585B64),Color(0xFFD9DCE0),Color(0xFF42444C))else listOf(Color(0xFF747984),Color.White,Color(0xFF81858D))),start,sweep,false,top,oval,style=Stroke(6.dp.toPx()))
+   drawArc(if(dark)Color(0xFF222329)else Color(0xFF757984),start,sweep,false,top,oval,style=Stroke(9.dp.toPx()))
+   drawArc(Brush.linearGradient(if(dark)listOf(Color.White,Color(0xFF6D7079),Color(0xFFE4E6EB),Color(0xFF313239))else listOf(Color(0xFF747984),Color.White,Color(0xFF81858D)),start=Offset(0f,0f),end=Offset(w,height)),start,sweep,false,top,oval,style=Stroke(6.dp.toPx()))
+   drawArc(Color.White.copy(alpha=if(dark).66f else .85f),start,sweep,false,top,oval,style=Stroke(.8.dp.toPx()))
    val innerTop=Offset(cx-rx*.93f,cy-ry*.93f);val inner=Size(rx*1.86f,ry*1.86f)
    if(dark)for(i in 4 downTo 1)drawArc(red.copy(alpha=.04f*i),start,sweep,false,innerTop,inner,style=Stroke((i*2).dp.toPx()))
    drawArc(red.copy(alpha=.52f),start,sweep,false,innerTop,inner,style=Stroke(1.5.dp.toPx()))
@@ -136,19 +185,19 @@ import kotlin.math.sin
     val major=i%4==0
     drawLine(scheme.onSurfaceVariant.copy(alpha=if(major)1f else .7f),point(a,.90f),point(a,if(major).81f else .86f),(if(major)1.3f else .6f).dp.toPx())
     if(major){
-     val p=point(a,.71f)
+     val p=point(a,.77f)
      drawContext.canvas.nativeCanvas.drawText((i*5).toString(),p.x,p.y-(paint.ascent()+paint.descent())/2,paint)
     }
    }
   }
-  Column(Modifier.align(Alignment.TopCenter).padding(top=h*(if(limit!=null).14f else .25f)),horizontalAlignment=Alignment.CenterHorizontally){
-   Text("GPS",fontSize=11.sp,lineHeight=12.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black,color=scheme.onSurfaceVariant)
+  Column(Modifier.align(Alignment.TopCenter).padding(top=h*.25f),horizontalAlignment=Alignment.CenterHorizontally){
+   Text("GPS",fontSize=12.sp,lineHeight=13.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black,color=scheme.onSurfaceVariant)
    Text(speed?.toString()?:"—",fontSize=speedFont,lineHeight=speedFont,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black,maxLines=1,color=if(speed!=null&&limit!=null&&speed>limit)red else scheme.onSurface)
-   Text("km/h",fontSize=12.sp,lineHeight=14.sp,fontStyle=FontStyle.Italic,color=scheme.onSurfaceVariant,fontWeight=FontWeight.Bold)
+   Text("km/h",fontSize=13.sp,lineHeight=14.sp,fontStyle=FontStyle.Italic,color=scheme.onSurfaceVariant,fontWeight=FontWeight.Bold)
   }
   if(limit!=null){
    val label=stringResource(R.string.road_limit_value,limit)
-   Box(Modifier.align(Alignment.BottomCenter).size(37.dp).background(Color.White,CircleShape).border(4.dp,Color(0xFFD82335),CircleShape).semantics{contentDescription=label},contentAlignment=Alignment.Center){
+   Box(Modifier.align(Alignment.BottomCenter).size(33.dp).background(Color.White,CircleShape).border(4.dp,Color(0xFFD82335),CircleShape).semantics{contentDescription=label},contentAlignment=Alignment.Center){
     Text(limit.toString(),fontSize=if(limit>=100)15.sp else 18.sp,lineHeight=19.sp,fontWeight=FontWeight.Black,color=Color(0xFF151515),maxLines=1)
    }
   }
@@ -174,6 +223,6 @@ import kotlin.math.sin
     }
    }
   }
-  Column(Modifier.fillMaxWidth().padding(horizontal=35.dp),content=content)
+  Column(Modifier.fillMaxWidth().padding(horizontal=46.dp),content=content)
  }
 }

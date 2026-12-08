@@ -45,7 +45,7 @@ private fun duration(ms:Long):String {
  val scheme=MaterialTheme.colorScheme
  var confirm by remember{mutableStateOf<Int?>(null)}
  val shape=RoundedCornerShape(10.dp)
- Column(modifier.testTag("trip_zone").background(scheme.background,shape).border(1.dp,scheme.primary.copy(alpha=.80f),shape).padding(horizontal=4.dp,vertical=2.dp)){
+ Column(modifier.testTag("trip_zone").heightIn(min=112.dp).background(scheme.background,shape).border(1.dp,scheme.primary.copy(alpha=.80f),shape).padding(horizontal=4.dp,vertical=2.dp),verticalArrangement=Arrangement.Center){
   for(i in 0..1){
    val active=selected==i
    val totals=if(i==0)reading.a else reading.b
@@ -55,14 +55,24 @@ private fun duration(ms:Long):String {
     .combinedClickable(role=Role.Tab,onClick={onSelect(i)},onLongClickLabel=stringResource(R.string.trip_reset),onLongClick={onSelect(i);confirm=i})
     .semantics{semanticSelected=active}.testTag(if(i==0)"trip_a" else "trip_b")
     .padding(vertical=2.dp),verticalArrangement=Arrangement.Center){
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-     Text("/",color=scheme.primary,fontWeight=FontWeight.Black,fontStyle=FontStyle.Italic,fontSize=12.sp)
-     Text(stringResource(if(i==0)R.string.trip_a else R.string.trip_b),fontSize=11.sp,fontWeight=FontWeight.Bold,fontStyle=FontStyle.Italic,color=if(active)scheme.onSurface else scheme.onSurfaceVariant,maxLines=1,modifier=Modifier.weight(1f))
+    BoxWithConstraints(Modifier.fillMaxWidth()){
+     val inline=maxWidth>=101.dp&&LocalDensity.current.fontScale<=1.15f
+     val title:@Composable ()->Unit={
+      Row(verticalAlignment=Alignment.CenterVertically){
+       Text("/",color=scheme.primary,fontWeight=FontWeight.Black,fontStyle=FontStyle.Italic,fontSize=12.sp)
+       Text(stringResource(if(i==0)R.string.trip_a else R.string.trip_b),fontSize=11.sp,fontWeight=FontWeight.Bold,fontStyle=FontStyle.Italic,color=if(active)scheme.onSurface else scheme.onSurfaceVariant,maxLines=1,softWrap=false)
+      }
+     }
+     val distance:@Composable ()->Unit={
+      Text(stringResource(R.string.trip_distance,totals.metres/1000.0),fontSize=13.sp,lineHeight=15.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+     }
+     if(inline)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)){
+      title();Box(Modifier.weight(1f),contentAlignment=Alignment.CenterEnd){distance()}
+     }else Column{title();TripMetric(0){distance()}}
     }
-    Text(stringResource(R.string.trip_distance,totals.metres/1000.0),fontSize=14.sp,lineHeight=16.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp),verticalAlignment=Alignment.CenterVertically){
-     Text(duration(totals.measuredMs),fontSize=9.sp,lineHeight=11.sp,maxLines=1,softWrap=false,modifier=Modifier.weight(1f))
-     Text(if(average==null)"—" else String.format(Locale.getDefault(),"%.0f",average),fontSize=9.sp,lineHeight=11.sp,color=scheme.onSurfaceVariant,maxLines=1)
+     Box(Modifier.weight(1f)){TripMetric(1){Text(duration(totals.measuredMs),fontSize=9.sp,lineHeight=11.sp,maxLines=1,softWrap=false)}}
+     TripMetric(2){Text(if(average==null)"—" else String.format(Locale.getDefault(),"%.0f",average),fontSize=9.sp,lineHeight=11.sp,color=scheme.onSurfaceVariant,maxLines=1)}
      Text("km/h",fontSize=8.sp,lineHeight=10.sp,color=scheme.onSurfaceVariant,maxLines=1)
     }
    }
@@ -76,9 +86,9 @@ private fun duration(ms:Long):String {
  }
 }
 @Composable private fun TripMetric(kind:Int,content:@Composable ()->Unit){
- val ink=MaterialTheme.colorScheme.onSurfaceVariant
- Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-  Canvas(Modifier.size(12.dp)){
+ val ink=MaterialTheme.colorScheme.primary
+ Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
+  Canvas(Modifier.size(10.dp)){
    val w=size.width;val h=size.height;val stroke=1.2.dp.toPx()
    when(kind){
     0->{
@@ -106,10 +116,10 @@ private fun duration(ms:Long):String {
  val scheme=MaterialTheme.colorScheme
  val dark=scheme.background.red<.5f
  val red=scheme.primary
- Box(modifier.size(72.dp),contentAlignment=Alignment.Center){
+ Box(modifier.size(88.dp),contentAlignment=Alignment.Center){
   Canvas(Modifier.matchParentSize()){
    val c=Offset(size.width/2,size.height/2)
-   val r=size.minDimension*.39f
+   val r=size.minDimension*.41f
    val metal=if(dark)listOf(Color(0xFFF0F1F4),Color(0xFF6D7079),Color(0xFFD8DBE0),Color(0xFF42444B))else listOf(Color(0xFF888D97),Color.White,Color(0xFF555961))
    drawCircle(Brush.linearGradient(metal),r+3.dp.toPx(),c,style=Stroke(4.dp.toPx()))
    val oval=androidx.compose.ui.geometry.Size(r*2,r*2)
@@ -192,7 +202,7 @@ private fun duration(ms:Long):String {
   }else{
    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
     if(mode!=2)TripBlock(reading,selected,onSelect,onReset,Modifier.weight(if(mode==0)1.1f else 1f))
-    if(mode!=1)CompassBlock(heading,magneticFresh,Modifier.weight(if(mode==0).82f else 1f))
+    if(mode!=1)CompassBlock(heading,magneticFresh,Modifier.weight(if(mode==0).94f else 1f))
     if(showHybrid)GtHybridPanel(Modifier.weight(1.13f))
    }
   }

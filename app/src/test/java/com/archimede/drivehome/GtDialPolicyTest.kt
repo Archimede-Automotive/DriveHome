@@ -10,6 +10,10 @@ class GtDialPolicyTest {
   assertEquals(1f,GtDialPolicy.fraction(220),0f)
   assertEquals(1f,GtDialPolicy.fraction(300),0f)
  }
+ @Test fun radiusFitsBothAxes(){
+  assertEquals(137.7f,GtDialPolicy.radius(340f,200f),.01f)
+  assertTrue(GtDialPolicy.radius(340f,150f)*1.31f<=142.01f)
+ }
  @Test fun localLabelIsOptionalAndBounded(){
   assertEquals("Ford Fiesta VI",GtDialPolicy.vehicleLabel("Ford Fiesta VI"))
   assertEquals("Golf",GtDialPolicy.vehicleLabel("Golf"))

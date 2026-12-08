@@ -3,16 +3,15 @@ package com.archimede.drivehome
 /** Automatic fill or explicit widget height; provider minimum always respected. */
 internal object CockpitLayoutPolicy {
  /** Allocate the visible dashboard, not hidden panels. Keep scroll as the small-screen fallback. */
- fun gaugeHeight(height:Int,media:Boolean,favorites:Boolean,widget:Boolean,wide:Boolean,fontScale:Float):Int {
+ fun gaugeHeight(height:Int,media:Boolean,favorites:Boolean,widget:Boolean,wide:Boolean,fontScale:Float,width:Float=360f):Int {
   val h=height.coerceAtLeast(0)
-  if(wide)return (h*0.34f).toInt().coerceIn(96,200)
   val scale=fontScale.coerceIn(1f,2f)
-  val reserved=((230+(if(media)112 else 0)+(if(favorites)130 else 0)+(if(widget)190 else 0))*scale).toInt()
-  // When both lower panels are visible, return recovered header height to the favorite row,
-  // not to an oversized gauge. Small devices retain the scroll fallback.
-  val ceiling=if(media&&favorites&&!widget)160 else if(favorites&&!widget)220 else 340
-  val floor=if(media&&favorites&&!widget&&h in 400..600&&scale<=1.15f)116 else 132
-  return (h-reserved).coerceIn(floor,ceiling)
+  if(wide)return (h*.42f).toInt().coerceIn(112,250)
+  // Reference gauge occupies ~43% of screen width in height. Preserve lower controls;
+  // on constrained screens the body scrolls rather than flattening the instrument.
+  val reserved=((150+(if(media)86 else 0)+(if(favorites)98 else 0)+(if(widget)190 else 0))*scale).toInt()
+  val target=(width*.49f).toInt().coerceIn(150,320)
+  return (h-reserved).coerceIn(150,maxOf(150,target))
  }
 
  fun widgetHeight(height:Int,width:Float,fontScale:Float,minWidget:Int,preferred:Int,media:Boolean,favorites:Boolean,wide:Boolean,automatic:Boolean):Int{

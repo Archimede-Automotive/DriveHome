@@ -10,10 +10,10 @@ class TravelHeaderPolicyTest {
   assertFalse(TravelHeaderPolicy.threeColumns(326f,1.5f))
   assertFalse(TravelHeaderPolicy.threeColumns(Float.NaN,1f))
  }
- @Test fun recoveredSpaceIsNotConsumedByGauge(){
-  assertEquals(160,CockpitLayoutPolicy.gaugeHeight(900,true,true,false,false,1f))
-  assertTrue(CockpitLayoutPolicy.gaugeHeight(900,true,false,false,false,1f)>160)
-  assertEquals(132,CockpitLayoutPolicy.gaugeHeight(200,true,true,false,false,1f))
-  assertEquals(116,CockpitLayoutPolicy.gaugeHeight(540,true,true,false,false,1f))
+ @Test fun gaugePreservesReferenceAspectAndScrollFallback(){
+  assertEquals(176,CockpitLayoutPolicy.gaugeHeight(900,true,true,false,false,1f,360f))
+  assertEquals(150,CockpitLayoutPolicy.gaugeHeight(200,true,true,false,false,1f,360f))
+  assertEquals(176,CockpitLayoutPolicy.gaugeHeight(540,true,true,false,false,1f,360f))
+  assertTrue(CockpitLayoutPolicy.gaugeHeight(750,true,true,false,false,1f,600f)>176)
  }
 }

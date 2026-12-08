@@ -121,6 +121,8 @@ class MainActivity : ComponentActivity() {
   var homeMedia by remember { mutableStateOf(prefs.getBoolean("dashboard_media",true)) }
   var homeActions by remember { mutableStateOf(prefs.getBoolean("dashboard_actions",true)) }
   var homeFavorites by remember { mutableStateOf(prefs.getBoolean("dashboard_favorites",true)) }
+  var homeSuggestions by remember { mutableStateOf(prefs.getBoolean("gt_suggested_shortcuts",true)) }
+  var excludedSuggestions by remember { mutableStateOf(prefs.getStringSet("gt_suggested_excluded",emptySet()).orEmpty().toSet()) }
   var fmId by remember { mutableStateOf(prefs.getString("oem_fm_component","").orEmpty()) }
   var fmPicker by remember { mutableStateOf(false) }
   val fmCandidates=apps.filter{PublicAudioPolicy.allowed(it.pkg)}
@@ -167,6 +169,9 @@ class MainActivity : ComponentActivity() {
   }
   val navApps=apps.filter{isNavigator(it.pkg)}.distinctBy{it.pkg}
   val favoriteApps=apps.filter{it.id in favorites&&it.id !in hidden}
+  val suggestedApps=if(homeSuggestions) GtDialPolicy.suggestedPackages.mapNotNull{group->
+   group.firstNotNullOfOrNull{pkg->apps.firstOrNull{it.pkg==pkg&&it.id !in hidden&&it.id !in excludedSuggestions}}
+  }.filter{app->favoriteApps.none{it.pkg==app.pkg}} else emptyList()
   var navigatorChooser by remember { mutableStateOf(false) }
   var pendingDestination by remember { mutableStateOf("") }
   var recent by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -259,8 +264,10 @@ class MainActivity : ComponentActivity() {
    }
   }
   val toggleFavorite: (LaunchApp)->Unit = { app ->
-   favorites=if(app.id in favorites) favorites-app.id else favorites+app.id
-   prefs.edit().putStringSet("favorites",favorites).apply()
+   val removing=app.id in favorites
+   favorites=if(removing) favorites-app.id else favorites+app.id
+   excludedSuggestions=if(removing)excludedSuggestions+app.id else excludedSuggestions-app.id
+   prefs.edit().putStringSet("favorites",favorites).putStringSet("gt_suggested_excluded",excludedSuggestions).apply()
   }
   val toggleHidden: (LaunchApp)->Unit = { app ->
    hidden=if(app.id in hidden) hidden-app.id else hidden+app.id
@@ -376,21 +383,21 @@ class MainActivity : ComponentActivity() {
         val minimum=DashboardLayoutPolicy.providerMinimum(widgetInfo?.minHeight?:0,widgetInfo?.minResizeHeight?:0,
          (widgetInfo?.resizeMode?:0) and android.appwidget.AppWidgetProviderInfo.RESIZE_VERTICAL !=0,density)
         val widgetHeight=CockpitLayoutPolicy.widgetHeight(maxHeight.value.toInt(),if(wide)maxWidth.value*0.60f else maxWidth.value,fontScale,minimum,widgets.heightDp,displayMedia,showFavoriteStrip,wide,autoWidgetSize).dp
-        val gaugeHeight=CockpitLayoutPolicy.gaugeHeight(maxHeight.value.toInt(),displayMedia,showFavoriteStrip,homeWidget,wide,fontScale).dp
+        val gaugeHeight=CockpitLayoutPolicy.gaugeHeight(maxHeight.value.toInt(),displayMedia,showFavoriteStrip,homeWidget,wide,fontScale,maxWidth.value).dp
         val rightPanels=displayMedia||showFavoriteStrip
         val searchBody:@Composable ()->Unit={
          HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null;tripReading=tripEngine.disconnect()},onTripFix=tripFix,gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,shadowEnabled=roadShadowEnabled,onShadowComparison={if(roadShadowEnabled)roadShadowStats=roadShadowStats.record(it)})
          val selected=navApps.firstOrNull{it.pkg==quickNavigator}
          GtNavigateShell{
-          Row(Modifier.fillMaxWidth().heightIn(min=if(wide)48.dp else 56.dp).testTag("navigate_action").clickable(role=Role.Button,onClick={navigate("")}).padding(horizontal=4.dp,vertical=4.dp),
-           verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-           if(selected!=null)AppIcon(selected,Modifier.size(42.dp))
-           else Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(36.dp))
-           Column(Modifier.weight(1f)){
-            Text(stringResource(R.string.quick_navigation),fontSize=23.sp,fontWeight=FontWeight.Bold,maxLines=1)
-            Text(selected?.label?:stringResource(R.string.launcher_ask_navigator),style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis)
+          Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("navigate_action").clickable(role=Role.Button,onClick={navigate("")}).padding(horizontal=4.dp,vertical=4.dp),
+           verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
+           if(selected!=null)AppIcon(selected,Modifier.size(30.dp))
+           else Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(30.dp))
+           Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){
+            Text(stringResource(R.string.quick_navigation),fontSize=25.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black,maxLines=1)
+            Text(selected?.label?:stringResource(R.string.launcher_ask_navigator),style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center)
            }
-           Text("›",fontSize=32.sp,color=MaterialTheme.colorScheme.primary)
+           Text("›",fontSize=26.sp,color=MaterialTheme.colorScheme.onSurface)
           }
          }
          CockpitPlacesPanel(navigate,addressBook,recent,
@@ -408,7 +415,7 @@ class MainActivity : ComponentActivity() {
          }
         }
         val mediaBody:@Composable ()->Unit={activeApp?.let{app->IntegratedMediaPanel(app,sessions[app.pkg],audioOptions>1,quickMusic,{openSource(app)})}}
-        val favoritesBody:@Composable ()->Unit={HomeFavoriteStrip(favoriteApps,onAll={favoriteOnly=false;page=1})}
+        val favoritesBody:@Composable ()->Unit={HomeFavoriteStrip(favoriteApps,suggestedApps,onAll={favoriteOnly=false;page=1},onAdd={toggleFavorite(it)},onDismissSuggestion={app->excludedSuggestions=excludedSuggestions+app.id;prefs.edit().putStringSet("gt_suggested_excluded",excludedSuggestions).apply()})}
         // Keep the search composable in the same slot when IME changes available height.
         // Scroll is always available, even when the map and all controls fit.
         if(wide&&rightPanels)Row(Modifier.fillMaxSize().padding(bottom=6.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -419,7 +426,7 @@ class MainActivity : ComponentActivity() {
           if(displayMedia)mediaBody()
           if(showFavoriteStrip)favoritesBody()
          }
-        }else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min=(maxHeight-8.dp).coerceAtLeast(0.dp)).padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(if(homeWidget)8.dp else 5.dp,Alignment.CenterVertically)){
+        }else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min=(maxHeight-8.dp).coerceAtLeast(0.dp)).padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(if(homeWidget)8.dp else 4.dp,Alignment.Top)){
          searchBody();if(homeWidget)mapBody()
          if(displayMedia)mediaBody()
          if(showFavoriteStrip)favoritesBody()
@@ -479,6 +486,7 @@ class MainActivity : ComponentActivity() {
         item { DashboardToggle(R.string.dashboard_media,homeMedia){homeMedia=it;prefs.edit().putBoolean("dashboard_media",it).apply()} }
         item { DashboardToggle(R.string.dashboard_actions,homeActions){homeActions=it;prefs.edit().putBoolean("dashboard_actions",it).apply()} }
         item { DashboardToggle(R.string.dashboard_favorites,homeFavorites){homeFavorites=it;prefs.edit().putBoolean("dashboard_favorites",it).apply()} }
+        item { DashboardToggle(R.string.gt_suggested_shortcuts,homeSuggestions){homeSuggestions=it;prefs.edit().putBoolean("gt_suggested_shortcuts",it).apply()} }
         item { HorizontalDivider() }
         item { SectionTitle(R.string.trip_header_title) }
         item { Text(stringResource(R.string.trip_privacy),color=muted,style=MaterialTheme.typography.bodySmall) }
@@ -605,31 +613,43 @@ class MainActivity : ComponentActivity() {
    Switch(checked=checked,onCheckedChange=onChange)
   }
  }
- @Composable private fun HomeFavoriteStrip(favorites:List<LaunchApp>,onAll:()->Unit){
+ @OptIn(ExperimentalFoundationApi::class)
+ @Composable private fun HomeFavoriteStrip(favorites:List<LaunchApp>,suggestions:List<LaunchApp>,onAll:()->Unit,onAdd:(LaunchApp)->Unit,onDismissSuggestion:(LaunchApp)->Unit){
+  val scheme=MaterialTheme.colorScheme
   Column(Modifier.fillMaxWidth().testTag("favorite_strip"),verticalArrangement=Arrangement.spacedBy(4.dp)){
-   Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable(onClick=onAll).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
-    Text(stringResource(R.string.gt_favorite_apps),fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f))
-    Text(stringResource(R.string.gt_manage)+" ›",color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
+   HorizontalDivider(color=scheme.primary.copy(alpha=.55f))
+   Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+    GtSlashMark(Modifier.size(30.dp,15.dp))
+    Text(stringResource(R.string.favorites),fontSize=15.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black)
    }
-   if(favorites.isEmpty()){
-    FiestaPanel(corner=12.dp){
-     Row(Modifier.fillMaxWidth().heightIn(min=64.dp).testTag("favorite_empty").clickable(onClick=onAll).padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-      Text("+",fontSize=28.sp,color=MaterialTheme.colorScheme.primary)
-      Text(stringResource(R.string.gt_add_favorite_apps),style=MaterialTheme.typography.bodyMedium)
-     }
-    }
-   }else BoxWithConstraints(Modifier.fillMaxWidth()){
-    val scale=LocalDensity.current.fontScale
-    val columns=if(scale>1.15f){if(maxWidth>=350.dp)4 else if(maxWidth>=250.dp)3 else 2}
-     else if(maxWidth>=340.dp)6 else if(maxWidth>=300.dp)5 else if(maxWidth>=250.dp)4 else 3
-    val tileWidth=((maxWidth-6.dp*(columns-1))/columns).coerceAtLeast(48.dp)
-    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-     items(favorites,key={it.id}){app->
-      FiestaPanel(Modifier.width(tileWidth),corner=12.dp){
-       Column(Modifier.fillMaxWidth().heightIn(min=64.dp).testTag("favorite_tile").clickable{launch(app)}.padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-        AppIcon(app,Modifier.size(if(columns>=5)28.dp else 34.dp));Spacer(Modifier.height(4.dp))
-        Text(app.label,style=MaterialTheme.typography.labelSmall,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center)
+   BoxWithConstraints(Modifier.fillMaxWidth()){
+    val tileWidth=((maxWidth-5.dp*4)/5).coerceIn(64.dp,96.dp)
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+     androidx.compose.foundation.lazy.LazyRow(Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+      items(favorites+suggestions,key={it.id}){app->
+       val suggested=app in suggestions
+       var menu by remember{mutableStateOf(false)}
+       FiestaPanel(Modifier.width(tileWidth),corner=11.dp){
+        Column(Modifier.fillMaxWidth().heightIn(min=64.dp).testTag(if(suggested)"suggested_tile" else "favorite_tile")
+         .combinedClickable(onClick={launch(app)},onLongClick=if(suggested)({menu=true})else null).padding(3.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+         AppIcon(app,Modifier.size(32.dp))
+         Spacer(Modifier.height(3.dp))
+         Text(app.label,fontSize=10.sp,lineHeight=12.sp,maxLines=1,softWrap=false,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center)
+        }
+        DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
+         DropdownMenuItem(text={Text(stringResource(R.string.add_favorite))},onClick={menu=false;onAdd(app)})
+         DropdownMenuItem(text={Text(stringResource(R.string.gt_dismiss_suggestion))},onClick={menu=false;onDismissSuggestion(app)})
+        }
        }
+      }
+     }
+     FiestaPanel(Modifier.width(58.dp),corner=11.dp){
+      Column(Modifier.fillMaxWidth().heightIn(min=64.dp).testTag("favorite_more").clickable(onClick=onAll).padding(3.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+       Canvas(Modifier.size(26.dp)){
+        for(x in 0..2)for(y in 0..2)drawCircle(scheme.onSurface,2.dp.toPx(),androidx.compose.ui.geometry.Offset(size.width*(.2f+.3f*x),size.height*(.2f+.3f*y)))
+       }
+       Spacer(Modifier.height(5.dp))
+       Text(stringResource(R.string.gt_more_apps),fontSize=10.sp,maxLines=1)
       }
      }
     }
@@ -658,9 +678,9 @@ class MainActivity : ComponentActivity() {
   val state=session?.state?:RadioState()
   val sourceName=radio.label
   val peer=AudioPeer.entries.firstOrNull{it.pkg==radio.pkg}
-  FiestaPanel(Modifier.testTag("media_panel"),corner=14.dp) {
+  FiestaPanel(Modifier.testTag("media_panel"),corner=12.dp,emphasized=true) {
    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=6.dp)){
-    val inline=maxWidth>=300.dp&&LocalDensity.current.fontScale<=1.15f
+    val inline=maxWidth>=280.dp&&LocalDensity.current.fontScale<=1.15f
     val ready=state.verified&&state.connected
     val status=when{
      peer==null&&!ready->stringResource(R.string.gt_audio_external)
@@ -674,7 +694,7 @@ class MainActivity : ComponentActivity() {
       if(artwork!=null&&ready)Image(artwork.asImageBitmap(),contentDescription=null,modifier=Modifier.size(40.dp))
       else AppIcon(radio,Modifier.size(40.dp))
       Column(Modifier.weight(1f)){
-       Text(sourceName+if(hasSelector)" ▾" else "",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+       Text(sourceName+if(hasSelector)" ▾" else "",fontSize=14.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black,color=MaterialTheme.colorScheme.onSurface,maxLines=1,overflow=TextOverflow.Ellipsis)
        if(ready)Text(state.title?:stringResource(if(peer==AudioPeer.WAVE)R.string.no_station else R.string.gt_no_track),style=MaterialTheme.typography.titleSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
        val secondary=if(ready)state.subtitle else status
        if(!secondary.isNullOrBlank())Text(secondary,style=MaterialTheme.typography.labelSmall,maxLines=if(ready)1 else 2,overflow=TextOverflow.Ellipsis,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -699,7 +719,7 @@ class MainActivity : ComponentActivity() {
       info(Modifier.fillMaxWidth())
       if(ready)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){controls()}
      }
-     if(ready)PlaybackPulse(state.audible,Modifier.fillMaxWidth().height(20.dp))
+     // The approved compact player has no decorative waveform.
      if((!ready&&!inline)||(ready&&state.title.isNullOrBlank()&&!state.canPlay&&!state.canPause))TextButton(onClick=onOpen,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.open_external_app))}
     }
    }

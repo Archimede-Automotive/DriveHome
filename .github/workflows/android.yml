@@ -104,8 +104,8 @@ jobs:
       (needs.visual.result == 'success' || needs.visual.result == 'skipped') &&
       github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
-      (github.event_name == 'push' && github.event.before == 'b04d9a929d42fd6ecd2dfffda11f1dd04b4b378e' &&
-      github.event.head_commit.message == 'feat: DriveHome 0.5.20 GT hybrid cockpit design')) }}
+      (github.event_name == 'push' && github.event.before == '7549d8186382ae087e76d4dd217ce00032ba8990' &&
+      github.event.head_commit.message == 'fix: DriveHome 0.5.21 GT reference proportions and favorites')) }}
     needs: [build, visual]
     runs-on: ubuntu-latest
     permissions:

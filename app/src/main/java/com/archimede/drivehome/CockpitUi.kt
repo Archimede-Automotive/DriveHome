@@ -75,14 +75,14 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
    drawLine(scheme.primary,Offset(0f,y),Offset(size.width,y),1.dp.toPx())
   }
   Row(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
-   Text("///",fontSize=17.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black,color=scheme.primary)
+   GtSlashMark(Modifier.size(27.dp,16.dp))
    Spacer(Modifier.width(4.dp))
    Text("Drive",fontSize=17.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black,color=scheme.onSurface)
    Text("Home",fontSize=17.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black,color=scheme.primary)
    Spacer(Modifier.width(10.dp))
    if(showVehicle&&vehicleName.isNotBlank()){
     Text(vehicleName,fontSize=13.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Bold,color=scheme.onSurface,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f),textAlign=androidx.compose.ui.text.style.TextAlign.End)
-    Text(" ///",fontSize=13.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black,color=scheme.primary,maxLines=1)
+    Spacer(Modifier.width(4.dp));GtSlashMark(Modifier.size(22.dp,13.dp))
    }else Spacer(Modifier.weight(1f))
   }
  }
@@ -186,7 +186,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 @Composable internal fun CockpitDock(page:Int,onPage:(Int)->Unit,music:(()->Unit)?=null,phone:(()->Unit)?=null,musicLabel:Int=R.string.quick_music){
  val items=buildList<Triple<Int,Int,Int>>{add(Triple(0,R.string.home,R.drawable.ic_sport_home));if(music!=null)add(Triple(3,musicLabel,R.drawable.ic_quick_music));if(phone!=null)add(Triple(4,R.string.quick_phone,R.drawable.ic_quick_phone));add(Triple(1,R.string.apps,R.drawable.ic_sport_apps));add(Triple(2,R.string.settings,R.drawable.ic_map_settings))}
  val scheme=MaterialTheme.colorScheme
- Column(Modifier.fillMaxWidth().testTag("cockpit_dock").background(if(scheme.background.red<.5f)Brush.verticalGradient(listOf(Color(0xFF17191D),Color(0xFF07080A)))else Brush.verticalGradient(listOf(Color(0xFFF5F6F8),Color(0xFFE0E3E7))))){
+ Column(Modifier.fillMaxWidth().testTag("cockpit_dock").background(if(scheme.background.red<.5f)Brush.verticalGradient(listOf(Color(0xFF17191D),Color.Black))else Brush.verticalGradient(listOf(Color(0xFFF5F6F8),Color(0xFFE0E3E7))),RoundedCornerShape(14.dp)).border(1.dp,scheme.outline.copy(alpha=.6f),RoundedCornerShape(14.dp)).padding(3.dp)){
   HorizontalDivider(color=scheme.outline.copy(alpha=0.45f))
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
    items.forEach{(index,label,drawable)->
@@ -194,11 +194,13 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
     val action:()->Unit={when(index){3->music?.invoke();4->phone?.invoke();else->onPage(index)};Unit}
     val dark=scheme.background.red<.5f
     val shape=RoundedCornerShape(10.dp)
-    val highlight=if(selected)Modifier.background(Brush.verticalGradient(if(dark)listOf(Color(0xFFCC0929),Color(0xFF43000D),Color(0xFF780013))else listOf(Color(0xFFFFE6E9),Color(0xFFFFCED4))),shape).border(1.dp,scheme.primary,shape)else Modifier
+    val highlight=if(selected)Modifier.background(Brush.verticalGradient(if(dark)listOf(Color(0xFFFF2744),Color(0xFF45000B),Color(0xFF080004),Color(0xFFBA001F))else listOf(Color(0xFFFFE6E9),Color(0xFFFFCED4))),shape).border(1.dp,scheme.primary,shape).drawWithContent{
+     drawContent()
+     if(dark)for(i in 3 downTo 1)drawRoundRect(scheme.primary.copy(alpha=.035f*i),cornerRadius=CornerRadius(10.dp.toPx()),style=Stroke((i*2).dp.toPx()))
+    }else Modifier
     Column(Modifier.weight(1f).heightIn(min=64.dp).then(highlight).then(if(index<=2)Modifier.selectable(selected,role=Role.Tab,onClick=action)else Modifier.clickable(role=Role.Button,onClick=action)),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-     Box(Modifier.width(40.dp).height(2.dp).background(if(selected)scheme.primary else Color.Transparent,RoundedCornerShape(2.dp)))
-     Spacer(Modifier.height(7.dp))
-     val itemColor=if(selected&&dark)Color.White else if(selected)scheme.primary else scheme.onSurfaceVariant
+     Spacer(Modifier.height(3.dp))
+     val itemColor=if(selected&&dark)Color.White else if(selected)scheme.primary else scheme.onSurface
      Icon(painterResource(drawable),contentDescription=null,modifier=Modifier.size(25.dp),tint=itemColor)
      Spacer(Modifier.height(3.dp));Text(stringResource(label),fontSize=if(items.size>3)10.sp else 12.sp,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=if(selected)FontWeight.Bold else FontWeight.Medium,color=itemColor)
     }
