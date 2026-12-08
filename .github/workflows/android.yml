@@ -104,8 +104,8 @@ jobs:
       (needs.visual.result == 'success' || needs.visual.result == 'skipped') &&
       github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
-      (github.event_name == 'push' && github.event.before == '1a88f3cca70ee310dc16cd936f7581cbd53114de' &&
-      github.event.head_commit.message == 'feat: DriveHome 0.5.15 stability and road limit diagnostics')) }}
+      (github.event_name == 'push' && github.event.before == 'a8ed789c7c265818afe5b5a0e8dc209c2cedf983' &&
+      github.event.head_commit.message == 'ci: publish DriveHome 0.5.16 experimental test prerelease')) }}
     needs: [build, visual]
     runs-on: ubuntu-latest
     permissions:
