@@ -104,8 +104,8 @@ jobs:
       (needs.visual.result == 'success' || needs.visual.result == 'skipped') &&
       github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
-      (github.event_name == 'push' && github.event.before == 'db823da61ab28f10ae5635edd8d022f6fd6429bb' &&
-      github.event.head_commit.message == 'fix: compact external media card and prepare physical visual test 0.5.18')) }}
+      (github.event_name == 'push' && github.event.before == '2631629222a5703afd5657d2e65bbd8ad177a9e4' &&
+      github.event.head_commit.message == 'feat: DriveHome 0.5.19 GT red cockpit and local magnetic compass')) }}
     needs: [build, visual]
     runs-on: ubuntu-latest
     permissions:

@@ -213,4 +213,6 @@
  <string name="trip_nw">NW</string>
  <string name="trip_heading_unavailable_short">Unavailable</string>
  <string name="trip_direction_short">GPS course</string>
+ <string name="trip_magnetic_short">Device mag.</string>
+ <string name="trip_heading_wait">Waiting</string>
 </resources>

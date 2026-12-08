@@ -4,6 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -46,9 +51,40 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
  val scheme=MaterialTheme.colorScheme
  val shape=RoundedCornerShape(corner)
  val dark=scheme.background.red<0.5f
- val colors=if(dark)if(emphasized)listOf(Color(0xFF292D35),Color(0xFF211A22),Color(0xFF181A1F))else listOf(Color(0xFF292D35),Color(0xFF1B1E24))else listOf(Color.White,Color(0xFFECEFF3))
- val edge=if(emphasized)Brush.horizontalGradient(listOf(scheme.outline.copy(alpha=.45f),scheme.primary.copy(alpha=.85f)))else Brush.verticalGradient(listOf(scheme.outline.copy(alpha=.50f),scheme.outline.copy(alpha=.18f)))
- Column(modifier.fillMaxWidth().clip(shape).background(Brush.horizontalGradient(colors)).border(1.dp,edge,shape),content=content)
+ val face=if(dark)Brush.verticalGradient(0f to Color(0xFF303238),.12f to Color(0xFF181A1D),.52f to Color(0xFF090A0C),1f to Color(0xFF181B20))
+  else Brush.verticalGradient(0f to Color.White,.72f to Color(0xFFF3F5F7),1f to Color(0xFFDDE1E6))
+ val edge=if(emphasized&&dark)Brush.linearGradient(listOf(Color(0xFF707278),Color(0xFF4A4D52),scheme.primary,scheme.primary))
+  else if(emphasized)Brush.horizontalGradient(listOf(scheme.outline.copy(alpha=.55f),scheme.primary))
+  else Brush.verticalGradient(listOf(scheme.outline.copy(alpha=.8f),scheme.outline.copy(alpha=.22f)))
+ val glow=if(dark&&emphasized)Modifier.drawWithContent{
+  drawContent()
+  val r=CornerRadius(corner.toPx(),corner.toPx())
+  for(i in 3 downTo 1)drawRoundRect(scheme.primary.copy(alpha=.025f*i),cornerRadius=r,style=Stroke((i*2).dp.toPx()))
+ }else Modifier
+ Column(modifier.fillMaxWidth().clip(shape).background(face).then(glow).border(if(emphasized)1.4.dp else 1.dp,edge,shape),content=content)
+}
+
+/** Brand and red trim, no duplicate status-bar clock or fabricated system indicators. */
+@Composable internal fun GtBrandStrip(){
+ val scheme=MaterialTheme.colorScheme
+ val dark=scheme.background.red<.5f
+ Box(Modifier.fillMaxWidth().heightIn(min=25.dp)){
+  Canvas(Modifier.matchParentSize()){
+   val p=Path().apply{moveTo(0f,size.height-1.dp.toPx());lineTo(size.width*.29f,size.height-1.dp.toPx());lineTo(size.width*.37f,2.dp.toPx());lineTo(size.width*.65f,2.dp.toPx());lineTo(size.width*.74f,size.height-1.dp.toPx());lineTo(size.width,size.height-1.dp.toPx())}
+   if(dark){
+    drawPath(p,scheme.primary.copy(alpha=.08f),style=Stroke(7.dp.toPx(),cap=StrokeCap.Round))
+    drawPath(p,scheme.primary.copy(alpha=.22f),style=Stroke(3.dp.toPx(),cap=StrokeCap.Round))
+   }
+   drawPath(p,scheme.primary,style=Stroke(1.dp.toPx(),cap=StrokeCap.Round))
+  }
+  Row(Modifier.fillMaxWidth().padding(horizontal=5.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
+   Text("Drive",fontSize=14.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black,color=scheme.onSurface)
+   Text("Home",fontSize=14.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black,color=scheme.primary)
+   Spacer(Modifier.weight(1f))
+   Text("Fiesta Night Cockpit",fontSize=10.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.SemiBold,color=scheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(2.4f,fill=false))
+   Text(" GT //",fontSize=11.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black,color=scheme.primary,maxLines=1)
+  }
+ }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -138,8 +174,10 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 @Composable internal fun CockpitPlayButton(playing:Boolean,enabled:Boolean,label:String,onClick:()->Unit){
  val shape=RoundedCornerShape(28.dp)
  val accent=MaterialTheme.colorScheme.primary
- Box(Modifier.size(48.dp).clip(shape).background(accent.copy(alpha=if(enabled)0.12f else 0.04f))
-  .border(1.dp,accent.copy(alpha=if(enabled)0.9f else 0.22f),shape).clickable(enabled=enabled,role=Role.Button,onClick=onClick).semantics{contentDescription=label},contentAlignment=Alignment.Center){
+ val dark=MaterialTheme.colorScheme.background.red<.5f
+ val fill=if(dark&&enabled)Brush.radialGradient(listOf(Color(0xFF08090B),Color(0xFF17090D),accent.copy(alpha=.55f)))else Brush.verticalGradient(listOf(accent.copy(alpha=if(enabled).12f else .04f),Color.Transparent))
+ Box(Modifier.size(48.dp).clip(shape).background(fill)
+  .border(if(enabled)2.dp else 1.dp,accent.copy(alpha=if(enabled)1f else 0.22f),shape).clickable(enabled=enabled,role=Role.Button,onClick=onClick).semantics{contentDescription=label},contentAlignment=Alignment.Center){
   Text(if(playing)"Ⅱ" else "▶",fontSize=22.sp,color=if(enabled)MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=0.5f))
  }
 }
@@ -147,7 +185,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 @Composable internal fun CockpitDock(page:Int,onPage:(Int)->Unit,music:(()->Unit)?=null,phone:(()->Unit)?=null,musicLabel:Int=R.string.quick_music){
  val items=buildList<Triple<Int,Int,Int>>{add(Triple(0,R.string.home,R.drawable.ic_sport_home));if(music!=null)add(Triple(3,musicLabel,R.drawable.ic_quick_music));if(phone!=null)add(Triple(4,R.string.quick_phone,R.drawable.ic_quick_phone));add(Triple(1,R.string.apps,R.drawable.ic_sport_apps));add(Triple(2,R.string.settings,R.drawable.ic_map_settings))}
  val scheme=MaterialTheme.colorScheme
- Column(Modifier.fillMaxWidth().testTag("cockpit_dock")){
+ Column(Modifier.fillMaxWidth().testTag("cockpit_dock").background(if(scheme.background.red<.5f)Brush.verticalGradient(listOf(Color(0xFF17191D),Color(0xFF07080A)))else Brush.verticalGradient(listOf(Color(0xFFF5F6F8),Color(0xFFE0E3E7)))){
   HorizontalDivider(color=scheme.outline.copy(alpha=0.45f))
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
    items.forEach{(index,label,drawable)->
@@ -176,7 +214,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
    val amplitude=if(audible)(.22f+.78f*kotlin.math.abs(kotlin.math.sin(i*.48+phase*.21)).toFloat())*envelope else .12f
    val half=size.height*.44f*amplitude
    val x=step*(i+.5f)
-   drawLine(color.copy(alpha=if(audible).85f else .24f),Offset(x,size.height/2-half),Offset(x,size.height/2+half),strokeWidth=(step*.48f).coerceAtLeast(1f),cap=StrokeCap.Round)
+   drawLine(color.copy(alpha=if(audible)1f else .24f),Offset(x,size.height/2-half),Offset(x,size.height/2+half),strokeWidth=(step*.48f).coerceAtLeast(1f),cap=StrokeCap.Round)
   }
  }
 }

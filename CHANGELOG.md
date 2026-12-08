@@ -1,3 +1,8 @@
+## 0.5.19 — GT Red Cockpit
+- Reference-driven near-black/red theme, illuminated vector details and instrument styling.
+- Local magnetic compass fallback, explicitly device heading; GPS course remains preferred and no invented direction.
+- No new permissions, network or history. Physical QA pending.
+
 ## 0.5.18 — compact GT header (visual candidate)
 - Three zones on normal portrait screens, compact selectors and central compass, no changes to Trip data handling.
 - Recover favorite visibility, mandatory emulator screenshots and geometry assertions; publication held for visual review.

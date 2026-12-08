@@ -241,13 +241,14 @@ class MainActivity : ComponentActivity() {
    }
   }
   val dark=SolarTheme.dark(mode,zonedNow,validSolar)
-  val accent by animateColorAsState(if(dark) Color(0xFFF06470) else Color(0xFFB91C30),animationSpec=tween(220),label="accent")
+  val magneticHeading=rememberMagneticHeading(page==0&&tripHeaderMode!=1)
+  val accent by animateColorAsState(if(dark) Color(0xFFFF1633) else Color(0xFFC5122B),animationSpec=tween(220),label="accent")
   val ink=if(dark) Color(0xFFF1F1F4) else Color(0xFF202126)
   val muted=if(dark) Color(0xFFB7B9BE) else Color(0xFF555961)
-  val panel=if(dark) Color(0xFF202329) else Color(0xFFF9FAFB)
-  val bg=if(dark) Color(0xFF101114) else Color(0xFFE5E8ED)
-  val tint by animateColorAsState(if(dark) Color(0xFF49232A) else Color(0xFFF8DDE1),animationSpec=tween(220),label="tint")
-  val colors=if(dark) darkColorScheme(primary=accent,onPrimary=Color(0xFF161014),secondary=muted,secondaryContainer=tint,onSecondaryContainer=accent,background=bg,onBackground=ink,surface=panel,onSurface=ink,onSurfaceVariant=muted,outline=Color(0xFF777981)) else lightColorScheme(primary=accent,onPrimary=Color.White,secondary=muted,secondaryContainer=tint,onSecondaryContainer=accent,background=bg,onBackground=ink,surface=panel,onSurface=ink,onSurfaceVariant=muted,outline=Color(0xFF777981))
+  val panel=if(dark) Color(0xFF101215) else Color(0xFFF9FAFB)
+  val bg=if(dark) Color(0xFF07080A) else Color(0xFFE5E8ED)
+  val tint by animateColorAsState(if(dark) Color(0xFF500D18) else Color(0xFFF8DDE1),animationSpec=tween(220),label="tint")
+  val colors=if(dark) darkColorScheme(primary=accent,onPrimary=Color.White,secondary=muted,secondaryContainer=tint,onSecondaryContainer=accent,background=bg,onBackground=ink,surface=panel,onSurface=ink,onSurfaceVariant=muted,outline=Color(0xFF777981)) else lightColorScheme(primary=accent,onPrimary=Color.White,secondary=muted,secondaryContainer=tint,onSecondaryContainer=accent,background=bg,onBackground=ink,surface=panel,onSurface=ink,onSurfaceVariant=muted,outline=Color(0xFF777981))
   SideEffect {
    WindowCompat.getInsetsController(window,window.decorView).apply {
     isAppearanceLightStatusBars=!dark
@@ -348,13 +349,14 @@ class MainActivity : ComponentActivity() {
     confirmButton={TextButton(onClick={setProvider(if(consent==2)1 else 2);consent=0}){Text(stringResource(R.string.consent_enable))}},
     dismissButton={TextButton(onClick={consent=0}){Text(stringResource(android.R.string.cancel))}})
    Surface(Modifier.fillMaxSize().semantics{testTagsAsResourceId=true},color=bg) {
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(dark)listOf(Color(0xFF22262E),Color(0xFF101217),Color(0xFF0D0F13)) else listOf(Color(0xFFF1F3F6),Color(0xFFE1E5EA)))).systemBarsPadding().imePadding().padding(horizontal=10.dp)) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(dark)listOf(Color(0xFF111317),Color(0xFF060709),Color(0xFF0A0B0D)) else listOf(Color(0xFFF1F3F6),Color(0xFFE1E5EA)))).systemBarsPadding().imePadding().padding(horizontal=10.dp)) {
      if(page==0){
+      GtBrandStrip()
       TripCockpitHeader(tripReading,tripSelected,{tripSelected=it},
        {tripReading=tripEngine.reset(it)},tripHeaderMode,
        now.format(DateTimeFormatter.ofPattern("HH:mm")),
        now.format(DateTimeFormatter.ofPattern("EEE, d MMM")),
-       android.os.SystemClock.elapsedRealtime())
+       android.os.SystemClock.elapsedRealtime(),magneticHeading)
      }else{
       Row(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(vertical=6.dp),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically){
        Text(now.format(DateTimeFormatter.ofPattern("HH:mm")),fontSize=25.sp,fontWeight=FontWeight.SemiBold)

@@ -229,13 +229,44 @@ import com.archimede.driveroad.MatchStage
        moveTo(origin+a*w*.25f,h*.12f);lineTo(origin+a*w*.12f,h*.12f)
        lineTo(origin+a*w*.035f,h*.50f);lineTo(origin+a*w*.12f,h*.88f);lineTo(origin+a*w*.20f,h*.88f)
       }
-      val wash=androidx.compose.ui.graphics.Brush.verticalGradient(listOf(outline.copy(alpha=.10f),Color.Transparent))
+      if(dark){
+       // Lightweight vector honeycomb along the wings only; no bitmap or fake readings.
+       val cell=9.dp.toPx()
+       val grid=Path()
+       val stepY=cell*1.73f
+       val cols=(w/(cell*1.5f)).toInt()+1
+       val rows=(h/stepY).toInt()+1
+       for(ix in 0..cols)for(iy in 0..rows){
+        val x=ix*cell*1.5f
+        val y=iy*stepY+(if(ix%2==0)0f else stepY*.5f)
+        if((x<w*.20f||x>w*.80f)&&y>=0f&&y<=h){
+         for(k in 0..5){
+          val a=k*Math.PI/3
+          val px=x+(kotlin.math.cos(a)*cell*.92f).toFloat()
+          val py=y+(kotlin.math.sin(a)*cell*.92f).toFloat()
+          if(k==0)grid.moveTo(px,py)else grid.lineTo(px,py)
+         }
+         grid.close()
+        }
+       }
+       drawPath(grid,Color(0xFF54565B).copy(alpha=.18f),style=Stroke(.7.dp.toPx()))
+       val wings=Path().apply{
+        moveTo(0f,h*.96f);lineTo(w*.22f,h*.79f)
+        moveTo(w,h*.96f);lineTo(w*.78f,h*.79f)
+       }
+       for(i in 4 downTo 1)drawPath(wings,accent.copy(alpha=.025f*i),style=Stroke((i*3).dp.toPx(),cap=StrokeCap.Round))
+       drawPath(wings,accent.copy(alpha=.7f),style=Stroke(1.5.dp.toPx(),cap=StrokeCap.Round))
+      }
+      val wash=androidx.compose.ui.graphics.Brush.verticalGradient(listOf(outline.copy(alpha=if(dark).18f else .10f),Color.Transparent))
       drawPath(Path().apply{moveTo(w*.25f,h*.12f);lineTo(w*.12f,h*.12f);lineTo(w*.035f,h*.50f);lineTo(w*.12f,h*.88f);lineTo(w*.20f,h*.88f);lineTo(w*.10f,h*.50f);close()},brush=wash)
       drawPath(edge(true),outline.copy(alpha=.75f),style=Stroke(1.5.dp.toPx(),cap=StrokeCap.Round))
       drawPath(edge(false),outline.copy(alpha=.75f),style=Stroke(1.5.dp.toPx(),cap=StrokeCap.Round))
-      if(speed!=null&&speed>0){
-       drawPath(edge(true),accent.copy(alpha=.12f),style=Stroke(9.dp.toPx(),cap=StrokeCap.Round))
-       drawPath(edge(true),accent,style=Stroke(3.dp.toPx(),cap=StrokeCap.Round))
+      // Dark GT rim is decorative, independent of speed/limit validity.
+      if(dark||speed!=null&&speed>0){
+       if(dark)for(i in 4 downTo 1)drawPath(edge(true),accent.copy(alpha=.035f*i),style=Stroke((i*3).dp.toPx(),cap=StrokeCap.Round))
+       else drawPath(edge(true),accent.copy(alpha=.12f),style=Stroke(9.dp.toPx(),cap=StrokeCap.Round))
+       drawPath(edge(true),accent,style=Stroke(2.8.dp.toPx(),cap=StrokeCap.Round))
+       if(dark)drawPath(edge(true),Color(0xFFFF7580),style=Stroke(.7.dp.toPx(),cap=StrokeCap.Round))
       }
      }
      if(roadLimit==null){

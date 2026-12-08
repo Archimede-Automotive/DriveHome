@@ -213,4 +213,6 @@
  <string name="trip_nw">NO</string>
  <string name="trip_heading_unavailable_short">Non disponibile</string>
  <string name="trip_direction_short">Direzione GPS</string>
+ <string name="trip_magnetic_short">Mag. disp.</string>
+ <string name="trip_heading_wait">In attesa</string>
 </resources>
