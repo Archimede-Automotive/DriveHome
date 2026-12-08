@@ -9,9 +9,9 @@ p.add_argument("--baseline", type=int)
 a = p.parse_args()
 with zipfile.ZipFile(a.apk) as z:
     names = z.namelist()
-    assert not any(n.startswith(("assets/brouter/", "assets/geonames/", "assets/glyphs/")) for n in names), "Legacy routing assets"
+    assert not any(n.startswith(("assets/brouter/", "assets/geonames/", "assets/glyphs/", "assets/weather/")) for n in names), "Legacy routing assets"
     assert not any(n.startswith("lib/") and "maplibre" in n.lower() for n in names), "MapLibre native library remains"
-    forbidden = (b"Lorg/maplibre/android/", b"Lcom/google/android/gms/maps/", b"Lcom/archimede/drivehome/OfflineMapStore;", b"Lbtools/router/", b"Lcom/archimede/drivehome/OfflineRoutingStore;", b"Lcom/archimede/drivehome/CountrySearchStore;", b"Lcom/archimede/drivehome/CountryImportService;", b"Lcom/archimede/drivehome/ItalianSearchIndex;", b"Lcom/archimede/drivehome/SavedDestinationStore;")
+    forbidden = (b"api.open-meteo.com", b"Lcom/archimede/drivehome/CockpitWeatherKt;", b"Lorg/maplibre/android/", b"Lcom/google/android/gms/maps/", b"Lcom/archimede/drivehome/OfflineMapStore;", b"Lbtools/router/", b"Lcom/archimede/drivehome/OfflineRoutingStore;", b"Lcom/archimede/drivehome/CountrySearchStore;", b"Lcom/archimede/drivehome/CountryImportService;", b"Lcom/archimede/drivehome/ItalianSearchIndex;", b"Lcom/archimede/drivehome/SavedDestinationStore;")
     for n in names:
         if n.startswith("classes") and n.endswith(".dex"):
             data = z.read(n)

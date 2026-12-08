@@ -94,7 +94,7 @@
 <string name="cockpit_gps_setting">GPS in Home</string>
 <string name="cockpit_widget_auto">Automatic widget height</string>
 <string name="cockpit_widget_auto_note">Uses available space. Disable for manual height.</string>
-    <string name="gt_weather">Weather</string>
+    
     <string name="gt_weather_unavailable">Not available</string>
     <string name="gt_widget_visible">Show widget in Home</string>
     <string name="gt_audio_sources">Audio sources</string>
@@ -130,25 +130,25 @@
 <string name="road_limit_import_failed">Archive operation failed: invalid or expired data, insufficient storage or file error. Check installed archives.</string>
 <string name="road_limit_import">Import road-limit archive (.sqlite.gz)</string>
 <string name="road_limit_download">Download or update archives (browser)</string>
- <string name="weather_enable">Enable online weather</string>
- <string name="weather_disclosure">Allow DriveHome to send your approximate area (coordinates rounded to 0.1°) and IP address to Open-Meteo via HTTPS for weather. Only while Home is visible, using existing foreground GPS permission; no location history. Refresh every 30 minutes. Free for non-commercial use; you can disable it anytime in Settings.</string>
- <string name="weather_settings_note">Open-Meteo · CC BY 4.0 · Non-commercial free API. Uses existing foreground GPS and sends approximate coordinates and IP over HTTPS. No background updates. Last reading expires after 60 minutes.</string>
- <string name="weather_disabled">Tap to enable</string>
- <string name="weather_needs_gps">GPS required</string>
- <string name="weather_attribution">Open-Meteo · %1$s</string>
- <string name="weather_clear">Clear</string>
- <string name="weather_partly">Partly cloudy</string>
- <string name="weather_cloudy">Cloudy</string>
- <string name="weather_fog">Fog</string>
- <string name="weather_rain">Rain</string>
- <string name="weather_snow">Snow</string>
- <string name="weather_storm">Storm</string>
- <string name="weather_near">Near %1$s</string>
- <string name="weather_wait_gps">Waiting for GPS…</string>
- <string name="weather_loading">Updating weather…</string>
- <string name="weather_network_error">Connection error · retrying</string>
- <string name="weather_service_error">Weather service error · retrying</string>
- <string name="weather_town_credit">Approximate town: offline ISTAT / GeoNames data (CC BY 4.0), via Italian Cities v2. Not municipal boundaries.</string>
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
  <string name="fm_radio">FM radio</string>
  <string name="fm_external">External app</string>
  <string name="fm_choose">Choose original FM radio app</string>
@@ -182,10 +182,33 @@
  <string name="limit_diag_slow">Limit: fix superseded during lookup</string>
  <string name="limit_diag_confirming">Limit: awaiting confirmation</string>
  <string name="limit_diag_confirmed">Limit: confirmed</string>
- <string name="weather_retry_wait">Waiting for next attempt…</string>
- <string name="weather_last_sample">Last valid data · retry pending</string>
+ 
+ 
  <string name="road_shadow_enable">DriveRoad experimental comparison</string>
  <string name="road_shadow_disclosure">Off by default. Uses existing offline archives and foreground GPS only. Session counters are not saved. The dashboard limit is unchanged. Comparisons are not proof of legal limits.</string>
  <string name="road_shadow_samples">Samples: %1$d · Agree: %2$d · Differ: %3$d</string>
  <string name="road_shadow_availability">DriveRoad only: %1$d · Previous only: %2$d · Neither: %3$d · Errors: %4$d</string>
+ <string name="trip_header_title">Travel instruments</string>
+ <string name="trip_header_both">Trip and compass</string>
+ <string name="trip_header_trip">Trip only</string>
+ <string name="trip_header_compass">Compass only</string>
+ <string name="trip_privacy">Offline GPS estimates while Home is visible. Trip totals are held only in memory; no route history. Touch the trip to switch A/B; hold the totals to reset. Time includes valid sampled intervals only.</string>
+ <string name="trip_a">Trip A</string>
+ <string name="trip_b">Trip B</string>
+ <string name="trip_distance">%1$.1f km</string>
+ <string name="trip_mean">Avg %1$.1f km/h</string>
+ <string name="trip_mean_unknown">Avg —</string>
+ <string name="trip_reset">Reset trip</string>
+ <string name="trip_reset_confirm">Reset %1$s?</string>
+ <string name="trip_heading_value">%1$s %2$d°</string>
+ <string name="trip_heading_unavailable">Direction unavailable</string>
+ <string name="trip_direction">GPS heading</string>
+ <string name="trip_n">N</string>
+ <string name="trip_ne">NE</string>
+ <string name="trip_e">E</string>
+ <string name="trip_se">SE</string>
+ <string name="trip_s">S</string>
+ <string name="trip_sw">SW</string>
+ <string name="trip_w">W</string>
+ <string name="trip_nw">NW</string>
 </resources>

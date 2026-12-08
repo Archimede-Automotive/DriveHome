@@ -1,4 +1,0 @@
-Derived from Italian Cities v2 (Codewriter90x), municipalities.csv blob 6887e0b416b9ecd6f5e376b8bf283045c34b0ceb.
-ISTAT municipality list 2026-02-21; GeoNames Postal Codes IT 2026-07-30. Both CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://www.istat.it/ ; https://www.geonames.org/ ; https://github.com/Codewriter90x/Italian_Cities
-Changes: selected high-confidence geonames_place_match rows, reduced columns, rounded coordinates, TSV. Nearest town, not administrative boundary. Data as-is, no warranty.

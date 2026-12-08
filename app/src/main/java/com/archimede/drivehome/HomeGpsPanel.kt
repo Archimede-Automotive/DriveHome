@@ -50,11 +50,12 @@ import com.archimede.driveroad.GpsFix
 import com.archimede.driveroad.MatchStage
 
 /** Foreground-only location session, independent of any map renderer. */
-@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,gaugeHeight:androidx.compose.ui.unit.Dp=154.dp,roadStore:RoadLimitStore?=null,roadEnabled:Boolean=false,roadRevision:Int=0,roadDiagnostics:Boolean=false,shadowEnabled:Boolean=false,onShadowComparison:(ShadowComparison)->Unit={}) {
+@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,gaugeHeight:androidx.compose.ui.unit.Dp=154.dp,roadStore:RoadLimitStore?=null,roadEnabled:Boolean=false,roadRevision:Int=0,roadDiagnostics:Boolean=false,shadowEnabled:Boolean=false,onShadowComparison:(ShadowComparison)->Unit={},onTripFix:(Location?)->Unit={}) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentSolarFix by rememberUpdatedState(onSolarFix)
  val clearFix by rememberUpdatedState(onFixCleared)
+ val currentTripFix by rememberUpdatedState(onTripFix)
  var location by remember { mutableStateOf<Location?>(null) }
  var status by remember { mutableIntStateOf(R.string.gps_off) }
  var cachedFix by remember { mutableStateOf(false) }
@@ -70,21 +71,25 @@ import com.archimede.driveroad.MatchStage
   var googleSession:GooglePositionSession?=null
   fun age(value:Location):Long=(SystemClock.elapsedRealtimeNanos()-value.elapsedRealtimeNanos)/1_000_000L
   fun accept(value:Location,cached:Boolean=false,fromGoogle:Boolean=false) {
-   if(!foreground || !gpsEnabled || !value.hasAccuracy() || !value.accuracy.isFinite() || value.accuracy<=0f)return
+   if(!foreground || !gpsEnabled || ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){currentTripFix(null);return}
+   if(!value.hasAccuracy() || !value.accuracy.isFinite() || value.accuracy<=0f)return
    if(!LocationPolicy.usable(age(value),value.accuracy,cached))return
    val previous=location
    if(previous!=null && value.elapsedRealtimeNanos<=previous.elapsedRealtimeNanos)return
    if(previous!=null && google && !MotionPolicy.acceptSource(googleFix,fromGoogle,age(previous),previous.accuracy,value.accuracy))return
    if(previous!=null && age(previous)<10_000L && value.accuracy>previous.accuracy*2 && age(value)>age(previous)-2000L)return
+   val sourceChanged=previous!=null && (previous.provider!=value.provider || googleFix!=fromGoogle)
    location=Location(value);cachedFix=cached;googleFix=fromGoogle;status=R.string.gps_active
    currentSolarFix(value)
+   if(sourceChanged)currentTripFix(null)
+   currentTripFix(value.takeUnless{cached||it.isFromMockProvider})
   }
   val listener=object:LocationListener {
    override fun onLocationChanged(value:Location) { accept(value) }
    @Suppress("DEPRECATION")
    override fun onStatusChanged(provider:String?,status:Int,extras:android.os.Bundle?) {}
    override fun onProviderEnabled(provider:String) {if(location==null)status=R.string.gps_wait}
-   override fun onProviderDisabled(provider:String) {shadowEpoch++;shadowFloor=SystemClock.elapsedRealtimeNanos();if(location==null)status=R.string.gps_unavailable}
+   override fun onProviderDisabled(provider:String) {currentTripFix(null);shadowEpoch++;shadowFloor=SystemClock.elapsedRealtimeNanos();if(location==null)status=R.string.gps_unavailable}
   }
   fun stop() {shadowForeground=false;shadowEpoch++;shadowFloor=SystemClock.elapsedRealtimeNanos();foreground=false;googleSession?.stop();googleSession=null;if(listening)runCatching{manager.removeUpdates(listener)};listening=false;location=null;cachedFix=false;googleFix=false;clearFix()}
   fun start() {

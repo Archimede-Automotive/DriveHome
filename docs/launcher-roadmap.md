@@ -52,3 +52,6 @@ Persist selected audio package; fallback card for external shortcut; actual obse
 
 ## 0.5.14 — Multi-region offline road limits
 Retain existing v1 Nord-Ovest data, install concurrent macro-regional extracts, update only same region, explicit removal, inventory and browser release downloads. Merge indexed candidate cells across regions, unknown/stale/conflicting road geometry suppresses unsafe matches; same GPS and two-fix gates. Data CI produces remaining four extracts separately; no direct download/auto-update or APK embedding. No new permissions. Physical QA and verified release availability pending.
+
+## 0.5.17 — privacy-first cockpit
+Weather online removed per user decision. Trip A/B + GPS direction replace header, session-only totals, explicit reset, configurable. Mandatory no INTERNET manifest gate; retain optional system GPS modes only with existing consent. Physical QA pending. DriveRoad experimental integration unchanged.

@@ -136,14 +136,27 @@ class MainActivity : ComponentActivity() {
   var vehicleInfo by remember { mutableStateOf(false) }
   var consent by remember { mutableIntStateOf(0) }
   var currentFix by remember { mutableStateOf<android.location.Location?>(null) }
-  var weatherEnabled by remember { mutableStateOf(prefs.getBoolean("weather_opt_in_v1",false)) }
-  var weatherConsent by remember { mutableStateOf(false) }
-  val weather = rememberCockpitWeather(weatherEnabled && gpsEnabled,page==0,currentFix)
+  // Trip counters contain only speed/time aggregates in memory, never coordinates.
+  val tripEngine=remember{TripEngine()}
+  var tripReading by remember{mutableStateOf(tripEngine.reading())}
+  var tripSelected by remember{mutableIntStateOf(0)}
+  var tripHeaderMode by remember{mutableIntStateOf(prefs.getInt("trip_header_mode",0).coerceIn(0,2))}
+  val setTripMode:(Int)->Unit={tripHeaderMode=it;prefs.edit().putInt("trip_header_mode",it).apply()}
+  LaunchedEffect(Unit){if(prefs.contains("weather_opt_in_v1"))prefs.edit().remove("weather_opt_in_v1").apply()}
+  val tripFix:(android.location.Location?)->Unit={fix->
+   tripReading=if(fix==null)tripEngine.disconnect()else tripEngine.accept(
+    TripFix(fix.elapsedRealtimeNanos/1_000_000L,fix.accuracy.toDouble(),
+     if(fix.hasSpeed())fix.speed.toDouble()else null,
+     if(fix.hasSpeedAccuracy())fix.speedAccuracyMetersPerSecond.toDouble()else null,
+     if(fix.hasBearing())fix.bearing.toDouble()else null,
+     if(fix.hasBearingAccuracy())fix.bearingAccuracyDegrees.toDouble()else null),
+    android.os.SystemClock.elapsedRealtime())
+  }
   var solarDay by remember { mutableStateOf<SolarDay?>(null) }
   var solarMinute by remember { mutableLongStateOf(Long.MIN_VALUE) }
-  val setGpsEnabled:(Boolean)->Unit={gpsEnabled=it;if(!it){solarDay=null;solarMinute=Long.MIN_VALUE;currentFix=null};prefs.edit().putBoolean("gps_enabled",it).apply()}
+  val setGpsEnabled:(Boolean)->Unit={gpsEnabled=it;if(!it){solarDay=null;solarMinute=Long.MIN_VALUE;currentFix=null;tripReading=tripEngine.disconnect()};prefs.edit().putBoolean("gps_enabled",it).apply()}
   val setProvider:(Int)->Unit={ provider ->
-   assistedGps=provider==1;googleGps=provider==2
+   tripReading=tripEngine.disconnect();assistedGps=provider==1;googleGps=provider==2
    prefs.edit().putBoolean("assisted_gps",assistedGps).putBoolean("google_gps",googleGps).apply()
   }
   val navApps=apps.filter{isNavigator(it.pkg)}.distinctBy{it.pkg}
@@ -325,10 +338,6 @@ class MainActivity : ComponentActivity() {
     text={Text(stringResource(R.string.vehicle_unconnected))},
     confirmButton={TextButton(onClick={vehicleInfo=false;page=2}){Text(stringResource(R.string.settings))}},
     dismissButton={TextButton(onClick={vehicleInfo=false}){Text(stringResource(android.R.string.cancel))}})
-   if(weatherConsent) AlertDialog(onDismissRequest={weatherConsent=false},
-    title={Text(stringResource(R.string.gt_weather))},text={Text(stringResource(R.string.weather_disclosure))},
-    confirmButton={TextButton(onClick={weatherEnabled=true;prefs.edit().putBoolean("weather_opt_in_v1",true).apply();weatherConsent=false}){Text(stringResource(R.string.consent_enable))}},
-    dismissButton={TextButton(onClick={weatherConsent=false}){Text(stringResource(android.R.string.cancel))}})
    if(consent!=0) AlertDialog(
     onDismissRequest={consent=0},
     title={Text(stringResource(if(consent==2)R.string.gps_assisted else R.string.gps_google))},
@@ -337,18 +346,15 @@ class MainActivity : ComponentActivity() {
     dismissButton={TextButton(onClick={consent=0}){Text(stringResource(android.R.string.cancel))}})
    Surface(Modifier.fillMaxSize(),color=bg) {
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(dark)listOf(Color(0xFF22262E),Color(0xFF101217),Color(0xFF0D0F13)) else listOf(Color(0xFFF1F3F6),Color(0xFFE1E5EA)))).systemBarsPadding().imePadding().padding(horizontal=10.dp)) {
-     Box(Modifier.fillMaxWidth().heightIn(min=56.dp)){
-      if(dark)Canvas(Modifier.matchParentSize()){
-       val path=Path().apply{moveTo(size.width*.45f,size.height*.92f);lineTo(size.width*.76f,size.height*.18f);lineTo(size.width,size.height*.18f)}
-       drawPath(path,Color(0xFFBD2237).copy(alpha=0.55f),style=Stroke(width=1.dp.toPx()))
-      }
-      Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-       if(page==0)WeatherHeader(weather,weatherEnabled,gpsEnabled,Modifier.weight(1f),ink,muted,{if(weatherEnabled)page=2 else weatherConsent=true})
-       else Spacer(Modifier.weight(1f))
-       Column(horizontalAlignment=Alignment.End){
-        Text(now.format(DateTimeFormatter.ofPattern("HH:mm")),fontSize=25.sp,fontWeight=FontWeight.SemiBold)
-        if(page==0)Text(now.format(DateTimeFormatter.ofPattern("EEE, d MMM")),style=MaterialTheme.typography.labelSmall,color=muted,maxLines=1)
-       }
+     if(page==0){
+      TripCockpitHeader(tripReading,tripSelected,{tripSelected=it},
+       {tripReading=tripEngine.reset(it)},tripHeaderMode,
+       now.format(DateTimeFormatter.ofPattern("HH:mm")),
+       now.format(DateTimeFormatter.ofPattern("EEE, d MMM")),
+       android.os.SystemClock.elapsedRealtime())
+     }else{
+      Row(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(vertical=6.dp),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically){
+       Text(now.format(DateTimeFormatter.ofPattern("HH:mm")),fontSize=25.sp,fontWeight=FontWeight.SemiBold)
       }
      }
      BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -367,7 +373,7 @@ class MainActivity : ComponentActivity() {
         val gaugeHeight=CockpitLayoutPolicy.gaugeHeight(maxHeight.value.toInt(),displayMedia,showFavoriteStrip,homeWidget,wide,fontScale).dp
         val rightPanels=displayMedia||showFavoriteStrip
         val searchBody:@Composable ()->Unit={
-         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null},gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,shadowEnabled=roadShadowEnabled,onShadowComparison={if(roadShadowEnabled)roadShadowStats=roadShadowStats.record(it)})
+         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null;tripReading=tripEngine.disconnect()},onTripFix=tripFix,gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,shadowEnabled=roadShadowEnabled,onShadowComparison={if(roadShadowEnabled)roadShadowStats=roadShadowStats.record(it)})
          val selected=navApps.firstOrNull{it.pkg==quickNavigator}
          FiestaPanel(corner=16.dp,emphasized=true){
           Row(Modifier.fillMaxWidth().heightIn(min=if(wide)56.dp else 78.dp).clickable(role=Role.Button,onClick={navigate("")}).padding(if(wide)8.dp else 12.dp),
@@ -437,10 +443,11 @@ class MainActivity : ComponentActivity() {
         item { DashboardToggle(R.string.dashboard_actions,homeActions){homeActions=it;prefs.edit().putBoolean("dashboard_actions",it).apply()} }
         item { DashboardToggle(R.string.dashboard_favorites,homeFavorites){homeFavorites=it;prefs.edit().putBoolean("dashboard_favorites",it).apply()} }
         item { HorizontalDivider() }
-        item { SectionTitle(R.string.gt_weather) }
-        item { DashboardToggle(R.string.weather_enable,weatherEnabled){if(it)weatherConsent=true else {weatherEnabled=false;prefs.edit().remove("weather_opt_in_v1").apply()}} }
-        item { Text(stringResource(R.string.weather_settings_note),color=muted,style=MaterialTheme.typography.bodySmall) }
-        item { Text(stringResource(R.string.weather_town_credit),color=muted,style=MaterialTheme.typography.bodySmall) }
+        item { SectionTitle(R.string.trip_header_title) }
+        item { Text(stringResource(R.string.trip_privacy),color=muted,style=MaterialTheme.typography.bodySmall) }
+        item { NavigatorChoice(stringResource(R.string.trip_header_both),tripHeaderMode==0){setTripMode(0)} }
+        item { NavigatorChoice(stringResource(R.string.trip_header_trip),tripHeaderMode==1){setTripMode(1)} }
+        item { NavigatorChoice(stringResource(R.string.trip_header_compass),tripHeaderMode==2){setTripMode(2)} }
         item { HorizontalDivider() }
         item { SectionTitle(R.string.gt_audio_manage) }
         item { Text(stringResource(R.string.audio_source_consent),color=muted,style=MaterialTheme.typography.bodySmall) }

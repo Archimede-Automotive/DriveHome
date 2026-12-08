@@ -94,7 +94,7 @@
 <string name="cockpit_gps_setting">GPS nella Home</string>
 <string name="cockpit_widget_auto">Altezza widget automatica</string>
 <string name="cockpit_widget_auto_note">Usa lo spazio disponibile. Disattiva per scegliere l’altezza.</string>
-    <string name="gt_weather">Meteo</string>
+    
     <string name="gt_weather_unavailable">Non disponibile</string>
     <string name="gt_widget_visible">Mostra widget nella Home</string>
     <string name="gt_audio_sources">Sorgenti audio</string>
@@ -130,25 +130,25 @@
 <string name="road_limit_import_failed">Operazione archivio non riuscita: dati non validi o scaduti, spazio insufficiente o errore file. Controlla gli archivi installati.</string>
 <string name="road_limit_import">Importa archivio limiti (.sqlite.gz)</string>
 <string name="road_limit_download">Scarica o aggiorna archivi (browser)</string>
- <string name="weather_enable">Attiva meteo online</string>
- <string name="weather_disclosure">Consenti a DriveHome di inviare la zona approssimata (coordinate arrotondate a 0,1°) e indirizzo IP a Open-Meteo via HTTPS per il meteo. Solo con Home visibile e GPS già autorizzato in primo piano; nessuno storico posizione. Aggiornamento ogni 30 minuti. Gratuito per uso non commerciale; puoi disattivarlo nelle impostazioni.</string>
- <string name="weather_settings_note">Open-Meteo · CC BY 4.0 · API gratuita per uso non commerciale. Usa il GPS già autorizzato in primo piano e invia coordinate approssimate e IP via HTTPS. Nessun aggiornamento in background. Dato scaduto dopo 60 minuti.</string>
- <string name="weather_disabled">Tocca per attivare</string>
- <string name="weather_needs_gps">GPS necessario</string>
- <string name="weather_attribution">Open-Meteo · %1$s</string>
- <string name="weather_clear">Sereno</string>
- <string name="weather_partly">Poco nuvoloso</string>
- <string name="weather_cloudy">Nuvoloso</string>
- <string name="weather_fog">Nebbia</string>
- <string name="weather_rain">Pioggia</string>
- <string name="weather_snow">Neve</string>
- <string name="weather_storm">Temporale</string>
- <string name="weather_near">Zona %1$s</string>
- <string name="weather_wait_gps">In attesa del GPS…</string>
- <string name="weather_loading">Aggiornamento meteo…</string>
- <string name="weather_network_error">Errore connessione · nuovo tentativo</string>
- <string name="weather_service_error">Errore servizio meteo · nuovo tentativo</string>
- <string name="weather_town_credit">Zona stimata offline: dati ISTAT / GeoNames (CC BY 4.0), tramite Italian Cities v2. Non indica il confine comunale.</string>
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
  <string name="fm_radio">Radio FM</string>
  <string name="fm_external">App esterna</string>
  <string name="fm_choose">Scegli app Radio FM originale</string>
@@ -182,10 +182,33 @@
  <string name="limit_diag_slow">Limite: fix superato durante la ricerca</string>
  <string name="limit_diag_confirming">Limite: conferma in corso</string>
  <string name="limit_diag_confirmed">Limite: dato confermato</string>
- <string name="weather_retry_wait">In attesa del prossimo tentativo…</string>
- <string name="weather_last_sample">Ultimo dato valido · nuovo tentativo</string>
+ 
+ 
  <string name="road_shadow_enable">Confronto sperimentale DriveRoad</string>
  <string name="road_shadow_disclosure">Disattivato di default. Usa solo gli archivi offline esistenti e il GPS in primo piano. I conteggi della sessione non vengono salvati. Il limite nel cruscotto non cambia. I confronti non provano il limite legale.</string>
  <string name="road_shadow_samples">Campioni: %1$d · Concordi: %2$d · Discordi: %3$d</string>
  <string name="road_shadow_availability">Solo DriveRoad: %1$d · Solo precedente: %2$d · Nessuno: %3$d · Errori: %4$d</string>
+ <string name="trip_header_title">Strumenti di viaggio</string>
+ <string name="trip_header_both">Trip e bussola</string>
+ <string name="trip_header_trip">Solo Trip</string>
+ <string name="trip_header_compass">Solo bussola</string>
+ <string name="trip_privacy">Stime GPS offline nella Home visibile. Totali Trip solo in memoria, nessuno storico percorso. Tocca il Trip per passare A/B; tieni premuti i totali per azzerare. Tempo limitato agli intervalli GPS validi.</string>
+ <string name="trip_a">Trip A</string>
+ <string name="trip_b">Trip B</string>
+ <string name="trip_distance">%1$.1f km</string>
+ <string name="trip_mean">Media %1$.1f km/h</string>
+ <string name="trip_mean_unknown">Media —</string>
+ <string name="trip_reset">Azzera Trip</string>
+ <string name="trip_reset_confirm">Azzerare %1$s?</string>
+ <string name="trip_heading_value">%1$s %2$d°</string>
+ <string name="trip_heading_unavailable">Direzione non disponibile</string>
+ <string name="trip_direction">Direzione di marcia</string>
+ <string name="trip_n">N</string>
+ <string name="trip_ne">NE</string>
+ <string name="trip_e">E</string>
+ <string name="trip_se">SE</string>
+ <string name="trip_s">S</string>
+ <string name="trip_sw">SO</string>
+ <string name="trip_w">O</string>
+ <string name="trip_nw">NO</string>
 </resources>

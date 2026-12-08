@@ -44,3 +44,6 @@ One media card follows the chosen source and observed playback starts across acc
 
 ## 0.5.14 road-limit settings
 Preserve GT gauge and sign styling; show regional inventory, size/date, status, manual import/update and confirmed removal in Settings. No fictitious sign or default limit. Other cockpit panels unchanged.
+
+## 0.5.17 offline cockpit — user approved 8 Dec 2026
+Remove online weather. Replace header with Trip A/B and moving GPS course plus single clock/date; adapt three-column concept to narrow/large-font screens, preserve light/dark GT identity, existing favorite apps, gauge, navigation, media and fixed dock. Trip and heading are offline estimates and never fabricated. See docs/offline-trip-compass.md. User-approved mockup remains reference, not exact implementation evidence.

@@ -1,3 +1,9 @@
+## 0.5.17 — Offline Trip & Compass
+- Remove online weather completely and enforce no INTERNET permission in APK CI.
+- Session-only Trip A/B GPS estimates, independent reset and fresh moving course; configurable responsive header.
+- No route history, no new permissions, existing DriveRoad pilot and archives unchanged.
+- Signed test prerelease pending mandatory CI; physical QA not yet complete.
+
 ## 0.5.11 — GT weather and radio reliability
 - Optional Open-Meteo forecast with explicit opt-in, coarse area, foreground-only polling and expiring in-memory data.
 - Reconnect verified media controllers after disconnect; preserve actual command availability.

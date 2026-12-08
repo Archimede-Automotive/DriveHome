@@ -3,8 +3,8 @@
  <uses-permission android:name="android.permission.BIND_APPWIDGET" tools:ignore="ProtectedPermissions"/>
  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
- <!-- Normal permission: only consented Open-Meteo requests from visible Home. -->
- <uses-permission android:name="android.permission.INTERNET"/>
+ <!-- Strict offline launcher: remove Internet permission even if a dependency requests it. -->
+ <uses-permission android:name="android.permission.INTERNET" tools:node="remove"/>
  <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" tools:node="remove"/>
  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" tools:node="remove"/>
  <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove"/>
