@@ -185,7 +185,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 @Composable internal fun CockpitDock(page:Int,onPage:(Int)->Unit,music:(()->Unit)?=null,phone:(()->Unit)?=null,musicLabel:Int=R.string.quick_music){
  val items=buildList<Triple<Int,Int,Int>>{add(Triple(0,R.string.home,R.drawable.ic_sport_home));if(music!=null)add(Triple(3,musicLabel,R.drawable.ic_quick_music));if(phone!=null)add(Triple(4,R.string.quick_phone,R.drawable.ic_quick_phone));add(Triple(1,R.string.apps,R.drawable.ic_sport_apps));add(Triple(2,R.string.settings,R.drawable.ic_map_settings))}
  val scheme=MaterialTheme.colorScheme
- Column(Modifier.fillMaxWidth().testTag("cockpit_dock").background(if(scheme.background.red<.5f)Brush.verticalGradient(listOf(Color(0xFF17191D),Color(0xFF07080A)))else Brush.verticalGradient(listOf(Color(0xFFF5F6F8),Color(0xFFE0E3E7)))){
+ Column(Modifier.fillMaxWidth().testTag("cockpit_dock").background(if(scheme.background.red<.5f)Brush.verticalGradient(listOf(Color(0xFF17191D),Color(0xFF07080A)))else Brush.verticalGradient(listOf(Color(0xFFF5F6F8),Color(0xFFE0E3E7))))){
   HorizontalDivider(color=scheme.outline.copy(alpha=0.45f))
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
    items.forEach{(index,label,drawable)->
