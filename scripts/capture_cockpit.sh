@@ -5,6 +5,12 @@ apk="$1"
 pkg=com.archimede.drivehome
 adb install -r "$apk"
 adb shell input keyevent 82
+# This is a disposable CI emulator. Make DriveHome the Home activity before
+# changing the display configuration, so the stock launcher cannot cover it.
+adb shell cmd package set-home-activity --user 0 "$pkg/.MainActivity"
+adb shell am force-stop --user 0 com.google.android.apps.nexuslauncher
+adb shell am force-stop --user 0 com.android.launcher3
+adb shell input keyevent KEYCODE_HOME
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system font_scale 1.0
 adb shell cmd locale set-app-locales "$pkg" --user 0 --locales it-IT || true
@@ -33,14 +39,31 @@ capture() {
     if adb shell uiautomator dump /sdcard/drivehome-ui.xml >/dev/null 2>&1 &&
        adb pull /sdcard/drivehome-ui.xml "$xml" >/dev/null 2>&1 &&
        test -s "$xml"; then
-      acquired=1
-      break
+      # Acquisition must belong to our actual app. Never accept a system
+      # dialog or a launcher screenshot as evidence, and never retry geometry.
+      if python3 -c 'import sys,xml.etree.ElementTree as E; nodes=list(E.parse(sys.argv[1]).getroot().iter("node")); sys.exit(0 if nodes and nodes[0].get("package") == sys.argv[2] else 1)' "$xml" "$pkg"; then
+        acquired=1
+        break
+      fi
+      cp "$xml" "visual-evidence/$label-foreign-window.xml"
+      echo "Foreign window captured; checking for stock launcher ANR"
+      # Only dismiss the exact known stock-launcher failure, not DriveHome ANRs.
+      if grep -Fq "Pixel Launcher isn" "$xml" && grep -Fq 'resource-id="android:id/aerr_close"' "$xml"; then
+        adb shell am force-stop --user 0 com.google.android.apps.nexuslauncher
+      fi
+      adb shell am start -W -n "$pkg/.MainActivity"
     fi
-    echo "UI tree not ready ($label, attempt $attempt/6)"
+    echo "DriveHome UI tree not ready ($label, attempt $attempt/6)"
   done
   adb exec-out screencap -p > "visual-evidence/$label.png"
   test -s "visual-evidence/$label.png"
-  [[ "$acquired" == 1 ]] || { echo "::error::Unable to acquire a fresh UI tree"; exit 1; }
+  if [[ "$acquired" != 1 ]]; then
+    adb shell dumpsys activity activities > "visual-evidence/$label-activities.txt"
+    adb shell dumpsys window windows > "visual-evidence/$label-windows.txt"
+    adb logcat -d -s AndroidRuntime ActivityManager > "visual-evidence/$label-runtime.txt"
+    echo "::error::Unable to acquire a fresh DriveHome UI tree"
+    exit 1
+  fi
   python3 scripts/check_cockpit_bounds.py "$xml" "$density" "$orientation"
 }
 # ~360dp and ~393dp phone widths; true portrait 19.5:9 plus landscape.
