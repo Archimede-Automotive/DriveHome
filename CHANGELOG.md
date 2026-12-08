@@ -1,3 +1,8 @@
+## 0.5.20 — GT Hybrid cockpit (visual candidate)
+- Approved 8 Dec reference: black/red silver-rim GPS dial, true limit only, dual Trip rows with independent long-press reset, compass, GT Hybrid instrument, customizable vehicle name, fixed dock and Casa/Lavoro/Preferiti retained.
+- Theme options moved to top of Settings; Android status clock remains the only clock. Existing favorite apps, navigation and media data/controls remain real.
+- Hybrid instrument is explicitly unavailable until a compatible, separately approved read-only OBD transport is integrated; no new permissions, Bluetooth, networking, stored OBD readings or simulated data. Physical visual QA pending.
+
 ## 0.5.19 — GT Red Cockpit
 - Reference-driven near-black/red theme, illuminated vector details and instrument styling.
 - Local magnetic compass fallback, explicitly device heading; GPS course remains preferred and no invented direction.

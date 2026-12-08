@@ -210,90 +210,12 @@ import com.archimede.driveroad.MatchStage
  val speed=rememberGpsSpeed(location,gpsEnabled&&showSpeed)
  val fix=location
  val gpsText=if(fix!=null)stringResource(if(cachedFix)R.string.gps_cached_accuracy else R.string.gps_accuracy,fix.accuracy.roundToInt())else stringResource(status)
- BoxWithConstraints(Modifier.fillMaxWidth()){
-  val compact=gaugeHeight<132.dp
-  val speedFont=if(compact)56.sp else if(maxWidth>=340.dp)96.sp else 76.sp
-  val limitFont=if(compact)48.sp else if(maxWidth>=340.dp)80.sp else 58.sp
-  val accent=MaterialTheme.colorScheme.primary
-  val outline=MaterialTheme.colorScheme.outline
-  val track=MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=0.25f)
-  val progress=(speed?.coerceIn(0,240)?:0)/240f
-  val animated=androidx.compose.animation.core.animateFloatAsState(progress,label="gtSpeed").value
-  Column(Modifier.fillMaxWidth().padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally){
-   if(showSpeed){
-    Box(Modifier.fillMaxWidth().heightIn(min=gaugeHeight),contentAlignment=Alignment.Center){
-     Canvas(Modifier.matchParentSize()){
-      val w=size.width;val h=size.height
-      fun edge(left:Boolean):Path=Path().apply{
-       val a=if(left)1f else -1f;val origin=if(left)0f else w
-       moveTo(origin+a*w*.25f,h*.12f);lineTo(origin+a*w*.12f,h*.12f)
-       lineTo(origin+a*w*.035f,h*.50f);lineTo(origin+a*w*.12f,h*.88f);lineTo(origin+a*w*.20f,h*.88f)
-      }
-      if(dark){
-       // Lightweight vector honeycomb along the wings only; no bitmap or fake readings.
-       val cell=9.dp.toPx()
-       val grid=Path()
-       val stepY=cell*1.73f
-       val cols=(w/(cell*1.5f)).toInt()+1
-       val rows=(h/stepY).toInt()+1
-       for(ix in 0..cols)for(iy in 0..rows){
-        val x=ix*cell*1.5f
-        val y=iy*stepY+(if(ix%2==0)0f else stepY*.5f)
-        if((x<w*.20f||x>w*.80f)&&y>=0f&&y<=h){
-         for(k in 0..5){
-          val a=k*Math.PI/3
-          val px=x+(kotlin.math.cos(a)*cell*.92f).toFloat()
-          val py=y+(kotlin.math.sin(a)*cell*.92f).toFloat()
-          if(k==0)grid.moveTo(px,py)else grid.lineTo(px,py)
-         }
-         grid.close()
-        }
-       }
-       drawPath(grid,Color(0xFF54565B).copy(alpha=.18f),style=Stroke(.7.dp.toPx()))
-       val wings=Path().apply{
-        moveTo(0f,h*.96f);lineTo(w*.22f,h*.79f)
-        moveTo(w,h*.96f);lineTo(w*.78f,h*.79f)
-       }
-       for(i in 4 downTo 1)drawPath(wings,accent.copy(alpha=.025f*i),style=Stroke((i*3).dp.toPx(),cap=StrokeCap.Round))
-       drawPath(wings,accent.copy(alpha=.7f),style=Stroke(1.5.dp.toPx(),cap=StrokeCap.Round))
-      }
-      val wash=androidx.compose.ui.graphics.Brush.verticalGradient(listOf(outline.copy(alpha=if(dark).18f else .10f),Color.Transparent))
-      drawPath(Path().apply{moveTo(w*.25f,h*.12f);lineTo(w*.12f,h*.12f);lineTo(w*.035f,h*.50f);lineTo(w*.12f,h*.88f);lineTo(w*.20f,h*.88f);lineTo(w*.10f,h*.50f);close()},brush=wash)
-      drawPath(edge(true),outline.copy(alpha=.75f),style=Stroke(1.5.dp.toPx(),cap=StrokeCap.Round))
-      drawPath(edge(false),outline.copy(alpha=.75f),style=Stroke(1.5.dp.toPx(),cap=StrokeCap.Round))
-      // Dark GT rim is decorative, independent of speed/limit validity.
-      if(dark||speed!=null&&speed>0){
-       if(dark)for(i in 4 downTo 1)drawPath(edge(true),accent.copy(alpha=.035f*i),style=Stroke((i*3).dp.toPx(),cap=StrokeCap.Round))
-       else drawPath(edge(true),accent.copy(alpha=.12f),style=Stroke(9.dp.toPx(),cap=StrokeCap.Round))
-       drawPath(edge(true),accent,style=Stroke(2.8.dp.toPx(),cap=StrokeCap.Round))
-       if(dark)drawPath(edge(true),Color(0xFFFF7580),style=Stroke(.7.dp.toPx(),cap=StrokeCap.Round))
-      }
-     }
-     if(roadLimit==null){
-      Column(Modifier.padding(horizontal=52.dp,vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally){
-       Text(speed?.toString()?:"—",fontSize=speedFont,lineHeight=speedFont,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Bold,maxLines=1)
-       Text("km/h",fontSize=14.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
-      }
-     }else{
-      Row(Modifier.fillMaxWidth().padding(horizontal=32.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-       Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){
-        Text(speed?.toString()?:"—",fontSize=limitFont,lineHeight=limitFont,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Bold,maxLines=1,color=if(speed!=null&&speed>roadLimit)accent else MaterialTheme.colorScheme.onSurface)
-        Text("km/h",fontSize=14.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
-       }
-       RoadLimitSign(roadLimit)
-      }
-     }
-    }
-    Canvas(Modifier.fillMaxWidth(.56f).height(5.dp)){
-     drawLine(track,Offset(0f,size.height/2),Offset(size.width,size.height/2),strokeWidth=size.height,cap=StrokeCap.Round)
-     if(speed!=null&&animated>0f)drawLine(accent,Offset(0f,size.height/2),Offset(size.width*animated,size.height/2),strokeWidth=size.height,cap=StrokeCap.Round)
-    }
-   }
+ Column(Modifier.fillMaxWidth().padding(vertical=2.dp),horizontalAlignment=Alignment.CenterHorizontally){
+  if(showSpeed)GtSpeedDial(speed,roadLimit,gaugeHeight,dark)
    if(roadLimit!=null)Text("© OpenStreetMap contributors",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
    if(roadDiagnostics&&roadEnabled&&showSpeed)Text(stringResource(limitStatus.label()),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
    Spacer(Modifier.height(8.dp))
    Text(gpsText,style=MaterialTheme.typography.labelMedium,color=if(fix!=null)Color(0xFF53B97B)else MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
    Spacer(Modifier.height(4.dp))
-  }
  }
 }

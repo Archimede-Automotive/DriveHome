@@ -14,7 +14,7 @@ def get(tag):
     assert len(a) == 4 and a[2] > a[0] and a[3] > a[1], (tag, a)
     return a
 
-header, trip, compass, clock = map(get, ("travel_header", "trip_zone", "compass_zone", "clock_zone"))
+header, trip, compass, clock = map(get, ("travel_header", "trip_zone", "compass_zone", "hybrid_zone"))
 a, b = get("trip_a"), get("trip_b")
 dock, nav = get("cockpit_dock"), get("navigate_action")
 tile, media = get("favorite_tile"), get("media_panel")

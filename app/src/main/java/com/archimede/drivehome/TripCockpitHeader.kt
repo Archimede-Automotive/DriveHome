@@ -26,6 +26,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected as semanticSelected
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,29 +44,28 @@ private fun duration(ms:Long):String {
 @Composable private fun TripBlock(reading:TripReading,selected:Int,onSelect:(Int)->Unit,onReset:(Int)->Unit,modifier:Modifier=Modifier){
  val scheme=MaterialTheme.colorScheme
  var confirm by remember{mutableStateOf<Int?>(null)}
- val totals=if(selected==0)reading.a else reading.b
- Column(modifier.testTag("trip_zone"),verticalArrangement=Arrangement.spacedBy(1.dp)){
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(1.dp)){
-   for(i in 0..1){
-    val active=selected==i
-    val shape=RoundedCornerShape(topStart=if(i==0)7.dp else 2.dp,bottomStart=if(i==0)7.dp else 2.dp,topEnd=if(i==1)7.dp else 2.dp,bottomEnd=if(i==1)7.dp else 2.dp)
-    val dark=scheme.background.red<.5f
-    val tabColors=if(active)listOf(if(dark)Color(0xFFFF3345)else Color(0xFFD4192D),Color(0xFF790B18),Color(0xFFB9001E))
-     else if(dark)listOf(Color(0xFF32353B),Color(0xFF14161A),Color(0xFF090A0C))else listOf(Color.White,Color(0xFFDDE0E5))
-    Box(Modifier.weight(1f).heightIn(min=48.dp)
-     .selectable(selected=active,role=Role.Tab,onClick={onSelect(i)}).testTag(if(i==0)"trip_a" else "trip_b"),contentAlignment=Alignment.Center){
-     Box(Modifier.fillMaxWidth().height(29.dp).background(Brush.verticalGradient(tabColors),shape)
-      .border(1.dp,if(active)scheme.primary else scheme.outline.copy(alpha=.65f),shape),contentAlignment=Alignment.Center){
-      Text(stringResource(if(i==0)R.string.trip_a else R.string.trip_b),fontSize=11.sp,fontWeight=FontWeight.SemiBold,color=if(active)Color.White else scheme.onSurface,maxLines=1,softWrap=false)
-     }
+ val shape=RoundedCornerShape(10.dp)
+ Column(modifier.testTag("trip_zone").background(scheme.background,shape).border(1.dp,scheme.primary.copy(alpha=.80f),shape).padding(horizontal=4.dp,vertical=2.dp)){
+  for(i in 0..1){
+   val active=selected==i
+   val totals=if(i==0)reading.a else reading.b
+   val average=totals.meanKmh
+   if(i==1)HorizontalDivider(color=scheme.primary.copy(alpha=.48f))
+   Column(Modifier.fillMaxWidth().heightIn(min=48.dp)
+    .combinedClickable(role=Role.Tab,onClick={onSelect(i)},onLongClickLabel=stringResource(R.string.trip_reset),onLongClick={onSelect(i);confirm=i})
+    .semantics{semanticSelected=active}.testTag(if(i==0)"trip_a" else "trip_b")
+    .padding(vertical=2.dp),verticalArrangement=Arrangement.Center){
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+     Text("/",color=scheme.primary,fontWeight=FontWeight.Black,fontStyle=FontStyle.Italic,fontSize=12.sp)
+     Text(stringResource(if(i==0)R.string.trip_a else R.string.trip_b),fontSize=11.sp,fontWeight=FontWeight.Bold,fontStyle=FontStyle.Italic,color=if(active)scheme.onSurface else scheme.onSurfaceVariant,maxLines=1,modifier=Modifier.weight(1f))
+    }
+    Text(stringResource(R.string.trip_distance,totals.metres/1000.0),fontSize=14.sp,lineHeight=16.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp),verticalAlignment=Alignment.CenterVertically){
+     Text(duration(totals.measuredMs),fontSize=9.sp,lineHeight=11.sp,maxLines=1,softWrap=false,modifier=Modifier.weight(1f))
+     Text(if(average==null)"—" else String.format(Locale.getDefault(),"%.0f",average),fontSize=9.sp,lineHeight=11.sp,color=scheme.onSurfaceVariant,maxLines=1)
+     Text("km/h",fontSize=8.sp,lineHeight=10.sp,color=scheme.onSurfaceVariant,maxLines=1)
     }
    }
-  }
-  Column(Modifier.fillMaxWidth().heightIn(min=48.dp).combinedClickable(onClick={onSelect(1-selected)},onLongClickLabel=stringResource(R.string.trip_reset),onLongClick={confirm=selected}).padding(vertical=1.dp),verticalArrangement=Arrangement.Center){
-   TripMetric(0){Text(stringResource(R.string.trip_distance,totals.metres/1000.0),fontSize=17.sp,lineHeight=19.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)}
-   TripMetric(1){Text(duration(totals.measuredMs),fontSize=12.sp,lineHeight=14.sp,fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false)}
-   val average=totals.meanKmh
-   TripMetric(2){Text(if(average==null)stringResource(R.string.trip_mean_unknown)else stringResource(R.string.trip_mean,average),fontSize=10.sp,lineHeight=12.sp,color=scheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)}
   }
  }
  confirm?.let{which->
@@ -108,6 +110,8 @@ private fun duration(ms:Long):String {
   Canvas(Modifier.matchParentSize()){
    val c=Offset(size.width/2,size.height/2)
    val r=size.minDimension*.39f
+   val metal=if(dark)listOf(Color(0xFFF0F1F4),Color(0xFF6D7079),Color(0xFFD8DBE0),Color(0xFF42444B))else listOf(Color(0xFF888D97),Color.White,Color(0xFF555961))
+   drawCircle(Brush.linearGradient(metal),r+3.dp.toPx(),c,style=Stroke(4.dp.toPx()))
    val oval=androidx.compose.ui.geometry.Size(r*2,r*2)
    val top=Offset(c.x-r,c.y-r)
    drawCircle(Brush.radialGradient(if(dark)listOf(Color(0xFF191B20),Color(0xFF07080A))else listOf(Color.White,Color(0xFFDFE2E6)),c,r),r,c)
@@ -171,41 +175,25 @@ private fun duration(ms:Long):String {
   }
  }
 }
-@Composable private fun TripClock(time:String,date:String,modifier:Modifier=Modifier){
- Column(modifier.testTag("clock_zone"),horizontalAlignment=Alignment.End){
-  Text(time,fontSize=23.sp,lineHeight=26.sp,fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false)
-  Text(date,fontSize=10.sp,lineHeight=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,textAlign=TextAlign.End)
- }
-}
-@Composable private fun ZoneDivider(){
- Box(Modifier.width(1.dp).height(78.dp).background(MaterialTheme.colorScheme.outline.copy(alpha=.30f)))
-}
-@Composable internal fun TripCockpitHeader(reading:TripReading,selected:Int,onSelect:(Int)->Unit,onReset:(Int)->Unit,mode:Int,time:String,date:String,nowElapsed:Long,magnetic:MagneticHeading?=null){
+@Composable internal fun TripCockpitHeader(reading:TripReading,selected:Int,onSelect:(Int)->Unit,onReset:(Int)->Unit,mode:Int,nowElapsed:Long,magnetic:MagneticHeading?=null,showHybrid:Boolean=true){
  val heading=reading.headingAt(nowElapsed)
  val magneticFresh=magnetic?.takeIf{it.fresh(nowElapsed)}
  val scale=LocalDensity.current.fontScale
- FiestaPanel(Modifier.testTag("travel_header"),corner=14.dp,emphasized=true){
-  BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=7.dp,vertical=5.dp)){
-   // Normal phone portrait must use three adjacent zones. Only truly constrained
-   // accessibility/viewport cases get a stacked fallback; never shrink text silently.
-   val three=TravelHeaderPolicy.threeColumns(maxWidth.value,scale)
-   if(mode==0&&!three){
-    Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
-     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-      TripBlock(reading,selected,onSelect,onReset,Modifier.weight(1f))
-      TripClock(time,date)
-     }
-     HorizontalDivider(color=MaterialTheme.colorScheme.outline.copy(alpha=.35f))
-     CompassBlock(heading,magneticFresh,Modifier.fillMaxWidth())
+ BoxWithConstraints(Modifier.fillMaxWidth().testTag("travel_header").padding(vertical=3.dp)){
+  val three=TravelHeaderPolicy.threeColumns(maxWidth.value-14f,scale)
+  if(mode==0&&!three&&showHybrid){
+   Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+     TripBlock(reading,selected,onSelect,onReset,Modifier.weight(1f))
+     GtHybridPanel(Modifier.weight(1f))
     }
-   }else{
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-     if(mode!=2)TripBlock(reading,selected,onSelect,onReset,Modifier.weight(if(mode==0)1.55f else 1f))
-     if(mode==0)ZoneDivider()
-     if(mode!=1)CompassBlock(heading,magneticFresh,Modifier.weight(if(mode==0)1f else 1.3f))
-     ZoneDivider()
-     TripClock(time,date,if(mode==0)Modifier.weight(1.05f) else Modifier.widthIn(min=76.dp))
-    }
+    CompassBlock(heading,magneticFresh,Modifier.fillMaxWidth())
+   }
+  }else{
+   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+    if(mode!=2)TripBlock(reading,selected,onSelect,onReset,Modifier.weight(if(mode==0)1.1f else 1f))
+    if(mode!=1)CompassBlock(heading,magneticFresh,Modifier.weight(if(mode==0).82f else 1f))
+    if(showHybrid)GtHybridPanel(Modifier.weight(1.13f))
    }
   }
  }

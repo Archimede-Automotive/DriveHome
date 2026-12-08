@@ -215,4 +215,12 @@
  <string name="trip_direction_short">GPS course</string>
  <string name="trip_magnetic_short">Device mag.</string>
  <string name="trip_heading_wait">Waiting</string>
+ <string name="gt_vehicle_settings">Vehicle &amp; cockpit</string>
+ <string name="gt_vehicle_name">Vehicle name</string>
+ <string name="gt_vehicle_visible">Show vehicle name</string>
+ <string name="gt_hybrid_visible">Show GT Hybrid OBD</string>
+ <string name="gt_obd_not_integrated_note">OBD read-only connection is not integrated yet. No Bluetooth or network access added; readings remain unavailable.</string>
+ <string name="gt_obd_unavailable">OBD not integrated</string>
+ <string name="gt_obd_motor">ENGINE</string>
+ <string name="gt_obd_voltage">ECU</string>
 </resources>

@@ -215,4 +215,12 @@
  <string name="trip_direction_short">Direzione GPS</string>
  <string name="trip_magnetic_short">Mag. disp.</string>
  <string name="trip_heading_wait">In attesa</string>
+ <string name="gt_vehicle_settings">Veicolo e cockpit</string>
+ <string name="gt_vehicle_name">Nome del veicolo</string>
+ <string name="gt_vehicle_visible">Mostra nome del veicolo</string>
+ <string name="gt_hybrid_visible">Mostra GT Hybrid OBD</string>
+ <string name="gt_obd_not_integrated_note">Connessione OBD in sola lettura non ancora integrata. Nessun accesso Bluetooth o rete aggiunto; i dati restano non disponibili.</string>
+ <string name="gt_obd_unavailable">OBD non integrato</string>
+ <string name="gt_obd_motor">MOTORE</string>
+ <string name="gt_obd_voltage">ECU</string>
 </resources>

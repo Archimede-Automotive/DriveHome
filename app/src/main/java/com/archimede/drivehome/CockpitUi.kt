@@ -51,7 +51,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
  val scheme=MaterialTheme.colorScheme
  val shape=RoundedCornerShape(corner)
  val dark=scheme.background.red<0.5f
- val face=if(dark)Brush.verticalGradient(0f to Color(0xFF303238),.12f to Color(0xFF181A1D),.52f to Color(0xFF090A0C),1f to Color(0xFF181B20))
+ val face=if(dark)Brush.verticalGradient(0f to Color(0xFF202126),.13f to Color(0xFF101114),.50f to Color.Black,1f to Color(0xFF0C0D10))
   else Brush.verticalGradient(0f to Color.White,.72f to Color(0xFFF3F5F7),1f to Color(0xFFDDE1E6))
  val edge=if(emphasized&&dark)Brush.linearGradient(listOf(Color(0xFF707278),Color(0xFF4A4D52),scheme.primary,scheme.primary))
   else if(emphasized)Brush.horizontalGradient(listOf(scheme.outline.copy(alpha=.55f),scheme.primary))
@@ -65,24 +65,25 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 }
 
 /** Brand and red trim, no duplicate status-bar clock or fabricated system indicators. */
-@Composable internal fun GtBrandStrip(){
+@Composable internal fun GtBrandStrip(vehicleName:String,showVehicle:Boolean){
  val scheme=MaterialTheme.colorScheme
  val dark=scheme.background.red<.5f
- Box(Modifier.fillMaxWidth().heightIn(min=25.dp)){
+ Box(Modifier.fillMaxWidth().heightIn(min=30.dp)){
   Canvas(Modifier.matchParentSize()){
-   val p=Path().apply{moveTo(0f,size.height-1.dp.toPx());lineTo(size.width*.29f,size.height-1.dp.toPx());lineTo(size.width*.37f,2.dp.toPx());lineTo(size.width*.65f,2.dp.toPx());lineTo(size.width*.74f,size.height-1.dp.toPx());lineTo(size.width,size.height-1.dp.toPx())}
-   if(dark){
-    drawPath(p,scheme.primary.copy(alpha=.08f),style=Stroke(7.dp.toPx(),cap=StrokeCap.Round))
-    drawPath(p,scheme.primary.copy(alpha=.22f),style=Stroke(3.dp.toPx(),cap=StrokeCap.Round))
-   }
-   drawPath(p,scheme.primary,style=Stroke(1.dp.toPx(),cap=StrokeCap.Round))
+   val y=size.height-1.dp.toPx()
+   if(dark)for(i in 3 downTo 1)drawLine(scheme.primary.copy(alpha=.05f*i),Offset(0f,y),Offset(size.width,y),(i*2).dp.toPx())
+   drawLine(scheme.primary,Offset(0f,y),Offset(size.width,y),1.dp.toPx())
   }
-  Row(Modifier.fillMaxWidth().padding(horizontal=5.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
-   Text("Drive",fontSize=14.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black,color=scheme.onSurface)
-   Text("Home",fontSize=14.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black,color=scheme.primary)
-   Spacer(Modifier.weight(1f))
-   Text("Fiesta Night Cockpit",fontSize=10.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.SemiBold,color=scheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(2.4f,fill=false))
-   Text(" GT //",fontSize=11.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black,color=scheme.primary,maxLines=1)
+  Row(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
+   Text("///",fontSize=17.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black,color=scheme.primary)
+   Spacer(Modifier.width(4.dp))
+   Text("Drive",fontSize=17.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black,color=scheme.onSurface)
+   Text("Home",fontSize=17.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black,color=scheme.primary)
+   Spacer(Modifier.width(10.dp))
+   if(showVehicle&&vehicleName.isNotBlank()){
+    Text(vehicleName,fontSize=13.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Bold,color=scheme.onSurface,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f),textAlign=androidx.compose.ui.text.style.TextAlign.End)
+    Text(" ///",fontSize=13.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black,color=scheme.primary,maxLines=1)
+   }else Spacer(Modifier.weight(1f))
   }
  }
 }
@@ -191,11 +192,15 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
    items.forEach{(index,label,drawable)->
     val selected=index==page
     val action:()->Unit={when(index){3->music?.invoke();4->phone?.invoke();else->onPage(index)};Unit}
-    Column(Modifier.weight(1f).heightIn(min=64.dp).then(if(index<=2)Modifier.selectable(selected,role=Role.Tab,onClick=action)else Modifier.clickable(role=Role.Button,onClick=action)),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+    val dark=scheme.background.red<.5f
+    val shape=RoundedCornerShape(10.dp)
+    val highlight=if(selected)Modifier.background(Brush.verticalGradient(if(dark)listOf(Color(0xFFCC0929),Color(0xFF43000D),Color(0xFF780013))else listOf(Color(0xFFFFE6E9),Color(0xFFFFCED4))),shape).border(1.dp,scheme.primary,shape)else Modifier
+    Column(Modifier.weight(1f).heightIn(min=64.dp).then(highlight).then(if(index<=2)Modifier.selectable(selected,role=Role.Tab,onClick=action)else Modifier.clickable(role=Role.Button,onClick=action)),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
      Box(Modifier.width(40.dp).height(2.dp).background(if(selected)scheme.primary else Color.Transparent,RoundedCornerShape(2.dp)))
      Spacer(Modifier.height(7.dp))
-     Icon(painterResource(drawable),contentDescription=null,modifier=Modifier.size(25.dp),tint=if(selected)scheme.primary else scheme.onSurfaceVariant)
-     Spacer(Modifier.height(3.dp));Text(stringResource(label),fontSize=if(items.size>3)10.sp else 12.sp,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=if(selected)FontWeight.Bold else FontWeight.Medium,color=if(selected)scheme.primary else scheme.onSurfaceVariant)
+     val itemColor=if(selected&&dark)Color.White else if(selected)scheme.primary else scheme.onSurfaceVariant
+     Icon(painterResource(drawable),contentDescription=null,modifier=Modifier.size(25.dp),tint=itemColor)
+     Spacer(Modifier.height(3.dp));Text(stringResource(label),fontSize=if(items.size>3)10.sp else 12.sp,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=if(selected)FontWeight.Bold else FontWeight.Medium,color=itemColor)
     }
    }
   }

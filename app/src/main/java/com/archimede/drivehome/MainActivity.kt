@@ -108,6 +108,9 @@ class MainActivity : ComponentActivity() {
  @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
  @Composable private fun Dashboard() {
   var mode by remember { mutableStateOf(runCatching{ThemeMode.valueOf(prefs.getString("theme","AUTOMATIC")!!)}.getOrDefault(ThemeMode.AUTOMATIC)) }
+  var vehicleName by remember{mutableStateOf(GtDialPolicy.vehicleLabel(prefs.getString("gt_vehicle_name","Ford Fiesta VI").orEmpty()))}
+  var showVehicleName by remember{mutableStateOf(prefs.getBoolean("gt_vehicle_visible",true))}
+  var showHybrid by remember{mutableStateOf(prefs.getBoolean("gt_hybrid_visible",true))}
   var favorites by remember { mutableStateOf(prefs.getStringSet("favorites",emptySet())?.toSet() ?: emptySet()) }
   var hidden by remember { mutableStateOf(prefs.getStringSet("hidden",emptySet())?.toSet() ?: emptySet()) }
   var gpsEnabled by remember { mutableStateOf(prefs.getBoolean("gps_enabled",false)) }
@@ -349,17 +352,15 @@ class MainActivity : ComponentActivity() {
     confirmButton={TextButton(onClick={setProvider(if(consent==2)1 else 2);consent=0}){Text(stringResource(R.string.consent_enable))}},
     dismissButton={TextButton(onClick={consent=0}){Text(stringResource(android.R.string.cancel))}})
    Surface(Modifier.fillMaxSize().semantics{testTagsAsResourceId=true},color=bg) {
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(dark)listOf(Color(0xFF111317),Color(0xFF060709),Color(0xFF0A0B0D)) else listOf(Color(0xFFF1F3F6),Color(0xFFE1E5EA)))).systemBarsPadding().imePadding().padding(horizontal=10.dp)) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(dark)listOf(Color.Black,Color(0xFF050507),Color.Black) else listOf(Color(0xFFF1F3F6),Color(0xFFE1E5EA)))).systemBarsPadding().imePadding().padding(horizontal=10.dp)) {
      if(page==0){
-      GtBrandStrip()
+      GtBrandStrip(vehicleName,showVehicleName)
       TripCockpitHeader(tripReading,tripSelected,{tripSelected=it},
        {tripReading=tripEngine.reset(it)},tripHeaderMode,
-       now.format(DateTimeFormatter.ofPattern("HH:mm")),
-       now.format(DateTimeFormatter.ofPattern("EEE, d MMM")),
-       android.os.SystemClock.elapsedRealtime(),magneticHeading)
+       android.os.SystemClock.elapsedRealtime(),magneticHeading,showHybrid)
      }else{
       Row(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(vertical=6.dp),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically){
-       Text(now.format(DateTimeFormatter.ofPattern("HH:mm")),fontSize=25.sp,fontWeight=FontWeight.SemiBold)
+       Text(stringResource(if(page==1)R.string.apps else R.string.settings),fontSize=25.sp,fontWeight=FontWeight.SemiBold)
       }
      }
      BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -380,8 +381,8 @@ class MainActivity : ComponentActivity() {
         val searchBody:@Composable ()->Unit={
          HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null;tripReading=tripEngine.disconnect()},onTripFix=tripFix,gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,shadowEnabled=roadShadowEnabled,onShadowComparison={if(roadShadowEnabled)roadShadowStats=roadShadowStats.record(it)})
          val selected=navApps.firstOrNull{it.pkg==quickNavigator}
-         FiestaPanel(corner=16.dp,emphasized=true){
-          Row(Modifier.fillMaxWidth().heightIn(min=if(wide)56.dp else 68.dp).testTag("navigate_action").clickable(role=Role.Button,onClick={navigate("")}).padding(if(wide)8.dp else 10.dp),
+         GtNavigateShell{
+          Row(Modifier.fillMaxWidth().heightIn(min=if(wide)48.dp else 56.dp).testTag("navigate_action").clickable(role=Role.Button,onClick={navigate("")}).padding(horizontal=4.dp,vertical=4.dp),
            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
            if(selected!=null)AppIcon(selected,Modifier.size(42.dp))
            else Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(36.dp))
@@ -442,6 +443,37 @@ class MainActivity : ComponentActivity() {
         }
        }
        2 -> LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(top=8.dp,bottom=12.dp)) {
+        item { Text(stringResource(R.string.theme),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,modifier=Modifier.padding(vertical=8.dp)) }
+        items(ThemeMode.entries.toList()) { option ->
+         Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(12.dp)) {
+          Row(Modifier.fillMaxWidth().clickable { mode=option; prefs.edit().putString("theme",mode.name).apply() }.padding(4.dp),verticalAlignment=Alignment.CenterVertically) {
+           RadioButton(selected=mode==option,onClick=null)
+           Text(stringResource(when(option){ThemeMode.AUTOMATIC->R.string.automatic;ThemeMode.LIGHT->R.string.light;ThemeMode.DARK->R.string.dark}))
+          }
+         }
+        }
+        if(mode==ThemeMode.AUTOMATIC) item {
+         val solar=validSolar
+         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+          Text(stringResource(if(solar!=null)R.string.solar_active else R.string.solar_fallback),color=muted,style=MaterialTheme.typography.bodySmall)
+          if(solar!=null) {
+           val fmt=DateTimeFormatter.ofPattern("HH:mm")
+           val rise=solar.sunrise?.atZone(solar.zone)?.format(fmt) ?: "—"
+           val set=solar.sunset?.atZone(solar.zone)?.format(fmt) ?: "—"
+           Text(stringResource(R.string.solar_times,rise,set),color=ink,style=MaterialTheme.typography.bodyMedium)
+           if(solar.transitions.isEmpty())Text(stringResource(if(solar.startsLight)R.string.solar_polar_day else R.string.solar_polar_night),color=muted,style=MaterialTheme.typography.bodySmall)
+          }
+         }
+        }
+        item { HorizontalDivider() }
+        item { SectionTitle(R.string.gt_vehicle_settings) }
+        item {
+         OutlinedTextField(vehicleName,{vehicleName=GtDialPolicy.vehicleLabel(it);prefs.edit().putString("gt_vehicle_name",vehicleName).apply()},label={Text(stringResource(R.string.gt_vehicle_name))},singleLine=true,modifier=Modifier.fillMaxWidth())
+        }
+        item { DashboardToggle(R.string.gt_vehicle_visible,showVehicleName){showVehicleName=it;prefs.edit().putBoolean("gt_vehicle_visible",it).apply()} }
+        item { DashboardToggle(R.string.gt_hybrid_visible,showHybrid){showHybrid=it;prefs.edit().putBoolean("gt_hybrid_visible",it).apply()} }
+        item { Text(stringResource(R.string.gt_obd_not_integrated_note),color=muted,style=MaterialTheme.typography.bodySmall) }
+        item { HorizontalDivider() }
         item { SectionTitle(R.string.dashboard_layout_title) }
         item { Text(stringResource(R.string.dashboard_layout_description),color=muted,style=MaterialTheme.typography.bodySmall) }
         item { DashboardToggle(R.string.dashboard_media,homeMedia){homeMedia=it;prefs.edit().putBoolean("dashboard_media",it).apply()} }
@@ -498,28 +530,6 @@ class MainActivity : ComponentActivity() {
          if(roadShadowEnabled){
           Text(stringResource(R.string.road_shadow_samples,roadShadowStats.samples,roadShadowStats.agree,roadShadowStats.differ),style=MaterialTheme.typography.bodySmall)
           Text(stringResource(R.string.road_shadow_availability,roadShadowStats.roadOnly,roadShadowStats.legacyOnly,roadShadowStats.neither,roadShadowStats.errors),style=MaterialTheme.typography.bodySmall)
-         }
-        }
-        item { Text(stringResource(R.string.theme),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,modifier=Modifier.padding(vertical=8.dp)) }
-        items(ThemeMode.entries.toList()) { option ->
-         Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(12.dp)) {
-          Row(Modifier.fillMaxWidth().clickable { mode=option; prefs.edit().putString("theme",mode.name).apply() }.padding(4.dp),verticalAlignment=Alignment.CenterVertically) {
-           RadioButton(selected=mode==option,onClick=null)
-           Text(stringResource(when(option){ThemeMode.AUTOMATIC->R.string.automatic;ThemeMode.LIGHT->R.string.light;ThemeMode.DARK->R.string.dark}))
-          }
-         }
-        }
-        if(mode==ThemeMode.AUTOMATIC) item {
-         val solar=validSolar
-         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-          Text(stringResource(if(solar!=null)R.string.solar_active else R.string.solar_fallback),color=muted,style=MaterialTheme.typography.bodySmall)
-          if(solar!=null) {
-           val fmt=DateTimeFormatter.ofPattern("HH:mm")
-           val rise=solar.sunrise?.atZone(solar.zone)?.format(fmt) ?: "—"
-           val set=solar.sunset?.atZone(solar.zone)?.format(fmt) ?: "—"
-           Text(stringResource(R.string.solar_times,rise,set),color=ink,style=MaterialTheme.typography.bodyMedium)
-           if(solar.transitions.isEmpty())Text(stringResource(if(solar.startsLight)R.string.solar_polar_day else R.string.solar_polar_night),color=muted,style=MaterialTheme.typography.bodySmall)
-          }
          }
         }
         item { SectionTitle(R.string.hidden_apps) }
@@ -609,13 +619,15 @@ class MainActivity : ComponentActivity() {
      }
     }
    }else BoxWithConstraints(Modifier.fillMaxWidth()){
-    val columns=if(maxWidth>=350.dp)4 else if(maxWidth>=250.dp)3 else 2
-    val tileWidth=((maxWidth-6.dp*(columns-1))/columns).coerceAtLeast(64.dp)
+    val scale=LocalDensity.current.fontScale
+    val columns=if(scale>1.15f){if(maxWidth>=350.dp)4 else if(maxWidth>=250.dp)3 else 2}
+     else if(maxWidth>=340.dp)6 else if(maxWidth>=300.dp)5 else if(maxWidth>=250.dp)4 else 3
+    val tileWidth=((maxWidth-6.dp*(columns-1))/columns).coerceAtLeast(48.dp)
     androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
      items(favorites,key={it.id}){app->
       FiestaPanel(Modifier.width(tileWidth),corner=12.dp){
        Column(Modifier.fillMaxWidth().heightIn(min=64.dp).testTag("favorite_tile").clickable{launch(app)}.padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-        AppIcon(app,Modifier.size(34.dp));Spacer(Modifier.height(4.dp))
+        AppIcon(app,Modifier.size(if(columns>=5)28.dp else 34.dp));Spacer(Modifier.height(4.dp))
         Text(app.label,style=MaterialTheme.typography.labelSmall,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center)
        }
       }

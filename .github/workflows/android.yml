@@ -104,8 +104,8 @@ jobs:
       (needs.visual.result == 'success' || needs.visual.result == 'skipped') &&
       github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
-      (github.event_name == 'push' && github.event.before == '2227d40767d0ba7fa29124327b04717a5268b4e3' &&
-      github.event.head_commit.message == 'fix: DriveHome 0.5.19 cockpit dock compilation')) }}
+      (github.event_name == 'push' && github.event.before == 'b04d9a929d42fd6ecd2dfffda11f1dd04b4b378e' &&
+      github.event.head_commit.message == 'feat: DriveHome 0.5.20 GT hybrid cockpit design')) }}
     needs: [build, visual]
     runs-on: ubuntu-latest
     permissions:
