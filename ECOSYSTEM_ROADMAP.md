@@ -52,3 +52,7 @@ App autonoma esistente IbnKhaldoun-svg/TamalutRadio, com.tamalut.radio, MediaLib
 
 ## Regole
 Nessun termine garantito né versioni future prefissate prima di stima tecnica. Una app per funzione quando giustificato, no root, no telemetria, pubblicità o raccolta occulta. Ogni permesso sensibile necessita approvazione specifica. Freeze durante collaudo; pubblicare solo APK firmati in Releases. Stato roadmap e modifiche reali nel PROJECT_CONTEXT.md. Questa decisione autorizza la pianificazione e la modifica della documentazione, non la rimozione di codice o creazione di nuovi repo/app senza ulteriore passaggio concordato.
+
+
+## Phase I autorizzata — 08/12/2026
+Registro operativo corrente: [DRIVE_ECOSYSTEM_PHASE_I.md](DRIVE_ECOSYSTEM_PHASE_I.md). Supera lo stato storico delle versioni, non i vincoli di sicurezza e collaudo. DriveEcosystem privata autorizzata, creazione non disponibile via connettore; questo branch è staging documentale. DriveOBD solo fattibilità.
