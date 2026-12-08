@@ -8,7 +8,10 @@ internal object CockpitLayoutPolicy {
   if(wide)return (h*0.34f).toInt().coerceIn(96,200)
   val scale=fontScale.coerceIn(1f,2f)
   val reserved=((230+(if(media)112 else 0)+(if(favorites)130 else 0)+(if(widget)190 else 0))*scale).toInt()
-  return (h-reserved).coerceIn(132,340)
+  // When both lower panels are visible, return recovered header height to the favorite row,
+  // not to an oversized gauge. Small devices retain the scroll fallback.
+  val ceiling=if(media&&favorites&&!widget)160 else if(favorites&&!widget)220 else 340
+  return (h-reserved).coerceIn(132,ceiling)
  }
 
  fun widgetHeight(height:Int,width:Float,fontScale:Float,minWidget:Int,preferred:Int,media:Boolean,favorites:Boolean,wide:Boolean,automatic:Boolean):Int{
@@ -20,4 +23,9 @@ internal object CockpitLayoutPolicy {
   val remaining=height-(fixed*fontScale.coerceAtLeast(1f)).toInt()
   return if(remaining>=floor)remaining.coerceIn(floor,800)else manual
  }
+}
+
+/** Inner header width after page and card padding. Accessibility fallback only. */
+internal object TravelHeaderPolicy {
+ fun threeColumns(innerWidthDp:Float,fontScale:Float):Boolean = innerWidthDp.isFinite()&&fontScale.isFinite()&&fontScale>0f&&innerWidthDp>=290f*fontScale.coerceAtLeast(1f)
 }

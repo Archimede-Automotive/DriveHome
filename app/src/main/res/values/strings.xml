@@ -211,4 +211,6 @@
  <string name="trip_sw">SW</string>
  <string name="trip_w">W</string>
  <string name="trip_nw">NW</string>
+ <string name="trip_heading_unavailable_short">Unavailable</string>
+ <string name="trip_direction_short">GPS course</string>
 </resources>

@@ -54,6 +54,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -103,6 +105,7 @@ class MainActivity : ComponentActivity() {
  }
  override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); enableEdgeToEdge(); setContent { Dashboard() } }
 
+ @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
  @Composable private fun Dashboard() {
   var mode by remember { mutableStateOf(runCatching{ThemeMode.valueOf(prefs.getString("theme","AUTOMATIC")!!)}.getOrDefault(ThemeMode.AUTOMATIC)) }
   var favorites by remember { mutableStateOf(prefs.getStringSet("favorites",emptySet())?.toSet() ?: emptySet()) }
@@ -344,7 +347,7 @@ class MainActivity : ComponentActivity() {
     text={Text(stringResource(if(consent==2)R.string.assisted_disclosure else R.string.google_disclosure))},
     confirmButton={TextButton(onClick={setProvider(if(consent==2)1 else 2);consent=0}){Text(stringResource(R.string.consent_enable))}},
     dismissButton={TextButton(onClick={consent=0}){Text(stringResource(android.R.string.cancel))}})
-   Surface(Modifier.fillMaxSize(),color=bg) {
+   Surface(Modifier.fillMaxSize().semantics{testTagsAsResourceId=true},color=bg) {
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(dark)listOf(Color(0xFF22262E),Color(0xFF101217),Color(0xFF0D0F13)) else listOf(Color(0xFFF1F3F6),Color(0xFFE1E5EA)))).systemBarsPadding().imePadding().padding(horizontal=10.dp)) {
      if(page==0){
       TripCockpitHeader(tripReading,tripSelected,{tripSelected=it},
@@ -376,7 +379,7 @@ class MainActivity : ComponentActivity() {
          HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null;tripReading=tripEngine.disconnect()},onTripFix=tripFix,gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,shadowEnabled=roadShadowEnabled,onShadowComparison={if(roadShadowEnabled)roadShadowStats=roadShadowStats.record(it)})
          val selected=navApps.firstOrNull{it.pkg==quickNavigator}
          FiestaPanel(corner=16.dp,emphasized=true){
-          Row(Modifier.fillMaxWidth().heightIn(min=if(wide)56.dp else 78.dp).clickable(role=Role.Button,onClick={navigate("")}).padding(if(wide)8.dp else 12.dp),
+          Row(Modifier.fillMaxWidth().heightIn(min=if(wide)56.dp else 68.dp).testTag("navigate_action").clickable(role=Role.Button,onClick={navigate("")}).padding(if(wide)8.dp else 10.dp),
            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
            if(selected!=null)AppIcon(selected,Modifier.size(42.dp))
            else Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(36.dp))
@@ -413,7 +416,7 @@ class MainActivity : ComponentActivity() {
           if(displayMedia)mediaBody()
           if(showFavoriteStrip)favoritesBody()
          }
-        }else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min=(maxHeight-8.dp).coerceAtLeast(0.dp)).padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(if(homeWidget)8.dp else 6.dp,Alignment.CenterVertically)){
+        }else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min=(maxHeight-8.dp).coerceAtLeast(0.dp)).padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(if(homeWidget)8.dp else 5.dp,Alignment.CenterVertically)){
          searchBody();if(homeWidget)mapBody()
          if(displayMedia)mediaBody()
          if(showFavoriteStrip)favoritesBody()
@@ -591,14 +594,14 @@ class MainActivity : ComponentActivity() {
   }
  }
  @Composable private fun HomeFavoriteStrip(favorites:List<LaunchApp>,onAll:()->Unit){
-  Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+  Column(Modifier.fillMaxWidth().testTag("favorite_strip"),verticalArrangement=Arrangement.spacedBy(4.dp)){
    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable(onClick=onAll).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
     Text(stringResource(R.string.gt_favorite_apps),fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f))
     Text(stringResource(R.string.gt_manage)+" ›",color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
    }
    if(favorites.isEmpty()){
     FiestaPanel(corner=12.dp){
-     Row(Modifier.fillMaxWidth().heightIn(min=72.dp).clickable(onClick=onAll).padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+     Row(Modifier.fillMaxWidth().heightIn(min=64.dp).testTag("favorite_empty").clickable(onClick=onAll).padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
       Text("+",fontSize=28.sp,color=MaterialTheme.colorScheme.primary)
       Text(stringResource(R.string.gt_add_favorite_apps),style=MaterialTheme.typography.bodyMedium)
      }
@@ -609,7 +612,7 @@ class MainActivity : ComponentActivity() {
     androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
      items(favorites,key={it.id}){app->
       FiestaPanel(Modifier.width(tileWidth),corner=12.dp){
-       Column(Modifier.fillMaxWidth().heightIn(min=72.dp).clickable{launch(app)}.padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+       Column(Modifier.fillMaxWidth().heightIn(min=64.dp).testTag("favorite_tile").clickable{launch(app)}.padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
         AppIcon(app,Modifier.size(34.dp));Spacer(Modifier.height(4.dp))
         Text(app.label,style=MaterialTheme.typography.labelSmall,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center)
        }
@@ -641,7 +644,7 @@ class MainActivity : ComponentActivity() {
   val state=session?.state?:RadioState()
   val sourceName=radio.label
   val peer=AudioPeer.entries.firstOrNull{it.pkg==radio.pkg}
-  FiestaPanel(corner=14.dp) {
+  FiestaPanel(Modifier.testTag("media_panel"),corner=14.dp) {
    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=6.dp)){
     val inline=maxWidth>=300.dp&&LocalDensity.current.fontScale<=1.15f
     val ready=state.verified&&state.connected

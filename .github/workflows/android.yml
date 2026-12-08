@@ -10,7 +10,7 @@ on:
         type: boolean
         default: false
       visual:
-        description: Optional emulator screenshot verification
+        description: Extra emulator screenshot verification (mandatory for 0.5.18)
         type: boolean
         default: false
 permissions:
@@ -55,7 +55,7 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
   visual:
-    if: github.event_name == 'workflow_dispatch' && inputs.visual
+    if: ${{ needs.build.result == 'success' }}
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -98,14 +98,11 @@ jobs:
     concurrency:
       group: drivehome-release
       cancel-in-progress: false
-    # A requested visual check must pass; otherwise physical-device QA follows the test release.
+    # Visual pass is mandatory. A separate explicit reviewed publication trigger is required.
     if: >-
       ${{ !cancelled() && needs.build.result == 'success' &&
-      (needs.visual.result == 'success' || needs.visual.result == 'skipped') &&
-      github.ref == 'refs/heads/main' &&
-      ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
-      (github.event_name == 'push' && github.event.before == 'f2ad59da2065f1ace4165205bc1a92b529a68ba5' &&
-      github.event.head_commit.message == 'feat: DriveHome 0.5.17 offline trip and compass privacy')) }}
+      needs.visual.result == 'success' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' && inputs.publish }}
     needs: [build, visual]
     runs-on: ubuntu-latest
     permissions:

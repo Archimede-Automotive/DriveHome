@@ -1,3 +1,7 @@
+## 0.5.18 — compact GT header (visual candidate)
+- Three zones on normal portrait screens, compact selectors and central compass, no changes to Trip data handling.
+- Recover favorite visibility, mandatory emulator screenshots and geometry assertions; publication held for visual review.
+
 ## 0.5.17 — Offline Trip & Compass
 - Remove online weather completely and enforce no INTERNET permission in APK CI.
 - Session-only Trip A/B GPS estimates, independent reset and fresh moving course; configurable responsive header.
