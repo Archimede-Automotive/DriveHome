@@ -115,7 +115,8 @@ import kotlin.math.sin
  val scheme=MaterialTheme.colorScheme
  val red=scheme.primary
  val fontScale=LocalDensity.current.fontScale.coerceIn(1f,2f)
- val h=maxOf(preferredHeight,if(limit!=null)158.dp else 150.dp)*fontScale
+ val minimum=if(fontScale>1.15f)132.dp else 150.dp
+ val h=maxOf(preferredHeight,if(limit!=null)minimum+8.dp else minimum)*fontScale
  val speedFont=(h.value*(if(limit!=null).36f else .43f)/fontScale).coerceIn(48f,108f).sp
  Box(Modifier.fillMaxWidth().height(h).testTag("gt_speed_dial")){
   Canvas(Modifier.matchParentSize()){

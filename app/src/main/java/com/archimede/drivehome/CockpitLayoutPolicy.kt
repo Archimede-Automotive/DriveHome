@@ -10,8 +10,16 @@ internal object CockpitLayoutPolicy {
   // Reference gauge occupies ~43% of screen width in height. Preserve lower controls;
   // on constrained screens the body scrolls rather than flattening the instrument.
   val reserved=((150+(if(media)86 else 0)+(if(favorites)98 else 0)+(if(widget)190 else 0))*scale).toInt()
-  val target=(width*.49f).toInt().coerceIn(150,320)
-  return (h-reserved).coerceIn(150,maxOf(150,target))
+  // Keep the approved full-panel proportions, but reclaim space when panels are hidden.
+  val floor=if(scale>1.15f)132 else 150
+  val ratio=when {
+   !media&&!favorites -> .66f
+   !favorites -> .59f
+   !media -> .56f
+   else -> .49f
+  }
+  val target=(width*ratio).toInt().coerceIn(floor,320)
+  return (h-reserved).coerceIn(floor,target)
  }
 
  fun widgetHeight(height:Int,width:Float,fontScale:Float,minWidget:Int,preferred:Int,media:Boolean,favorites:Boolean,wide:Boolean,automatic:Boolean):Int{

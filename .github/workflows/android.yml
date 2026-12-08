@@ -104,8 +104,8 @@ jobs:
       (needs.visual.result == 'success' || needs.visual.result == 'skipped') &&
       github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
-      (github.event_name == 'push' && github.event.before == '7549d8186382ae087e76d4dd217ce00032ba8990' &&
-      github.event.head_commit.message == 'fix: DriveHome 0.5.21 GT reference proportions and favorites')) }}
+      (github.event_name == 'push' && github.event.before == '81b01389d1f0620c6e516264e4061d58638c535c' &&
+      github.event.head_commit.message == 'fix: reclaim gauge space when cockpit panels are hidden')) }}
     needs: [build, visual]
     runs-on: ubuntu-latest
     permissions:
