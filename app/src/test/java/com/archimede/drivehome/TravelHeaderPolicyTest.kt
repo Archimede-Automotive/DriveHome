@@ -14,5 +14,6 @@ class TravelHeaderPolicyTest {
   assertEquals(160,CockpitLayoutPolicy.gaugeHeight(900,true,true,false,false,1f))
   assertTrue(CockpitLayoutPolicy.gaugeHeight(900,true,false,false,false,1f)>160)
   assertEquals(132,CockpitLayoutPolicy.gaugeHeight(200,true,true,false,false,1f))
+  assertEquals(116,CockpitLayoutPolicy.gaugeHeight(540,true,true,false,false,1f))
  }
 }

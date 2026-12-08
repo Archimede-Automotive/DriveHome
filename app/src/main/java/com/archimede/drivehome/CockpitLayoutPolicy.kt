@@ -11,7 +11,8 @@ internal object CockpitLayoutPolicy {
   // When both lower panels are visible, return recovered header height to the favorite row,
   // not to an oversized gauge. Small devices retain the scroll fallback.
   val ceiling=if(media&&favorites&&!widget)160 else if(favorites&&!widget)220 else 340
-  return (h-reserved).coerceIn(132,ceiling)
+  val floor=if(media&&favorites&&!widget&&h in 400..600&&scale<=1.15f)116 else 132
+  return (h-reserved).coerceIn(floor,ceiling)
  }
 
  fun widgetHeight(height:Int,width:Float,fontScale:Float,minWidget:Int,preferred:Int,media:Boolean,favorites:Boolean,wide:Boolean,automatic:Boolean):Int{

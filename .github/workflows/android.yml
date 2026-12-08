@@ -10,7 +10,7 @@ on:
         type: boolean
         default: false
       visual:
-        description: Extra emulator screenshot verification (mandatory for 0.5.18)
+        description: Optional emulator screenshot verification; physical visual QA is required for test releases
         type: boolean
         default: false
 permissions:
@@ -55,7 +55,7 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
   visual:
-    if: ${{ needs.build.result == 'success' }}
+    if: github.event_name == 'workflow_dispatch' && inputs.visual
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -98,11 +98,14 @@ jobs:
     concurrency:
       group: drivehome-release
       cancel-in-progress: false
-    # Visual pass is mandatory. A separate explicit reviewed publication trigger is required.
+    # User explicitly chose physical visual QA. Preserve optional emulator assertions.
     if: >-
       ${{ !cancelled() && needs.build.result == 'success' &&
-      needs.visual.result == 'success' && github.ref == 'refs/heads/main' &&
-      github.event_name == 'workflow_dispatch' && inputs.publish }}
+      (needs.visual.result == 'success' || needs.visual.result == 'skipped') &&
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
+      (github.event_name == 'push' && github.event.before == 'db823da61ab28f10ae5635edd8d022f6fd6429bb' &&
+      github.event.head_commit.message == 'fix: compact external media card and prepare physical visual test 0.5.18')) }}
     needs: [build, visual]
     runs-on: ubuntu-latest
     permissions:

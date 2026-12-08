@@ -661,7 +661,7 @@ class MainActivity : ComponentActivity() {
       else AppIcon(radio,Modifier.size(40.dp))
       Column(Modifier.weight(1f)){
        Text(sourceName+if(hasSelector)" ▾" else "",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-       Text(if(ready)state.title?:stringResource(if(peer==AudioPeer.WAVE)R.string.no_station else R.string.gt_no_track) else sourceName,style=MaterialTheme.typography.titleSmall,maxLines=if(ready)1 else 2,overflow=TextOverflow.Ellipsis)
+       if(ready)Text(state.title?:stringResource(if(peer==AudioPeer.WAVE)R.string.no_station else R.string.gt_no_track),style=MaterialTheme.typography.titleSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
        val secondary=if(ready)state.subtitle else status
        if(!secondary.isNullOrBlank())Text(secondary,style=MaterialTheme.typography.labelSmall,maxLines=if(ready)1 else 2,overflow=TextOverflow.Ellipsis,color=MaterialTheme.colorScheme.onSurfaceVariant)
       }
@@ -676,12 +676,17 @@ class MainActivity : ComponentActivity() {
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
      if(ready&&inline)Row(Modifier.fillMaxWidth().heightIn(min=58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
       info(Modifier.weight(1f));controls()
+     }else if(!ready&&inline){
+      Row(Modifier.fillMaxWidth().heightIn(min=58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+       info(Modifier.weight(1f))
+       TextButton(onClick=onOpen,modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.open_external_app),maxLines=1)}
+      }
      }else {
       info(Modifier.fillMaxWidth())
       if(ready)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){controls()}
      }
      if(ready)PlaybackPulse(state.audible,Modifier.fillMaxWidth().height(20.dp))
-     if(!ready||state.title.isNullOrBlank()&&!state.canPlay&&!state.canPause)TextButton(onClick=onOpen,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.open_external_app))}
+     if((!ready&&!inline)||(ready&&state.title.isNullOrBlank()&&!state.canPlay&&!state.canPause))TextButton(onClick=onOpen,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.open_external_app))}
     }
    }
   }
