@@ -103,6 +103,7 @@ jobs:
           grep -Fi "a75e87839f49a5def15ae0b6ead62c6c631bba1b4be4d084d48e4422f887ab24" "$RUNNER_TEMP/drivehome-cert.txt"
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: Publish prerelease
+        id: publish_release
         if: >-
           github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.event.before == '81b01389d1f0620c6e516264e4061d58638c535c' && github.event.head_commit.message == 'fix: reclaim gauge space when cockpit panels are hidden'))
         env:
@@ -120,3 +121,17 @@ jobs:
             exit 1
           fi
           gh release create "v$VERSION" "DriveHome-$VERSION-test.apk" --target "$GITHUB_SHA" --title "DriveHome $VERSION – Test" --notes "Signed test build. Mandatory build and security checks passed. Physical-device visual and functional validation pending." --prerelease
+      - name: Mirror verified latest APK to private Google Drive
+        if: steps.publish_release.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOMOTIVE_DRIVE_CONFIG: ${{ secrets.AUTOMOTIVE_DRIVE_CONFIG }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${AUTOMOTIVE_DRIVE_CONFIG:-}" ]]; then
+            echo "::warning::Google Drive mirror not authorized; Release preserved."
+            exit 0
+          fi
+          command -v rclone >/dev/null || (sudo apt-get update && sudo apt-get install -y rclone)
+          python3 scripts/sync-latest-apk.py DriveHome
