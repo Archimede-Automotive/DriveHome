@@ -1,0 +1,45 @@
+name: One-time cleanup of audited legacy Actions artifacts
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cleanup-legacy-artifacts.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency: legacy-artifact-cleanup
+jobs:
+  cleanup:
+    if: github.repository == 'archimede-projects/DriveHome' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify preserved Releases before deleting exact audited IDs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUDITED_IDS: '16187118865 16184761372 16173859771 16172356384 16163023761 16161834182 16161098652 16160916549 16157301046 16152329699 16115224869 15994292196 15991902557 15990044758 15985645627 15980786419 15928709806 15926423306 15923123307 15922274917 15921729894 15881837490 15880000170 15860024004 15853044461 15852802246 15851888888 15851415700 15849777653 15849263601 15841715524 15838981232 15838874274 15838427140 15835238210 15830704986 15822823317 15820405888 15819809352 15816391204 15815485909 15813569585 15812337106 15797691103 15776690275 15772057935 15769819276 15768841839 15767813512 15767079226 15766682126 15763979081 15760194889 15757200808 15751492838 15748917031 15745074724 15723925587 15719702385 15719160751 15713948562 15706447660 15695876140 15691748346 15690635808 15629996735 15606693370 15601831545 15601578600 15594365327 15594138912 15591637759 15590312379 15589069853 15579900906'
+        shell: bash
+        run: |
+          set -euo pipefail
+          verify_asset() {
+            local tag="$1" name="$2" digest="$3"
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" | jq -e --arg n "$name" --arg d "$digest" 'any(.assets[]; .name == $n and .size > 0 and ($d == "" or .digest == $d))' >/dev/null
+            echo "Verified release asset: $tag/$name"
+          }
+          verify_asset 'v0.5.21' 'DriveHome-0.5.21-test.apk' ''
+          verify_asset 'research-search-preserved-20261204' 'IT-NORTH-POI.zip' 'sha256:e50c89cd95ee64de390b9f4e9490bfe78779479bb286b37dec81f5d445d1e446'
+          verify_asset 'research-search-preserved-20261204' 'MA.zip' 'sha256:1f89bd79f58c084f6704c7756e511fa192b9a4c4c08a863721b34b0d40a2a733'
+          verify_asset 'search-v2-IT-NORTH-47201934747' 'DriveHome-search-IT-NORTH-v2.sqlite.gz' ''
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq '.artifacts[] | [.id,.name,.size_in_bytes] | @tsv' > "$RUNNER_TEMP/legacy.tsv"
+          deleted=0
+          bytes=0
+          while IFS=$'\t' read -r id name size; do
+            [[ -n "$id" ]] || continue
+            case " $AUDITED_IDS " in *" $id "*) ;; *) continue ;; esac
+            case "$name" in 'DriveHome-debug'|'DriveHome-0.1.0-debug'|'cockpit-visual-evidence'|'experimental-preindexed-IT-NORTH-POI'|'experimental-preindexed-IT-NORTH'|'experimental-preindexed-MA') ;; *) echo "::error::Unexpected name for audited ID $id"; exit 1 ;; esac
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
+            deleted=$((deleted+1)); bytes=$((bytes+size))
+            echo "Deleted legacy artifact $id ($name, $size bytes)"
+          done < "$RUNNER_TEMP/legacy.tsv"
+          echo "Deleted $deleted artifacts; $bytes bytes reclaimed" | tee -a "$GITHUB_STEP_SUMMARY"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=1" --jq '"Remaining artifact count: \(.total_count)"' | tee -a "$GITHUB_STEP_SUMMARY"
