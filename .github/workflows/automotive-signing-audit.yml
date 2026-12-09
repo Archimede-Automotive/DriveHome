@@ -1,0 +1,44 @@
+name: Automotive signing continuity audit
+on:
+  push:
+    branches: ['audit/automotive-signing-20261209']
+    paths: ['.github/workflows/automotive-signing-audit.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify existing release and permanent signing key
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEYSTORE_B64: ${{ secrets.DRIVEHOME_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.DRIVEHOME_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.DRIVEHOME_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.DRIVEHOME_KEY_ALIAS }}
+          EXPECTED_CERT: 'a75e87839f49a5def15ae0b6ead62c6c631bba1b4be4d084d48e4422f887ab24'
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_B64:?Missing permanent keystore}"
+          : "${STORE_PASSWORD:?Missing store password}"
+          : "${KEY_PASSWORD:?Missing key password}"
+          : "${KEY_ALIAS:?Missing key alias}"
+          umask 077
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          gh release download 'v0.5.21' --repo "$GITHUB_REPOSITORY" --pattern 'DriveHome-0.5.21-test.apk' --dir "$work"
+          printf '%s  %s\n' '7c08dba3e80feec3cccb7e243e8471a3256d34fc12cc7bc4eb17577fad7c638f' "$work/DriveHome-0.5.21-test.apk" | sha256sum --check
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          test -x "$tools/apksigner"
+          cert() {
+            "$tools/apksigner" verify --print-certs "$1" | awk '/^Signer #1 certificate SHA-256 digest: / {print $NF}'
+          }
+          original="$(cert "$work/DriveHome-0.5.21-test.apk")"
+          [[ "$original" =~ ^[0-9a-f]{64}$ ]]
+          if [[ -n "$EXPECTED_CERT" ]]; then [[ "$original" == "$EXPECTED_CERT" ]]; fi
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$work/key"
+          "$tools/apksigner" sign --ks "$work/key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$work/probe.apk" "$work/DriveHome-0.5.21-test.apk"
+          [[ "$(cert "$work/probe.apk")" == "$original" ]]
+          echo 'PASS: existing APK digest, permanent certificate and private key signing verified. No release or artifact published.'
