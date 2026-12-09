@@ -2,7 +2,7 @@ name: Preindexed search data validation
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   preindex:
     runs-on: ubuntu-latest
@@ -28,14 +28,12 @@ jobs:
           gzip -n -3 "$CODE.sqlite"
           sha256sum "$CODE.sqlite.gz" > "$CODE.sqlite.gz.sha256"
           test "$(stat -c%s "$CODE.sqlite.gz")" -lt 2147483648
-      - uses: actions/upload-artifact@v4
-        with:
-          name: experimental-preindexed-${{ matrix.code }}
-          path: |
-            ${{ matrix.code }}.sqlite.gz
-            ${{ matrix.code }}.sqlite.gz.sha256
-            manifest-${{ matrix.code }}.json
-            SOURCE-${{ matrix.code }}.txt
-          if-no-files-found: error
-          retention-days: 7
-          compression-level: 0
+      - name: Publish explicitly requested experimental data-only prerelease
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODE: ${{ matrix.code }}
+        run: |
+          set -euo pipefail
+          tag="experimental-search-$CODE-$GITHUB_RUN_ID"
+          gh release create "$tag" "$CODE.sqlite.gz" "$CODE.sqlite.gz.sha256" "manifest-$CODE.json" "SOURCE-$CODE.txt" --target "$GITHUB_SHA" --title "Experimental search $CODE" --notes "Research only; not an approved installable database. Original checksums and provenance preserved." --prerelease --latest=false

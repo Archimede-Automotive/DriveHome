@@ -5,10 +5,9 @@ on:
     paths:
       - 'scripts/build_north_poi.py'
       - 'scripts/test_north_poi.py'
-      - '.github/workflows/preindex-north-poi.yml'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: north-italy-poi-validation
   cancel-in-progress: false
@@ -60,15 +59,11 @@ jobs:
           sha256sum IT-NORTH-POI.sqlite.gz > IT-NORTH-POI.sqlite.gz.sha256
           stat -c '%n %s bytes' IT-NORTH-POI.sqlite.gz
           printf 'OpenStreetMap contributors — ODbL 1.0 https://www.openstreetmap.org/copyright\nNorthern Italy POI-only experimental index. Representative points, incomplete coverage. NOT installable yet. See sources.tsv.\n' > SOURCE-IT-NORTH-POI.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: experimental-preindexed-IT-NORTH-POI
-          path: |
-            IT-NORTH-POI.sqlite.gz
-            IT-NORTH-POI.sqlite.gz.sha256
-            manifest-IT-NORTH-POI.json
-            sources.tsv
-            SOURCE-IT-NORTH-POI.txt
-          if-no-files-found: error
-          retention-days: 7
-          compression-level: 0
+      - name: Publish explicitly requested experimental data-only prerelease
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="experimental-search-IT-NORTH-POI-$GITHUB_RUN_ID"
+          gh release create "$tag" "IT-NORTH-POI.sqlite.gz" "IT-NORTH-POI.sqlite.gz.sha256" "manifest-IT-NORTH-POI.json" "sources.tsv" "SOURCE-IT-NORTH-POI.txt" --target "$GITHUB_SHA" --title "Experimental search IT-NORTH-POI" --notes "Research only; not an approved installable database. Original checksums and provenance preserved." --prerelease --latest=false

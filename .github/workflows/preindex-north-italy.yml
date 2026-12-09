@@ -6,10 +6,9 @@ on:
       - 'scripts/north_snapshot_urls.py'
       - 'scripts/test_preindex_country_search.py'
       - 'scripts/preindex_country_search.py'
-      - '.github/workflows/preindex-north-italy.yml'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: north-italy-search-validation
   cancel-in-progress: false
@@ -74,15 +73,11 @@ jobs:
           printf 'OpenStreetMap contributors — ODbL 1.0 https://www.openstreetmap.org/copyright\nNorthern Italy extracts only. Representative points, incomplete coverage. Experimental database, NOT installable in current DriveHome. See sources.tsv.\n' > SOURCE-IT-NORTH.txt
           cat manifest-IT-NORTH.json
           stat -c '%n %s bytes' IT-NORTH.sqlite.gz north-text.gz
-      - uses: actions/upload-artifact@v4
-        with:
-          name: experimental-preindexed-IT-NORTH
-          path: |
-            IT-NORTH.sqlite.gz
-            IT-NORTH.sqlite.gz.sha256
-            manifest-IT-NORTH.json
-            sources.tsv
-            SOURCE-IT-NORTH.txt
-          if-no-files-found: error
-          retention-days: 7
-          compression-level: 0
+      - name: Publish explicitly requested experimental data-only prerelease
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="experimental-search-IT-NORTH-$GITHUB_RUN_ID"
+          gh release create "$tag" "IT-NORTH.sqlite.gz" "IT-NORTH.sqlite.gz.sha256" "manifest-IT-NORTH.json" "sources.tsv" "SOURCE-IT-NORTH.txt" --target "$GITHUB_SHA" --title "Experimental search IT-NORTH" --notes "Research only; not an approved installable database. Original checksums and provenance preserved." --prerelease --latest=false
