@@ -27,6 +27,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ ((github.event_name == 'pull_request' && github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/media-stop-0.5.22' && github.event.pull_request.base.ref == 'main')) && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -79,7 +80,7 @@ jobs:
           if [[ -d visual-evidence ]]; then find visual-evidence -type f -printf '%P %s bytes\n'; fi
       - name: Sign test APK with persistent key
         if: >-
-          github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.event.before == '81b01389d1f0620c6e516264e4061d58638c535c' && github.event.head_commit.message == 'fix: reclaim gauge space when cockpit panels are hidden'))
+          (github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.event.before == '81b01389d1f0620c6e516264e4061d58638c535c' && github.event.head_commit.message == 'fix: reclaim gauge space when cockpit panels are hidden'))) || (github.event_name == 'pull_request' && github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/media-stop-0.5.22' && github.event.pull_request.base.ref == 'main')
         env:
           KEYSTORE_B64: ${{ secrets.DRIVEHOME_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.DRIVEHOME_STORE_PASSWORD }}
@@ -105,7 +106,7 @@ jobs:
       - name: Publish prerelease
         id: publish_release
         if: >-
-          github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.event.before == '81b01389d1f0620c6e516264e4061d58638c535c' && github.event.head_commit.message == 'fix: reclaim gauge space when cockpit panels are hidden'))
+          (github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.event.before == '81b01389d1f0620c6e516264e4061d58638c535c' && github.event.head_commit.message == 'fix: reclaim gauge space when cockpit panels are hidden'))) || (github.event_name == 'pull_request' && github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/media-stop-0.5.22' && github.event.pull_request.base.ref == 'main')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -114,13 +115,17 @@ jobs:
             echo "Version already published; increment versionName and versionCode for a new release."
             exit 0
           fi
-          # GITHUB_TOKEN cannot create a tag on an older commit whose workflow files differ from main.
-          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)
-          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
-            echo "::error::main advanced after this build; publish a verified build of the current main instead."
+          sha=$(git rev-parse HEAD)
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            head_sha=$(gh api "repos/$GITHUB_REPOSITORY/branches/feature/media-stop-0.5.22" --jq .commit.sha)
+          else
+            head_sha=$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)
+          fi
+          if [[ "$head_sha" != "$sha" ]]; then
+            echo "::error::Target branch advanced after build; refuse stale release."
             exit 1
           fi
-          gh release create "v$VERSION" "DriveHome-$VERSION-test.apk" --target "$GITHUB_SHA" --title "DriveHome $VERSION – Test" --notes "Signed test build. Mandatory build and security checks passed. Physical-device visual and functional validation pending." --prerelease
+          gh release create "v$VERSION" "DriveHome-$VERSION-test.apk" --target "$sha" --title "DriveHome $VERSION – Test" --notes "Signed test build. Mandatory build and security checks passed. Physical-device visual and functional validation pending." --prerelease
       - name: Mirror verified latest APK to private Google Drive
         if: steps.publish_release.outcome == 'success'
         env:

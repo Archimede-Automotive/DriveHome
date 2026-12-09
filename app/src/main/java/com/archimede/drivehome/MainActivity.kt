@@ -680,7 +680,8 @@ class MainActivity : ComponentActivity() {
   val peer=AudioPeer.entries.firstOrNull{it.pkg==radio.pkg}
   FiestaPanel(Modifier.testTag("media_panel"),corner=12.dp,emphasized=true) {
    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=6.dp)){
-    val inline=maxWidth>=280.dp&&LocalDensity.current.fontScale<=1.15f
+    val showStop=state.verified&&state.connected&&state.canStop
+    val inline=maxWidth>=(if(showStop) 340.dp else 280.dp)&&LocalDensity.current.fontScale<=1.15f
     val ready=state.verified&&state.connected
     val status=when{
      peer==null&&!ready->stringResource(R.string.gt_audio_external)
@@ -706,6 +707,7 @@ class MainActivity : ComponentActivity() {
      val playLabel=stringResource(if(state.playing) R.string.pause else R.string.play)
      CockpitPlayButton(state.playing,if(state.playing)state.canPause else state.canPlay,playLabel){session?.toggle()}
      MediaButton("⏭",R.string.next,state.canNext){session?.next()}
+     if(showStop)MediaButton("■",R.string.stop,true){session?.stop()}
     }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
      if(ready&&inline)Row(Modifier.fillMaxWidth().heightIn(min=58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
