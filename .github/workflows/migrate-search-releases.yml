@@ -1,0 +1,47 @@
+name: Preserve unique legacy search data in Releases
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/migrate-search-releases.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency: drivehome-search-migration
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Verify published North Italy pack and preserve remaining research ZIPs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir north preserved published
+          gh release download search-v2-IT-NORTH-47201934747 --dir north
+          (cd north; sha256sum --check DriveHome-search-IT-NORTH-v2.sha256)
+          test "$(stat -c%s north/DriveHome-search-IT-NORTH-v2.sqlite.gz)" -eq 289459957
+          tag=research-search-preserved-20261204
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release download "$tag" --dir preserved
+          else
+            # One-time read of existing data only; never upload an Actions artifact.
+            for pair in 15772057935:MA 15815485909:IT-NORTH-POI; do
+              id=${pair%:*}; name=${pair#*:}
+              curl --fail --location --silent --show-error --retry 2 --max-time 600 --max-filesize 100000000 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -o "preserved/$name.zip" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip"
+              unzip -tq "preserved/$name.zip"
+              mkdir "$name"
+              unzip -q "preserved/$name.zip" -d "$name"
+              (cd "$name"; sha256sum --check "$name.sqlite.gz.sha256")
+            done
+            (cd preserved; sha256sum *.zip > SHA256SUMS.txt)
+            gh release create "$tag" preserved/*.zip preserved/SHA256SUMS.txt --target "$GITHUB_SHA" --title "DriveHome preserved experimental search data" --notes "Exact original ZIP bytes, original internal SHA256 verified; not approved for installation. OpenStreetMap contributors — ODbL 1.0. Legacy artifact IDs 15772057935 and 15815485909." --prerelease --latest=false
+          fi
+          (cd preserved; sha256sum --check SHA256SUMS.txt)
+          gh release download "$tag" --dir published
+          (cd published; sha256sum --check SHA256SUMS.txt)
+          cmp preserved/SHA256SUMS.txt published/SHA256SUMS.txt
+          echo "Research data safely available in Releases."
