@@ -1,0 +1,25 @@
+name: Existing road archive integrity
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/road-archive-integrity.yml'
+      - 'scripts/audit_existing_road_archives.py'
+    branches: [feature/media-stop-0.5.22]
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/offline-privacy-20261210'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: road-archive-integrity
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compute expanded digests of pinned releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/audit_existing_road_archives.py

@@ -192,7 +192,7 @@
  <string name="trip_header_both">Trip e bussola</string>
  <string name="trip_header_trip">Solo Trip</string>
  <string name="trip_header_compass">Solo bussola</string>
- <string name="trip_privacy">Stime GPS offline nella Home visibile. Totali Trip solo in memoria, nessuno storico percorso. Tocca il Trip per passare A/B; tieni premuti i totali per azzerare. Tempo limitato agli intervalli GPS validi.</string>
+ <string name="trip_privacy">Stime GPS offline nella Home visibile. Chilometri e durata Trip salvati sul dispositivo a intervalli regolari, nessuno storico percorso. Tocca il Trip per passare A/B; tieni premuti i totali per azzerare. Tempo limitato agli intervalli GPS validi.</string>
  <string name="trip_a">Trip A</string>
  <string name="trip_b">Trip B</string>
  <string name="trip_distance">%1$.1f km</string>
@@ -226,4 +226,5 @@
  <string name="gt_suggested_shortcuts">Mostra app suggerite nella Home</string>
  <string name="gt_dismiss_suggestion">Nascondi suggerimento</string>
  <string name="gt_more_apps">Altro</string>
+ <string name="compass_rotating_dial">Bussola a quadrante rotante (direzione in alto)</string>
 </resources>

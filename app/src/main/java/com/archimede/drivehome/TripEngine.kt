@@ -15,11 +15,11 @@ internal data class TripHeading(val degrees:Double,val elapsedMs:Long)
 internal data class TripReading(val a:TripTotals=TripTotals(),val b:TripTotals=TripTotals(),val heading:TripHeading?=null){
  fun headingAt(now:Long)=heading?.takeIf{now-it.elapsedMs in 0L..TripEngine.MAX_GAP_MS}
 }
-internal class TripEngine{
+internal class TripEngine(initial:TripReading=TripReading()){
  companion object { const val MAX_GAP_MS=3500L }
  private data class Motion(val elapsedMs:Long,val speed:Double)
  private var previous:Motion?=null
- private var state=TripReading()
+ private var state=initial.copy(heading=null)
  fun reading()=state
  /** Keep totals, never bridge a lifecycle, invalid-fix or provider gap. */
  fun disconnect():TripReading{previous=null;state=state.copy(heading=null);return state}

@@ -112,7 +112,7 @@ private fun duration(ms:Long):String {
   content()
  }
 }
-@Composable private fun CompassDial(degrees:Double?,modifier:Modifier=Modifier){
+@Composable private fun CompassDial(degrees:Double?,rotating:Boolean,modifier:Modifier=Modifier){
  val scheme=MaterialTheme.colorScheme
  val dark=scheme.background.red<.5f
  val red=scheme.primary
@@ -131,13 +131,13 @@ private fun duration(ms:Long):String {
    drawCircle(scheme.outline.copy(alpha=.48f),r,c,style=Stroke(1.dp.toPx()))
    drawArc(red,-150f,300f,false,top,oval,style=Stroke(1.7.dp.toPx(),cap=StrokeCap.Round))
    for(i in 0 until 48){
-    val a=i*Math.PI/24
+    val a=i*Math.PI/24-Math.toRadians(if(rotating)degrees?:0.0 else 0.0)
     fun point(rr:Float)=Offset(c.x+(sin(a)*rr).toFloat(),c.y-(cos(a)*rr).toFloat())
     val major=i%12==0
     drawLine(scheme.onSurfaceVariant.copy(alpha=if(major)1f else .7f),point(r*.95f),point(r*(if(major).73f else .86f)),(if(major)1.4 else .7).dp.toPx())
    }
    if(degrees!=null){
-    rotate(degrees.toFloat(),c){
+    rotate(CompassPresentation.needle(degrees,rotating).toFloat(),c){
      val tip=Path().apply{moveTo(c.x,c.y-r*.80f);lineTo(c.x-r*.25f,c.y+r*.08f);lineTo(c.x+r*.25f,c.y+r*.08f);close()}
      val tail=Path().apply{moveTo(c.x,c.y+r*.74f);lineTo(c.x-r*.25f,c.y+r*.08f);lineTo(c.x+r*.25f,c.y+r*.08f);close()}
      if(dark)drawPath(tip,red.copy(alpha=.24f),style=Stroke(5.dp.toPx(),cap=StrokeCap.Round))
@@ -154,13 +154,16 @@ private fun duration(ms:Long):String {
     drawLine(red,Offset(c.x-d*.55f,c.y),Offset(c.x+d*.55f,c.y),1.5.dp.toPx(),StrokeCap.Round)
    }
   }
-  Text(stringResource(R.string.trip_n),Modifier.align(Alignment.TopCenter),fontSize=11.sp,fontWeight=FontWeight.Bold,color=scheme.onSurface)
-  Text(stringResource(R.string.trip_s),Modifier.align(Alignment.BottomCenter),fontSize=11.sp,fontWeight=FontWeight.Bold,color=scheme.onSurface)
-  Text(stringResource(R.string.trip_w),Modifier.align(Alignment.CenterStart),fontSize=11.sp,fontWeight=FontWeight.Bold,color=scheme.onSurface)
-  Text(stringResource(R.string.trip_e),Modifier.align(Alignment.CenterEnd),fontSize=11.sp,fontWeight=FontWeight.Bold,color=scheme.onSurface)
+  val cardinals=listOf(R.string.trip_n,R.string.trip_e,R.string.trip_s,R.string.trip_w)
+  for(i in cardinals.indices){
+   val angle=Math.toRadians(CompassPresentation.cardinal(i,degrees,rotating))
+   Text(stringResource(cardinals[i]),Modifier.align(Alignment.Center).offset(
+    x=(37.0*sin(angle)).dp,y=(-37.0*cos(angle)).dp
+   ),fontSize=11.sp,fontWeight=FontWeight.Bold,color=if(i==0&&rotating&&degrees!=null)red else scheme.onSurface)
+  }
  }
 }
-@Composable private fun CompassBlock(heading:TripHeading?,magnetic:MagneticHeading?,modifier:Modifier=Modifier){
+@Composable private fun CompassBlock(heading:TripHeading?,magnetic:MagneticHeading?,rotating:Boolean,modifier:Modifier=Modifier){
  val scheme=MaterialTheme.colorScheme
  val degrees=heading?.degrees?:magnetic?.degrees
  val sector=degrees?.let(::headingSector)
@@ -174,18 +177,18 @@ private fun duration(ms:Long):String {
  BoxWithConstraints(modifier.testTag("compass_zone")){
   if(maxWidth>=150.dp&&LocalDensity.current.fontScale<=1.15f){
    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-    CompassDial(degrees)
+    CompassDial(degrees,rotating)
     Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){words()}
    }
   }else{
    Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(1.dp)){
-    CompassDial(degrees)
+    CompassDial(degrees,rotating)
     words()
    }
   }
  }
 }
-@Composable internal fun TripCockpitHeader(reading:TripReading,selected:Int,onSelect:(Int)->Unit,onReset:(Int)->Unit,mode:Int,nowElapsed:Long,magnetic:MagneticHeading?=null,showHybrid:Boolean=true){
+@Composable internal fun TripCockpitHeader(reading:TripReading,selected:Int,onSelect:(Int)->Unit,onReset:(Int)->Unit,mode:Int,nowElapsed:Long,magnetic:MagneticHeading?=null,showHybrid:Boolean=true,rotatingCompass:Boolean=false){
  val heading=reading.headingAt(nowElapsed)
  val magneticFresh=magnetic?.takeIf{it.fresh(nowElapsed)}
  val scale=LocalDensity.current.fontScale
@@ -197,12 +200,12 @@ private fun duration(ms:Long):String {
      TripBlock(reading,selected,onSelect,onReset,Modifier.weight(1f))
      GtHybridPanel(Modifier.weight(1f))
     }
-    CompassBlock(heading,magneticFresh,Modifier.fillMaxWidth())
+    CompassBlock(heading,magneticFresh,rotatingCompass,Modifier.fillMaxWidth())
    }
   }else{
    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
     if(mode!=2)TripBlock(reading,selected,onSelect,onReset,Modifier.weight(if(mode==0)1.1f else 1f))
-    if(mode!=1)CompassBlock(heading,magneticFresh,Modifier.weight(if(mode==0).94f else 1f))
+    if(mode!=1)CompassBlock(heading,magneticFresh,rotatingCompass,Modifier.weight(if(mode==0).94f else 1f))
     if(showHybrid)GtHybridPanel(Modifier.weight(1.13f))
    }
   }
