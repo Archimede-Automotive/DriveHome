@@ -50,7 +50,7 @@ import com.archimede.driveroad.GpsFix
 import com.archimede.driveroad.MatchStage
 
 /** Foreground-only location session, independent of any map renderer. */
-@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,gaugeHeight:androidx.compose.ui.unit.Dp=154.dp,roadStore:RoadLimitStore?=null,roadEnabled:Boolean=false,roadRevision:Int=0,roadDiagnostics:Boolean=false,shadowEnabled:Boolean=false,onShadowComparison:(ShadowComparison)->Unit={},onTripFix:(Location?)->Unit={}) {
+@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,gaugeHeight:androidx.compose.ui.unit.Dp=154.dp,roadStore:RoadLimitStore?=null,roadEnabled:Boolean=false,roadRevision:Int=0,roadDiagnostics:Boolean=false,shadowEnabled:Boolean=false,onShadowComparison:(ShadowComparison)->Unit={},onTripFix:(Location?)->Unit={},onLimitStatus:(LimitStatus)->Unit={}) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentSolarFix by rememberUpdatedState(onSolarFix)
@@ -206,16 +206,15 @@ import com.archimede.driveroad.MatchStage
   if(limitReading==reading){limitReading=null;confirmation.reset();limitStatus=LimitStatus.WAIT_GPS}
  }
  val currentLimitFix=asLimitFix(location,cachedFix)
+ LaunchedEffect(roadDiagnostics,limitStatus){if(roadDiagnostics)onLimitStatus(limitStatus)}
  val roadLimit=limitReading?.takeIf{reading->roadEnabled&&gpsEnabled&&showSpeed&&currentLimitFix!=null&&RoadLimitPolicy.canHold(reading.first,currentLimitFix,SystemClock.elapsedRealtime())}?.second
  val speed=rememberGpsSpeed(location,gpsEnabled&&showSpeed)
  val fix=location
  val gpsText=if(fix!=null)stringResource(if(cachedFix)R.string.gps_cached_accuracy else R.string.gps_accuracy,fix.accuracy.roundToInt())else stringResource(status)
  Column(Modifier.fillMaxWidth().padding(vertical=2.dp),horizontalAlignment=Alignment.CenterHorizontally){
   if(showSpeed)GtSpeedDial(speed,roadLimit,gaugeHeight,dark)
-   if(roadLimit!=null)Text("© OpenStreetMap contributors",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-   if(roadDiagnostics&&roadEnabled&&showSpeed)Text(stringResource(limitStatus.label()),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
    Spacer(Modifier.height(3.dp))
-   if(fix==null)Text(gpsText,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
+   if(fix==null||cachedFix)Text(gpsText,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
    Spacer(Modifier.height(1.dp))
  }
 }
