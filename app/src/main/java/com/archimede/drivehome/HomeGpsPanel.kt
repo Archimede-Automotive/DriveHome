@@ -215,7 +215,7 @@ import com.archimede.driveroad.MatchStage
    if(roadLimit!=null)Text("© OpenStreetMap contributors",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
    if(roadDiagnostics&&roadEnabled&&showSpeed)Text(stringResource(limitStatus.label()),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
    Spacer(Modifier.height(3.dp))
-   Text(gpsText,style=MaterialTheme.typography.labelMedium,color=if(fix!=null)Color(0xFF53B97B)else MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
+   if(fix==null)Text(gpsText,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
    Spacer(Modifier.height(1.dp))
  }
 }
