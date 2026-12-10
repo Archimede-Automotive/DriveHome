@@ -1,7 +1,7 @@
 name: Android CI
 on:
   push:
-    branches: [main]
+    branches: [main, feature/offline-privacy-20261210]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -21,7 +21,7 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: drivehome-build-${{ github.ref }}
+      group: drivehome-signed-release
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
@@ -80,7 +80,7 @@ jobs:
           if [[ -d visual-evidence ]]; then find visual-evidence -type f -printf '%P %s bytes\n'; fi
       - name: Sign test APK with persistent key
         if: >-
-          (github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.event.before == '81b01389d1f0620c6e516264e4061d58638c535c' && github.event.head_commit.message == 'fix: reclaim gauge space when cockpit panels are hidden'))) || (github.event_name == 'pull_request' && github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/media-stop-0.5.22' && github.event.pull_request.base.ref == 'main')
+          (github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.event.before == '81b01389d1f0620c6e516264e4061d58638c535c' && github.event.head_commit.message == 'fix: reclaim gauge space when cockpit panels are hidden'))) || (github.event_name == 'pull_request' && github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/media-stop-0.5.22' && github.event.pull_request.base.ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/feature/offline-privacy-20261210' && github.event.before == '6bcb48aee086c9ee1139afcc7984688d72add56b' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.23 cockpit test')
         env:
           KEYSTORE_B64: ${{ secrets.DRIVEHOME_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.DRIVEHOME_STORE_PASSWORD }}
@@ -101,25 +101,28 @@ jobs:
           tools="$ANDROID_HOME/build-tools/35.0.0"
           "$tools/apksigner" sign --ks "$RUNNER_TEMP/drivehome.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "DriveHome-$version-test.apk" app/build/outputs/apk/debug/app-debug.apk
           "$tools/apksigner" verify --verbose --print-certs "DriveHome-$version-test.apk" | tee "$RUNNER_TEMP/drivehome-cert.txt"
-          grep -Fi "a75e87839f49a5def15ae0b6ead62c6c631bba1b4be4d084d48e4422f887ab24" "$RUNNER_TEMP/drivehome-cert.txt"
+          [[ "$(grep -Ec '^Signer #[0-9]+ certificate SHA-256 digest:' "$RUNNER_TEMP/drivehome-cert.txt")" == 1 ]]
+          grep -Fx "Signer #1 certificate SHA-256 digest: a75e87839f49a5def15ae0b6ead62c6c631bba1b4be4d084d48e4422f887ab24" "$RUNNER_TEMP/drivehome-cert.txt"
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: Publish prerelease
         id: publish_release
         if: >-
-          (github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.event.before == '81b01389d1f0620c6e516264e4061d58638c535c' && github.event.head_commit.message == 'fix: reclaim gauge space when cockpit panels are hidden'))) || (github.event_name == 'pull_request' && github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/media-stop-0.5.22' && github.event.pull_request.base.ref == 'main')
+          (github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.event.before == '81b01389d1f0620c6e516264e4061d58638c535c' && github.event.head_commit.message == 'fix: reclaim gauge space when cockpit panels are hidden'))) || (github.event_name == 'pull_request' && github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/media-stop-0.5.22' && github.event.pull_request.base.ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/feature/offline-privacy-20261210' && github.event.before == '6bcb48aee086c9ee1139afcc7984688d72add56b' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.23 cockpit test')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           python3 scripts/verify_launcher_apk.py "DriveHome-$VERSION-test.apk" --baseline 11854618 >> "$GITHUB_STEP_SUMMARY"
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             echo "Version already published; increment versionName and versionCode for a new release."
-            exit 0
+            exit 1
           fi
           sha=$(git rev-parse HEAD)
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             head_sha=$(gh api "repos/$GITHUB_REPOSITORY/branches/feature/media-stop-0.5.22" --jq .commit.sha)
           else
-            head_sha=$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)
+            branch="${GITHUB_REF#refs/heads/}"
+            head_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$branch" --jq .object.sha)
           fi
           if [[ "$head_sha" != "$sha" ]]; then
             echo "::error::Target branch advanced after build; refuse stale release."
