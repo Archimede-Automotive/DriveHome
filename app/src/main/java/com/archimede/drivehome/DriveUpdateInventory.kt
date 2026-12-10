@@ -9,7 +9,7 @@ internal data class UpdateEntry(val name:String,val packageName:String?){
 internal object DriveUpdateInventory{
  val apps=listOf(UpdateEntry("DriveHome","com.archimede.drivehome"),
   UpdateEntry("DriveNav","com.archimede.drivenav"),UpdateEntry("DriveWave","com.archimede.drivewave"),
-  UpdateEntry("DriveLink","com.archimede.drivelink"),UpdateEntry("DriveRoad",null))
+  UpdateEntry("DriveLink","com.archimede.drivelink"),UpdateEntry("DriveRoad","com.archimede.driveroad"))
  @Suppress("DEPRECATION")
  fun installedVersion(pm:PackageManager,entry:UpdateEntry):String?{
   val pkg=entry.packageName?:return null
