@@ -226,4 +226,5 @@
  <string name="gt_suggested_shortcuts">Show suggested app shortcuts</string>
  <string name="gt_dismiss_suggestion">Hide suggestion</string>
  <string name="gt_more_apps">More</string>
+ <string name="compass_rotating_dial">Rotating compass dial (heading up)</string>
 </resources>

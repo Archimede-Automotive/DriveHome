@@ -226,4 +226,5 @@
  <string name="gt_suggested_shortcuts">Mostra app suggerite nella Home</string>
  <string name="gt_dismiss_suggestion">Nascondi suggerimento</string>
  <string name="gt_more_apps">Altro</string>
+ <string name="compass_rotating_dial">Bussola a quadrante rotante (direzione in alto)</string>
 </resources>

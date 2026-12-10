@@ -154,6 +154,7 @@ class MainActivity : ComponentActivity() {
   val tripReading=tripSession.reading
   var tripSelected by remember{mutableIntStateOf(0)}
   var tripHeaderMode by remember{mutableIntStateOf(prefs.getInt("trip_header_mode",0).coerceIn(0,2))}
+  var rotatingCompass by remember{mutableStateOf(prefs.getBoolean("compass_rotating_dial",false))}
   val setTripMode:(Int)->Unit={tripHeaderMode=it;prefs.edit().putInt("trip_header_mode",it).apply()}
   LaunchedEffect(Unit){if(prefs.contains("weather_opt_in_v1"))prefs.edit().remove("weather_opt_in_v1").apply()}
   val tripFix:(android.location.Location?)->Unit={fix->
@@ -370,7 +371,7 @@ class MainActivity : ComponentActivity() {
       if(showRoadCredit&&showRoadLimit)Text("© OpenStreetMap contributors · ODbL",style=MaterialTheme.typography.labelMedium,color=muted)
       TripCockpitHeader(tripReading,tripSelected,{tripSelected=it},
        {tripSession.reset(it)},tripHeaderMode,
-       android.os.SystemClock.elapsedRealtime(),magneticHeading,showHybrid)
+       android.os.SystemClock.elapsedRealtime(),magneticHeading,showHybrid,rotatingCompass)
      }else{
       Row(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(vertical=6.dp),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically){
        Text(stringResource(if(page==1)R.string.apps else R.string.settings),fontSize=25.sp,fontWeight=FontWeight.SemiBold)
@@ -499,6 +500,7 @@ class MainActivity : ComponentActivity() {
         item { NavigatorChoice(stringResource(R.string.trip_header_both),tripHeaderMode==0){setTripMode(0)} }
         item { NavigatorChoice(stringResource(R.string.trip_header_trip),tripHeaderMode==1){setTripMode(1)} }
         item { NavigatorChoice(stringResource(R.string.trip_header_compass),tripHeaderMode==2){setTripMode(2)} }
+        item { DashboardToggle(R.string.compass_rotating_dial,rotatingCompass){rotatingCompass=it;prefs.edit().putBoolean("compass_rotating_dial",it).apply()} }
         item { HorizontalDivider() }
         item { SectionTitle(R.string.gt_audio_manage) }
         item { Text(stringResource(R.string.audio_source_consent),color=muted,style=MaterialTheme.typography.bodySmall) }
