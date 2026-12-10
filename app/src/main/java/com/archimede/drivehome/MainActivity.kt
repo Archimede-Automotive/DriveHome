@@ -137,6 +137,9 @@ class MainActivity : ComponentActivity() {
   val roadLimitStore=remember{RoadLimitStore(this@MainActivity)}
   var roadLimitRevision by remember{mutableIntStateOf(0)}
   var roadDiagnostics by remember{mutableStateOf(prefs.getBoolean("road_limit_diagnostics",false))}
+  var lastRoadStatus by remember{mutableStateOf<LimitStatus?>(null)}
+  var showRoadCredit by remember{mutableStateOf(true)}
+  LaunchedEffect(Unit){delay(6500);showRoadCredit=false}
   // Session-only opt-in: never enabled automatically after restart.
   var roadShadowEnabled by remember{mutableStateOf(false)}
   var roadShadowStats by remember{mutableStateOf(RoadShadowStats())}
@@ -362,6 +365,7 @@ class MainActivity : ComponentActivity() {
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(dark)listOf(Color.Black,Color(0xFF050507),Color.Black) else listOf(Color(0xFFF1F3F6),Color(0xFFE1E5EA)))).systemBarsPadding().imePadding().padding(horizontal=10.dp)) {
      if(page==0){
       GtBrandStrip(vehicleName,showVehicleName)
+      if(showRoadCredit&&showRoadLimit)Text("© OpenStreetMap contributors · ODbL",style=MaterialTheme.typography.labelMedium,color=muted)
       TripCockpitHeader(tripReading,tripSelected,{tripSelected=it},
        {tripReading=tripEngine.reset(it)},tripHeaderMode,
        android.os.SystemClock.elapsedRealtime(),magneticHeading,showHybrid)
@@ -386,7 +390,7 @@ class MainActivity : ComponentActivity() {
         val gaugeHeight=CockpitLayoutPolicy.gaugeHeight(maxHeight.value.toInt(),displayMedia,showFavoriteStrip,homeWidget,wide,fontScale,maxWidth.value).dp
         val rightPanels=displayMedia||showFavoriteStrip
         val searchBody:@Composable ()->Unit={
-         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null;tripReading=tripEngine.disconnect()},onTripFix=tripFix,gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,shadowEnabled=roadShadowEnabled,onShadowComparison={if(roadShadowEnabled)roadShadowStats=roadShadowStats.record(it)})
+         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null;tripReading=tripEngine.disconnect()},onTripFix=tripFix,gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,onLimitStatus={lastRoadStatus=it},shadowEnabled=roadShadowEnabled,onShadowComparison={if(roadShadowEnabled)roadShadowStats=roadShadowStats.record(it)})
          val selected=navApps.firstOrNull{it.pkg==quickNavigator}
          GtNavigateShell{
           Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("navigate_action").clickable(role=Role.Button,onClick={navigate("")}).padding(horizontal=4.dp,vertical=4.dp),
@@ -528,7 +532,8 @@ class MainActivity : ComponentActivity() {
         item { Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.show_speed),modifier=Modifier.weight(1f));Switch(checked=showSpeed,onCheckedChange={showSpeed=it;prefs.edit().putBoolean("home_speed",it).apply()})} }
         item { Text(stringResource(R.string.instrument_disclosure),color=muted,style=MaterialTheme.typography.bodySmall) }
         item { SectionTitle(R.string.road_limit_title) }
-        item { RoadLimitSettings(roadLimitStore,showRoadLimit,{showRoadLimit=it;prefs.edit().putBoolean("road_limit_enabled",it).apply()},{roadLimitRevision++},roadDiagnostics,{roadDiagnostics=it;prefs.edit().putBoolean("road_limit_diagnostics",it).apply()}) }
+        item { RoadLimitSettings(roadLimitStore,showRoadLimit,{showRoadLimit=it;prefs.edit().putBoolean("road_limit_enabled",it).apply()},{roadLimitRevision++},roadDiagnostics,{roadDiagnostics=it;if(!it)lastRoadStatus=null;prefs.edit().putBoolean("road_limit_diagnostics",it).apply()}) }
+        if(roadDiagnostics)item{val label=lastRoadStatus?.let{stringResource(it.label())}?:"non disponibile";Text("Ultima diagnostica cockpit: "+label,style=MaterialTheme.typography.bodySmall,color=muted)}
         item {
          Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
           Text(stringResource(R.string.road_shadow_enable),Modifier.weight(1f))
