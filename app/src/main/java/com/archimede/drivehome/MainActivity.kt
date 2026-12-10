@@ -566,8 +566,15 @@ class MainActivity : ComponentActivity() {
          Text("Aggiornamenti",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
          Text("Apri le pagine ufficiali nel browser per controllare e scaricare i pacchetti. Connessione necessaria; può essere richiesto l'accesso a GitHub. Nessun download automatico da DriveHome.",color=muted,style=MaterialTheme.typography.bodySmall)
         }
-        items(listOf("DriveHome","DriveNav","DriveWave","DriveLink","DriveRoad"),key={"update-"+it}){name->
-         OutlinedButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/Archimede-Automotive/"+name+"/releases")))},modifier=Modifier.fillMaxWidth()){Text(name+" · Release")}
+        items(DriveUpdateInventory.apps,key={"update-"+it.name}){entry->
+         val installed=remember(apps,entry){DriveUpdateInventory.installedVersion(packageManager,entry)}
+         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+          Column(Modifier.weight(1f)){
+           Text(entry.name,style=MaterialTheme.typography.titleMedium)
+           Text(installed?.let{"Installata: "+it}?:if(entry.packageName==null)"Motore · nessuna APK autonoma" else "Non rilevata",style=MaterialTheme.typography.bodySmall,color=muted)
+          }
+          TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse(entry.releaseUrl)))}){Text("Release")}
+         }
         }
         item { OutlinedButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/Archimede-Automotive/DriveHome/blob/main/docs/fonti-cartografiche-offline.md")))},modifier=Modifier.fillMaxWidth()){Text("Mappe offline · Guida aggiornamenti")} }
         item { SectionTitle(R.string.system) }
