@@ -74,6 +74,7 @@ data class LaunchApp(val label: String, val component: ComponentName) {
 class MainActivity : ComponentActivity() {
  private val prefs by lazy { getSharedPreferences("drivehome", MODE_PRIVATE) }
  private var apps by mutableStateOf(emptyList<LaunchApp>())
+ private var updateInventoryRevision by mutableIntStateOf(0)
  private var page by mutableStateOf(0)
  private val radioSession by lazy { DriveWaveSession(this,AudioPeer.WAVE) }
  private val musicSession by lazy { DriveWaveSession(this,AudioPeer.MUSIC) }
@@ -82,6 +83,7 @@ class MainActivity : ComponentActivity() {
  override fun onStop() { widgets.stop(); radioSession.close(); musicSession.close(); super.onStop() }
  override fun onResume() {
   super.onResume()
+  updateInventoryRevision++
   widgets.refresh()
   apps = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)
    .map { LaunchApp(it.loadLabel(packageManager).toString(),ComponentName(it.activityInfo.packageName,it.activityInfo.name)) }
@@ -567,7 +569,7 @@ class MainActivity : ComponentActivity() {
          Text("Apri le pagine ufficiali nel browser per controllare e scaricare i pacchetti. Connessione necessaria; può essere richiesto l'accesso a GitHub. Nessun download automatico da DriveHome.",color=muted,style=MaterialTheme.typography.bodySmall)
         }
         items(DriveUpdateInventory.apps,key={"update-"+it.name}){entry->
-         val installed=remember(apps,entry){DriveUpdateInventory.installedVersion(packageManager,entry)}
+         val installed=remember(updateInventoryRevision,entry){DriveUpdateInventory.installedVersion(packageManager,entry)}
          Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
           Column(Modifier.weight(1f)){
            Text(entry.name,style=MaterialTheme.typography.titleMedium)
