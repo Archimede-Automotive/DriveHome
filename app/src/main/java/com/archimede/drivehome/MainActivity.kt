@@ -570,10 +570,11 @@ class MainActivity : ComponentActivity() {
         }
         items(DriveUpdateInventory.apps,key={"update-"+it.name}){entry->
          val installed=remember(updateInventoryRevision,entry){DriveUpdateInventory.installedVersion(packageManager,entry)}
+          val verified=remember(updateInventoryRevision,entry,installed){entry.packageName?.let{hasExactSigner(this@MainActivity,it,entry.signer)}==true}
          Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
           Column(Modifier.weight(1f)){
            Text(entry.name,style=MaterialTheme.typography.titleMedium)
-           Text(installed?.let{"Installata: "+it}?:if(entry.packageName==null)"Motore · nessuna APK autonoma" else "Non rilevata",style=MaterialTheme.typography.bodySmall,color=muted)
+           Text(installed?.let{"Installata: "+it+(if(verified)" · Firma verificata" else " · Firma non verificata")}?:"Non rilevata",style=MaterialTheme.typography.bodySmall,color=if(installed!=null&&!verified)MaterialTheme.colorScheme.error else muted)
           }
           TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse(entry.releaseUrl)))}){Text("Release")}
          }
