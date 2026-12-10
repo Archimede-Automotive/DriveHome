@@ -557,6 +557,14 @@ class MainActivity : ComponentActivity() {
         item { DashboardToggle(R.string.cockpit_gps_setting,gpsEnabled){if(it)enableGps()else setGpsEnabled(false)} }
         item { SectionTitle(R.string.launcher_legacy_title) }
         item { Text(stringResource(R.string.launcher_legacy_note),color=muted,style=MaterialTheme.typography.bodySmall) }
+        item {
+         Text("Aggiornamenti",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
+         Text("Apri le pagine ufficiali nel browser per controllare e scaricare i pacchetti. Connessione necessaria; può essere richiesto l'accesso a GitHub. Nessun download automatico da DriveHome.",color=muted,style=MaterialTheme.typography.bodySmall)
+        }
+        items(listOf("DriveHome","DriveNav","DriveWave","DriveLink","DriveRoad"),key={"update-"+it}){name->
+         OutlinedButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/Archimede-Automotive/"+name+"/releases")))},modifier=Modifier.fillMaxWidth()){Text(name+" · Release")}
+        }
+        item { OutlinedButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/Archimede-Automotive/DriveHome/blob/main/docs/fonti-cartografiche-offline.md")))},modifier=Modifier.fillMaxWidth()){Text("Mappe offline · Guida aggiornamenti")} }
         item { SectionTitle(R.string.system) }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_HOME_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.default_home))} }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.android_settings))} }
