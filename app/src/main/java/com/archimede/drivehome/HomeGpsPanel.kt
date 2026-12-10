@@ -89,7 +89,11 @@ import com.archimede.driveroad.MatchStage
    @Suppress("DEPRECATION")
    override fun onStatusChanged(provider:String?,status:Int,extras:android.os.Bundle?) {}
    override fun onProviderEnabled(provider:String) {if(location==null)status=R.string.gps_wait}
-   override fun onProviderDisabled(provider:String) {currentTripFix(null);shadowEpoch++;shadowFloor=SystemClock.elapsedRealtimeNanos();if(location==null)status=R.string.gps_unavailable}
+   override fun onProviderDisabled(provider:String) {
+    currentTripFix(null);shadowEpoch++;shadowFloor=SystemClock.elapsedRealtimeNanos()
+    if(!googleFix&&location?.provider==provider){location=null;cachedFix=false;clearFix()}
+    if(location==null)status=R.string.gps_unavailable
+   }
   }
   fun stop() {shadowForeground=false;shadowEpoch++;shadowFloor=SystemClock.elapsedRealtimeNanos();foreground=false;googleSession?.stop();googleSession=null;if(listening)runCatching{manager.removeUpdates(listener)};listening=false;location=null;cachedFix=false;googleFix=false;clearFix()}
   fun start() {
@@ -208,7 +212,7 @@ import com.archimede.driveroad.MatchStage
  val currentLimitFix=asLimitFix(location,cachedFix)
  LaunchedEffect(roadDiagnostics,limitStatus){if(roadDiagnostics)onLimitStatus(limitStatus)}
  val roadLimit=limitReading?.takeIf{reading->roadEnabled&&gpsEnabled&&showSpeed&&currentLimitFix!=null&&RoadLimitPolicy.canHold(reading.first,currentLimitFix,SystemClock.elapsedRealtime())}?.second
- val speed=rememberGpsSpeed(location,gpsEnabled&&showSpeed)
+ val speed=rememberGpsSpeed(location,gpsEnabled&&showSpeed,cachedFix)
  val fix=location
  val gpsText=if(fix!=null)stringResource(if(cachedFix)R.string.gps_cached_accuracy else R.string.gps_accuracy,fix.accuracy.roundToInt())else stringResource(status)
  Column(Modifier.fillMaxWidth().padding(vertical=2.dp),horizontalAlignment=Alignment.CenterHorizontally){
