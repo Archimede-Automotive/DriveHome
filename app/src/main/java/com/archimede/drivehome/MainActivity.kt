@@ -79,8 +79,9 @@ class MainActivity : ComponentActivity() {
  private val radioSession by lazy { DriveWaveSession(this,AudioPeer.WAVE) }
  private val musicSession by lazy { DriveWaveSession(this,AudioPeer.MUSIC) }
  private val widgets by lazy { HomeWidgetHost(this) }
+ private val tripSession by lazy{TripSession.get(this)}
  override fun onStart() { super.onStart(); radioSession.start(); musicSession.start(); widgets.start() }
- override fun onStop() { widgets.stop(); radioSession.close(); musicSession.close(); super.onStop() }
+ override fun onStop() { tripSession.disconnect(); widgets.stop(); radioSession.close(); musicSession.close(); super.onStop() }
  override fun onResume() {
   super.onResume()
   updateInventoryRevision++
@@ -149,15 +150,14 @@ class MainActivity : ComponentActivity() {
   var vehicleInfo by remember { mutableStateOf(false) }
   var consent by remember { mutableIntStateOf(0) }
   var currentFix by remember { mutableStateOf<android.location.Location?>(null) }
-  // Trip counters contain only speed/time aggregates in memory, never coordinates.
-  val tripEngine=remember{TripEngine()}
-  var tripReading by remember{mutableStateOf(tripEngine.reading())}
+  // Only aggregate distance and measured duration are stored locally.
+  val tripReading=tripSession.reading
   var tripSelected by remember{mutableIntStateOf(0)}
   var tripHeaderMode by remember{mutableIntStateOf(prefs.getInt("trip_header_mode",0).coerceIn(0,2))}
   val setTripMode:(Int)->Unit={tripHeaderMode=it;prefs.edit().putInt("trip_header_mode",it).apply()}
   LaunchedEffect(Unit){if(prefs.contains("weather_opt_in_v1"))prefs.edit().remove("weather_opt_in_v1").apply()}
   val tripFix:(android.location.Location?)->Unit={fix->
-   tripReading=if(fix==null)tripEngine.disconnect()else tripEngine.accept(
+   if(fix==null)tripSession.disconnect()else tripSession.accept(
     TripFix(fix.elapsedRealtimeNanos/1_000_000L,fix.accuracy.toDouble(),
      if(fix.hasSpeed())fix.speed.toDouble()else null,
      if(fix.hasSpeedAccuracy())fix.speedAccuracyMetersPerSecond.toDouble()else null,
@@ -167,9 +167,9 @@ class MainActivity : ComponentActivity() {
   }
   var solarDay by remember { mutableStateOf<SolarDay?>(null) }
   var solarMinute by remember { mutableLongStateOf(Long.MIN_VALUE) }
-  val setGpsEnabled:(Boolean)->Unit={gpsEnabled=it;if(!it){solarDay=null;solarMinute=Long.MIN_VALUE;currentFix=null;tripReading=tripEngine.disconnect()};prefs.edit().putBoolean("gps_enabled",it).apply()}
+  val setGpsEnabled:(Boolean)->Unit={gpsEnabled=it;if(!it){solarDay=null;solarMinute=Long.MIN_VALUE;currentFix=null;tripSession.disconnect()};prefs.edit().putBoolean("gps_enabled",it).apply()}
   val setProvider:(Int)->Unit={ provider ->
-   tripReading=tripEngine.disconnect();assistedGps=provider==1;googleGps=provider==2
+   tripSession.disconnect();assistedGps=provider==1;googleGps=provider==2
    prefs.edit().putBoolean("assisted_gps",assistedGps).putBoolean("google_gps",googleGps).apply()
   }
   val navApps=apps.filter{isNavigator(it.pkg)}.distinctBy{it.pkg}
@@ -369,7 +369,7 @@ class MainActivity : ComponentActivity() {
       GtBrandStrip(vehicleName,showVehicleName)
       if(showRoadCredit&&showRoadLimit)Text("© OpenStreetMap contributors · ODbL",style=MaterialTheme.typography.labelMedium,color=muted)
       TripCockpitHeader(tripReading,tripSelected,{tripSelected=it},
-       {tripReading=tripEngine.reset(it)},tripHeaderMode,
+       {tripSession.reset(it)},tripHeaderMode,
        android.os.SystemClock.elapsedRealtime(),magneticHeading,showHybrid)
      }else{
       Row(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(vertical=6.dp),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically){
@@ -392,7 +392,7 @@ class MainActivity : ComponentActivity() {
         val gaugeHeight=CockpitLayoutPolicy.gaugeHeight(maxHeight.value.toInt(),displayMedia,showFavoriteStrip,homeWidget,wide,fontScale,maxWidth.value).dp
         val rightPanels=displayMedia||showFavoriteStrip
         val searchBody:@Composable ()->Unit={
-         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null;tripReading=tripEngine.disconnect()},onTripFix=tripFix,gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,onLimitStatus={lastRoadStatus=it},shadowEnabled=roadShadowEnabled,onShadowComparison={if(roadShadowEnabled)roadShadowStats=roadShadowStats.record(it)})
+         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null;tripSession.disconnect()},onTripFix=tripFix,gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,onLimitStatus={lastRoadStatus=it},shadowEnabled=roadShadowEnabled,onShadowComparison={if(roadShadowEnabled)roadShadowStats=roadShadowStats.record(it)})
          val selected=navApps.firstOrNull{it.pkg==quickNavigator}
          GtNavigateShell{
           Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("navigate_action").clickable(role=Role.Button,onClick={navigate("")}).padding(horizontal=4.dp,vertical=4.dp),

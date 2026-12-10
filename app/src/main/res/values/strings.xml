@@ -192,7 +192,7 @@
  <string name="trip_header_both">Trip and compass</string>
  <string name="trip_header_trip">Trip only</string>
  <string name="trip_header_compass">Compass only</string>
- <string name="trip_privacy">Offline GPS estimates while Home is visible. Trip totals are held only in memory; no route history. Touch the trip to switch A/B; hold the totals to reset. Time includes valid sampled intervals only.</string>
+ <string name="trip_privacy">Offline GPS estimates while Home is visible. Trip distance and measured duration are saved locally, with periodic checkpoints; no route history. Touch the trip to switch A/B; hold the totals to reset. Time includes valid sampled intervals only.</string>
  <string name="trip_a">Trip A</string>
  <string name="trip_b">Trip B</string>
  <string name="trip_distance">%1$.1f km</string>
