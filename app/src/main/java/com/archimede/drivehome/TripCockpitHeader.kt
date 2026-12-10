@@ -131,7 +131,7 @@ private fun duration(ms:Long):String {
    drawCircle(scheme.outline.copy(alpha=.48f),r,c,style=Stroke(1.dp.toPx()))
    drawArc(red,-150f,300f,false,top,oval,style=Stroke(1.7.dp.toPx(),cap=StrokeCap.Round))
    for(i in 0 until 48){
-    val a=i*Math.PI/24
+    val a=i*Math.PI/24-Math.toRadians(if(rotating)degrees?:0.0 else 0.0)
     fun point(rr:Float)=Offset(c.x+(sin(a)*rr).toFloat(),c.y-(cos(a)*rr).toFloat())
     val major=i%12==0
     drawLine(scheme.onSurfaceVariant.copy(alpha=if(major)1f else .7f),point(r*.95f),point(r*(if(major).73f else .86f)),(if(major)1.4 else .7).dp.toPx())

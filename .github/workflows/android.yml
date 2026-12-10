@@ -80,7 +80,7 @@ jobs:
           if [[ -d visual-evidence ]]; then find visual-evidence -type f -printf '%P %s bytes\n'; fi
       - name: Sign test APK with persistent key
         if: >-
-          (github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.event.before == '81b01389d1f0620c6e516264e4061d58638c535c' && github.event.head_commit.message == 'fix: reclaim gauge space when cockpit panels are hidden'))) || (github.event_name == 'pull_request' && github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/media-stop-0.5.22' && github.event.pull_request.base.ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/feature/offline-privacy-20261210' && github.event.before == '6bcb48aee086c9ee1139afcc7984688d72add56b' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.23 cockpit test')
+          (github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.event.before == '81b01389d1f0620c6e516264e4061d58638c535c' && github.event.head_commit.message == 'fix: reclaim gauge space when cockpit panels are hidden'))) || (github.event_name == 'pull_request' && github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/media-stop-0.5.22' && github.event.pull_request.base.ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/feature/offline-privacy-20261210' && github.event.before == '23df720b090c9b6ddaabe2f7f2f0e8cd461f8d42' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.24 trip and compass test')
         env:
           KEYSTORE_B64: ${{ secrets.DRIVEHOME_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.DRIVEHOME_STORE_PASSWORD }}
@@ -107,7 +107,7 @@ jobs:
       - name: Publish prerelease
         id: publish_release
         if: >-
-          (github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.event.before == '81b01389d1f0620c6e516264e4061d58638c535c' && github.event.head_commit.message == 'fix: reclaim gauge space when cockpit panels are hidden'))) || (github.event_name == 'pull_request' && github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/media-stop-0.5.22' && github.event.pull_request.base.ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/feature/offline-privacy-20261210' && github.event.before == '6bcb48aee086c9ee1139afcc7984688d72add56b' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.23 cockpit test')
+          (github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.event.before == '81b01389d1f0620c6e516264e4061d58638c535c' && github.event.head_commit.message == 'fix: reclaim gauge space when cockpit panels are hidden'))) || (github.event_name == 'pull_request' && github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/media-stop-0.5.22' && github.event.pull_request.base.ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/feature/offline-privacy-20261210' && github.event.before == '23df720b090c9b6ddaabe2f7f2f0e8cd461f8d42' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.24 trip and compass test')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -128,7 +128,7 @@ jobs:
             echo "::error::Target branch advanced after build; refuse stale release."
             exit 1
           fi
-          gh release create "v$VERSION" "DriveHome-$VERSION-test.apk" --target "$sha" --title "DriveHome $VERSION – Test" --notes "Signed test build. Mandatory build and security checks passed. Physical-device visual and functional validation pending." --prerelease
+          gh release create "v$VERSION" "DriveHome-$VERSION-test.apk" --target "$sha" --title "DriveHome $VERSION – Test" --notes "Signed GT portrait test build. Trip A/B persistence, independent reset, fresh GPS speed, optional heading-up compass. Mandatory build and security checks passed. Physical restart, update and compass validation pending. OBD and ODO not yet enabled." --prerelease
       - name: Mirror verified latest APK to private Google Drive
         if: steps.publish_release.outcome == 'success'
         env:
