@@ -54,6 +54,12 @@ import java.time.ZoneOffset
   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.road_limit_enable),Modifier.weight(1f));Switch(enabled,onEnabled)}
   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.road_limit_diagnostics),Modifier.weight(1f));Switch(diagnostics,onDiagnostics)}
   Text(stringResource(R.string.road_limit_explanation),style=MaterialTheme.typography.bodySmall)
+  OutlinedButton(onClick={
+   try{
+    context.startActivity(Intent(Intent.ACTION_MAIN).setClassName("com.archimede.driveroad","com.archimede.driveroad.manager.ManagerActivity").addCategory(Intent.CATEGORY_LAUNCHER))
+   }catch(_:Exception){Toast.makeText(context,"DriveRoad non disponibile",Toast.LENGTH_SHORT).show()}
+  },enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Apri DriveRoad")}
+  Text("Archivio personale · usa solo da fermo. Nessuna modifica automatica ai limiti.",style=MaterialTheme.typography.bodySmall)
   Text(stringResource(R.string.road_limit_inventory,data.size,data.sumOf{it.bytes}/1_000_000),style=MaterialTheme.typography.titleSmall)
   for(region in RoadLimitStore.REGIONS){
    val entry=data.firstOrNull{it.region==region}
