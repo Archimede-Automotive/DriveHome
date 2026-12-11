@@ -1,7 +1,7 @@
 name: Android CI
 on:
   push:
-    branches: [main, feature/offline-privacy-20261210]
+    branches: [main, feature/offline-privacy-20261210, feature/shared-road-shadow-20261211]
   pull_request:
   workflow_dispatch:
     inputs:

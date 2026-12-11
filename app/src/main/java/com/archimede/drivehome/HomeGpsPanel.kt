@@ -50,7 +50,7 @@ import com.archimede.driveroad.GpsFix
 import com.archimede.driveroad.MatchStage
 
 /** Foreground-only location session, independent of any map renderer. */
-@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,gaugeHeight:androidx.compose.ui.unit.Dp=154.dp,roadStore:RoadLimitStore?=null,roadEnabled:Boolean=false,roadRevision:Int=0,roadDiagnostics:Boolean=false,shadowEnabled:Boolean=false,onShadowComparison:(ShadowComparison)->Unit={},onTripFix:(Location?)->Unit={},onLimitStatus:(LimitStatus)->Unit={}) {
+@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,gaugeHeight:androidx.compose.ui.unit.Dp=154.dp,roadStore:RoadLimitStore?=null,roadEnabled:Boolean=false,roadRevision:Int=0,roadDiagnostics:Boolean=false,shadowEnabled:Boolean=false,onShadowComparison:(ShadowComparison)->Unit={},onTripFix:(Location?)->Unit={},onLimitStatus:(LimitStatus)->Unit={},sharedEnabled:Boolean=false,onSharedSample:(Int?,Int?,Boolean,Boolean)->Unit={}) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentSolarFix by rememberUpdatedState(onSolarFix)
@@ -208,6 +208,22 @@ import com.archimede.driveroad.MatchStage
   val reading=limitReading?:return@LaunchedEffect
   kotlinx.coroutines.delay((RoadLimitPolicy.MAX_AGE_MS-(SystemClock.elapsedRealtime()-reading.first.elapsedMs)).coerceAtLeast(0L))
   if(limitReading==reading){limitReading=null;confirmation.reset();limitStatus=LimitStatus.WAIT_GPS}
+ }
+ val sharedCallback by rememberUpdatedState(onSharedSample)
+ LaunchedEffect(sharedEnabled,gpsEnabled,shadowForeground,shadowEpoch){
+  if(!sharedEnabled||!gpsEnabled||!shadowForeground)return@LaunchedEffect
+  val probe=com.archimede.roadshared.SharedRoadProbe(context){a,b,c,d->sharedCallback(a,b,c,d)}
+  try{
+   while(true){
+    val l=location
+    val f=l?.takeIf{!cachedFix&&!it.isFromMockProvider&&it.hasAccuracy()}?.let{
+     com.archimede.roadshared.SharedRoadFix(it.latitude,it.longitude,it.accuracy.toDouble(),it.elapsedRealtimeNanos/1000000L,it.bearing.toDouble().takeIf{v->it.hasBearing()&&it.hasBearingAccuracy()&&it.bearingAccuracyDegrees<=30f&&v.isFinite()},it.speed.toDouble().takeIf{v->it.hasSpeed()&&v.isFinite()&&v>=0})
+    }
+    val legacy=limitReading?.takeIf{it.first.elapsedMs==f?.elapsed}?.second
+    probe.offer(f,legacy)
+    kotlinx.coroutines.delay(500)
+   }
+  }finally{probe.close()}
  }
  val currentLimitFix=asLimitFix(location,cachedFix)
  LaunchedEffect(roadDiagnostics,limitStatus){if(roadDiagnostics)onLimitStatus(limitStatus)}

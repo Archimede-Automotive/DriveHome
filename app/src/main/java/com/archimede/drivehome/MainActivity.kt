@@ -144,6 +144,8 @@ class MainActivity : ComponentActivity() {
   var showRoadCredit by remember{mutableStateOf(true)}
   LaunchedEffect(Unit){delay(6500);showRoadCredit=false}
   // Session-only opt-in: never enabled automatically after restart.
+  var roadSharedEnabled by remember{mutableStateOf(false)}
+  var roadSharedStats by remember{mutableStateOf(com.archimede.roadshared.SharedRoadStats())}
   var roadShadowEnabled by remember{mutableStateOf(false)}
   var roadShadowStats by remember{mutableStateOf(RoadShadowStats())}
   var quickNavigator by remember { mutableStateOf(prefs.getString("quick_navigator","drivehome").orEmpty()) }
@@ -393,7 +395,7 @@ class MainActivity : ComponentActivity() {
         val gaugeHeight=CockpitLayoutPolicy.gaugeHeight(maxHeight.value.toInt(),displayMedia,showFavoriteStrip,homeWidget,wide,fontScale,maxWidth.value).dp
         val rightPanels=displayMedia||showFavoriteStrip
         val searchBody:@Composable ()->Unit={
-         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null;tripSession.disconnect()},onTripFix=tripFix,gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,onLimitStatus={lastRoadStatus=it},shadowEnabled=roadShadowEnabled,onShadowComparison={if(roadShadowEnabled)roadShadowStats=roadShadowStats.record(it)})
+         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null;tripSession.disconnect()},onTripFix=tripFix,gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,onLimitStatus={lastRoadStatus=it},shadowEnabled=roadShadowEnabled,onShadowComparison={if(roadShadowEnabled)roadShadowStats=roadShadowStats.record(it)},sharedEnabled=roadSharedEnabled,onSharedSample={a,b,c,d->if(roadSharedEnabled)roadSharedStats=roadSharedStats.add(a,b,c,d)})
          val selected=navApps.firstOrNull{it.pkg==quickNavigator}
          GtNavigateShell{
           Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("navigate_action").clickable(role=Role.Button,onClick={navigate("")}).padding(horizontal=4.dp,vertical=4.dp),
@@ -548,6 +550,11 @@ class MainActivity : ComponentActivity() {
           Text(stringResource(R.string.road_shadow_samples,roadShadowStats.samples,roadShadowStats.agree,roadShadowStats.differ),style=MaterialTheme.typography.bodySmall)
           Text(stringResource(R.string.road_shadow_availability,roadShadowStats.roadOnly,roadShadowStats.legacyOnly,roadShadowStats.neither,roadShadowStats.errors),style=MaterialTheme.typography.bodySmall)
          }
+        }
+        item {
+         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Test DriveRoad condiviso",Modifier.weight(1f));Switch(roadSharedEnabled,{roadSharedEnabled=it;roadSharedStats=com.archimede.roadshared.SharedRoadStats()})}
+         Text("Solo confronto locale, nessuna modifica al limite mostrato. Attiva il test in DriveRoad e installa un archivio.",style=MaterialTheme.typography.bodySmall,color=muted)
+         if(roadSharedEnabled)Text(roadSharedStats.summary(),style=MaterialTheme.typography.bodySmall)
         }
         item { SectionTitle(R.string.hidden_apps) }
         val hiddenApps=apps.filter{it.id in hidden}
