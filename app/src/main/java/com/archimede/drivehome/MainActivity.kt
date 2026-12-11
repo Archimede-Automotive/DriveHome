@@ -151,6 +151,8 @@ class MainActivity : ComponentActivity() {
   // Session-only opt-in: never enabled automatically after restart.
   var roadSharedEnabled by remember{mutableStateOf(prefs.getBoolean("road_central_enabled",true))}
   var roadSharedStats by remember{mutableStateOf(com.archimede.roadshared.SharedRoadStats())}
+  var roadConnectionStatus by remember{mutableStateOf<List<String>>(emptyList())}
+  var roadConnectionBusy by remember{mutableStateOf(false)}
   var roadShadowEnabled by remember{mutableStateOf(false)}
   var roadShadowStats by remember{mutableStateOf(RoadShadowStats())}
   var quickNavigator by remember { mutableStateOf(prefs.getString("quick_navigator","drivehome").orEmpty()) }
@@ -601,6 +603,11 @@ class MainActivity : ComponentActivity() {
          Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Limiti centralizzati DriveRoad",Modifier.weight(1f));Switch(roadSharedEnabled,{roadSharedEnabled=it;prefs.edit().putBoolean("road_central_enabled",it).apply();roadSharedStats=com.archimede.roadshared.SharedRoadStats()})}
           Text("Fonte unica: archivio attivo e servizio limiti in DriveRoad. Se disattivi questa opzione torni agli archivi locali; con dati incerti non viene mostrato un limite.",color=muted,style=MaterialTheme.typography.bodySmall)
          if(roadSharedEnabled)Text(roadSharedStats.summary(),style=MaterialTheme.typography.bodySmall)
+          OutlinedButton(enabled=!roadConnectionBusy,onClick={tripScope.launch{
+           roadConnectionBusy=true
+           try{roadConnectionStatus=com.archimede.roadshared.RoadConnectionDiagnostics.run(this@MainActivity,points=false)}finally{roadConnectionBusy=false}
+          }},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){Text(if(roadConnectionBusy)"Verifica in corso…" else "Verifica comunicazione DriveRoad")}
+          roadConnectionStatus.forEach{Text(it,style=MaterialTheme.typography.bodyMedium)}
         }
         item { SectionTitle(R.string.hidden_apps) }
         val hiddenApps=apps.filter{it.id in hidden}
