@@ -149,7 +149,7 @@ class MainActivity : ComponentActivity() {
   var showRoadCredit by remember{mutableStateOf(true)}
   LaunchedEffect(Unit){delay(6500);showRoadCredit=false}
   // Session-only opt-in: never enabled automatically after restart.
-  var roadSharedEnabled by remember{mutableStateOf(false)}
+  var roadSharedEnabled by remember{mutableStateOf(prefs.getBoolean("road_central_enabled",true))}
   var roadSharedStats by remember{mutableStateOf(com.archimede.roadshared.SharedRoadStats())}
   var roadShadowEnabled by remember{mutableStateOf(false)}
   var roadShadowStats by remember{mutableStateOf(RoadShadowStats())}
@@ -598,8 +598,8 @@ class MainActivity : ComponentActivity() {
          }
         }
         item {
-         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Test DriveRoad condiviso",Modifier.weight(1f));Switch(roadSharedEnabled,{roadSharedEnabled=it;roadSharedStats=com.archimede.roadshared.SharedRoadStats()})}
-         Text("Solo confronto locale, nessuna modifica al limite mostrato. Attiva il test in DriveRoad e installa un archivio.",style=MaterialTheme.typography.bodySmall,color=muted)
+         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Limiti centralizzati DriveRoad",Modifier.weight(1f));Switch(roadSharedEnabled,{roadSharedEnabled=it;prefs.edit().putBoolean("road_central_enabled",it).apply();roadSharedStats=com.archimede.roadshared.SharedRoadStats()})}
+          Text("Fonte unica: archivio attivo e servizio limiti in DriveRoad. Se disattivi questa opzione torni agli archivi locali; con dati incerti non viene mostrato un limite.",color=muted,style=MaterialTheme.typography.bodySmall)
          if(roadSharedEnabled)Text(roadSharedStats.summary(),style=MaterialTheme.typography.bodySmall)
         }
         item { SectionTitle(R.string.hidden_apps) }

@@ -1,7 +1,7 @@
 name: Android CI
 on:
   push:
-    branches: [main, feature/offline-privacy-20261210, feature/shared-road-shadow-20261211, release/0.5.25-road-shadow, feature/clean-dock-20261211, release/0.5.26-trip-odo]
+    branches: [main, feature/offline-privacy-20261210, feature/shared-road-shadow-20261211, release/0.5.25-road-shadow, feature/clean-dock-20261211, release/0.5.26-trip-odo, feature/central-road-limits-20261211]
   pull_request:
   workflow_dispatch:
     inputs:

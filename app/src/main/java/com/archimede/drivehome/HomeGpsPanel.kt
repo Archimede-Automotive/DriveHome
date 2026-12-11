@@ -175,8 +175,9 @@ import com.archimede.driveroad.MatchStage
   }finally{dispatcher.close()}
  }
  // Sequential collector: newer fixes conflate rather than cancel a disk query.
- LaunchedEffect(confirmation){
-  if(!gpsEnabled||!showSpeed||!roadEnabled||roadStore==null)return@LaunchedEffect
+ LaunchedEffect(confirmation,sharedEnabled){
+  limitReading=null;confirmation.reset()
+  if(sharedEnabled||!gpsEnabled||!showSpeed||!roadEnabled||roadStore==null)return@LaunchedEffect
   snapshotFlow{location to cachedFix}.conflate().collect{(l,cached)->
    val fix=asLimitFix(l,cached)
    val now=SystemClock.elapsedRealtime()
@@ -210,29 +211,42 @@ import com.archimede.driveroad.MatchStage
   if(limitReading==reading){limitReading=null;confirmation.reset();limitStatus=LimitStatus.WAIT_GPS}
  }
  val sharedCallback by rememberUpdatedState(onSharedSample)
- LaunchedEffect(sharedEnabled,gpsEnabled,shadowForeground,shadowEpoch){
-  if(!sharedEnabled||!gpsEnabled||!shadowForeground)return@LaunchedEffect
+ var sharedLimit by remember(sharedEnabled,roadEnabled,gpsEnabled,shadowEpoch){mutableStateOf<HomeSharedLimit?>(null)}
+ LaunchedEffect(sharedEnabled,gpsEnabled,roadEnabled,showSpeed,shadowForeground,shadowEpoch){
+  sharedLimit=null
+  if(!sharedEnabled||!gpsEnabled||!roadEnabled||!showSpeed||!shadowForeground)return@LaunchedEffect
+  val recent=linkedMapOf<Long,LimitFix>()
+  var sample:HomeSharedLimit?=null
   val probe=com.archimede.roadshared.SharedRoadProbe(context){a,b,c,d->sharedCallback(a,b,c,d)}
+  probe.onOwnLimit={kmh,elapsed,origin->
+   val f=elapsed?.let{recent[it]}
+   sample=if(f!=null&&kmh!=null)HomeSharedLimitPolicy.create(f,kmh,origin)else null
+   if(sample==null)sharedLimit=null
+  }
   try{
    while(true){
-    val l=location
-    val f=l?.takeIf{!cachedFix&&!it.isFromMockProvider&&it.hasAccuracy()}?.let{
-     com.archimede.roadshared.SharedRoadFix(it.latitude,it.longitude,it.accuracy.toDouble(),it.elapsedRealtimeNanos/1000000L,it.bearing.toDouble().takeIf{v->it.hasBearing()&&it.hasBearingAccuracy()&&it.bearingAccuracyDegrees<=30f&&v.isFinite()},it.speed.toDouble().takeIf{v->it.hasSpeed()&&v.isFinite()&&v>=0})
+    val now=SystemClock.elapsedRealtime()
+    val f=asLimitFix(location,cachedFix)?.takeIf{RoadLimitPolicy.usable(it,now)&&now-it.elapsedMs<=1500L}
+    if(f==null){recent.clear();sample=null;sharedLimit=null;probe.offer(null,null)}
+    else{
+     recent[f.elapsedMs]=f
+     while(recent.size>8)recent.remove(recent.keys.first())
+     probe.offer(com.archimede.roadshared.SharedRoadFix(f.lat,f.lon,f.accuracy.toDouble(),f.elapsedMs,f.bearing.toDouble(),f.speed.toDouble()),null)
+     sharedLimit=HomeSharedLimitPolicy.current(sample,f,now)
     }
-    val legacy=limitReading?.takeIf{it.first.elapsedMs==f?.elapsed}?.second
-    probe.offer(f,legacy)
-    kotlinx.coroutines.delay(500)
+    kotlinx.coroutines.delay(150)
    }
-  }finally{probe.close()}
+  }finally{probe.onOwnLimit=null;probe.close();sharedLimit=null;recent.clear()}
  }
  val currentLimitFix=asLimitFix(location,cachedFix)
- LaunchedEffect(roadDiagnostics,limitStatus){if(roadDiagnostics)onLimitStatus(limitStatus)}
- val roadLimit=limitReading?.takeIf{reading->roadEnabled&&gpsEnabled&&showSpeed&&currentLimitFix!=null&&RoadLimitPolicy.canHold(reading.first,currentLimitFix,SystemClock.elapsedRealtime())}?.second
+ val shared=if(sharedEnabled&&roadEnabled&&gpsEnabled&&showSpeed&&shadowForeground)HomeSharedLimitPolicy.current(sharedLimit,currentLimitFix,SystemClock.elapsedRealtime())else null
+ LaunchedEffect(roadDiagnostics,limitStatus,sharedEnabled,shared){if(roadDiagnostics)onLimitStatus(if(sharedEnabled){if(shared!=null)LimitStatus.CONFIRMED else LimitStatus.WAIT_GPS}else limitStatus)}
+ val roadLimit=if(sharedEnabled)shared?.kmh else limitReading?.takeIf{reading->roadEnabled&&gpsEnabled&&showSpeed&&currentLimitFix!=null&&RoadLimitPolicy.canHold(reading.first,currentLimitFix,SystemClock.elapsedRealtime())}?.second
  val speed=rememberGpsSpeed(location,gpsEnabled&&showSpeed,cachedFix)
  val fix=location
  val gpsText=if(fix!=null)stringResource(if(cachedFix)R.string.gps_cached_accuracy else R.string.gps_accuracy,fix.accuracy.roundToInt())else stringResource(status)
  Column(Modifier.fillMaxWidth().padding(vertical=2.dp),horizontalAlignment=Alignment.CenterHorizontally){
-  if(showSpeed)GtSpeedDial(speed,roadLimit,gaugeHeight,dark)
+  if(showSpeed)GtSpeedDial(speed,roadLimit,gaugeHeight,dark,shared?.approximate==true)
    Spacer(Modifier.height(3.dp))
    if(fix==null||cachedFix)Text(gpsText,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
    Spacer(Modifier.height(1.dp))
