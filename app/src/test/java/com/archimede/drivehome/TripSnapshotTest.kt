@@ -20,11 +20,25 @@ class TripSnapshotTest{
   val reset=TripSnapshot.decode(TripSnapshot.encode(restored.reset(1)))!!
   assertEquals(next.a,reset.a);assertEquals(TripTotals(),reset.b)
  }
+ @Test fun migratesV1AndRetainsOdoAcrossReset(){
+  val old=TripSnapshot.decode("1|10.0|1000|20.0|2000")!!
+  assertEquals(10.0,old.a.metres,0.0);assertEquals(20.0,old.b.metres,0.0);assertNull(old.odoMetres)
+  val e=TripEngine(old)
+  e.calibrateOdometer(123456)
+  e.accept(fix(1000),1000);e.accept(fix(2000),2000)
+  val next=e.reset(0)
+  assertEquals(123456010.0,next.odoMetres!!,0.001)
+  assertEquals(TripTotals(),next.a)
+  assertEquals(30.0,next.b.metres,0.001)
+  val restored=TripSnapshot.read(TripSnapshot.encode(next).byteInputStream())!!
+  assertEquals(next.a,restored.a);assertEquals(next.b,restored.b);assertEquals(next.odoMetres,restored.odoMetres)
+  assertNull(TripSnapshot.read("x".repeat(300).byteInputStream()))
+ }
  @Test fun invalidRecordRejected(){
   listOf(null,"2|1|1000|2|1000","1|NaN|1000|0|0","1|-1|1000|0|0","1|100|1000|0|0","1|0|-1|0|0","1|0|0").forEach{assertNull(TripSnapshot.decode(it))}
  }
  @Test fun noCoordinatesOrHeadingInRecord(){
   val r=TripReading(TripTotals(10.0,1000),TripTotals(20.0,2000),TripHeading(45.0,9999))
-  assertEquals("1|10.0|1000|20.0|2000",TripSnapshot.encode(r))
+  assertEquals("2|10.0|1000|20.0|2000|-",TripSnapshot.encode(r))
  }
 }

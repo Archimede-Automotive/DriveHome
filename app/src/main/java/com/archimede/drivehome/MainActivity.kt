@@ -10,6 +10,11 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -154,6 +159,30 @@ class MainActivity : ComponentActivity() {
   var currentFix by remember { mutableStateOf<android.location.Location?>(null) }
   // Only aggregate distance and measured duration are stored locally.
   val tripReading=tripSession.reading
+  val tripScope=rememberCoroutineScope()
+  var restoreTrip by remember{mutableStateOf<TripReading?>(null)}
+  var tripMessage by remember{mutableStateOf<Int?>(null)}
+  var odoEdit by remember{mutableStateOf(false)}
+  var odoDraft by remember{mutableStateOf("")}
+  val backupTrip=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")){uri->
+   val record=tripSession.exportRecord()
+   if(uri!=null&&record!=null)tripScope.launch{
+    val ok=withContext(Dispatchers.IO){runCatching{
+     require(uri.scheme=="content")
+     requireNotNull(contentResolver.openOutputStream(uri,"wt")).use{it.write(record.toByteArray(Charsets.UTF_8))}
+    }.isSuccess}
+    tripMessage=if(ok)R.string.trip_backup_saved else R.string.trip_storage_error
+   }
+  }
+  val importTrip=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+   if(uri!=null)tripScope.launch{
+    val restored=withContext(Dispatchers.IO){runCatching{
+     require(uri.scheme=="content")
+     requireNotNull(contentResolver.openInputStream(uri)).use{TripSnapshot.read(it)}
+    }.getOrNull()}
+    if(restored!=null)restoreTrip=restored else tripMessage=R.string.trip_import_invalid
+   }
+  }
   var tripSelected by remember{mutableIntStateOf(0)}
   var tripHeaderMode by remember{mutableIntStateOf(prefs.getInt("trip_header_mode",0).coerceIn(0,2))}
   var rotatingCompass by remember{mutableStateOf(prefs.getBoolean("compass_rotating_dial",false))}
@@ -372,8 +401,9 @@ class MainActivity : ComponentActivity() {
       GtBrandStrip(vehicleName,showVehicleName)
       if(showRoadCredit&&showRoadLimit)Text("© OpenStreetMap contributors · ODbL",style=MaterialTheme.typography.labelMedium,color=muted)
       TripCockpitHeader(tripReading,tripSelected,{tripSelected=it},
-       {tripSession.reset(it)},tripHeaderMode,
+       {if(!tripSession.reset(it))tripMessage=R.string.trip_storage_error},tripHeaderMode,
        android.os.SystemClock.elapsedRealtime(),magneticHeading,showHybrid,rotatingCompass)
+       if(tripSession.storageError)Text(stringResource(R.string.trip_storage_error),color=accent,style=MaterialTheme.typography.labelSmall)
      }else{
       Row(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(vertical=6.dp),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically){
        Text(stringResource(if(page==1)R.string.apps else R.string.settings),fontSize=25.sp,fontWeight=FontWeight.SemiBold)
@@ -396,6 +426,12 @@ class MainActivity : ComponentActivity() {
         val rightPanels=displayMedia||showFavoriteStrip
         val searchBody:@Composable ()->Unit={
          HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null;tripSession.disconnect()},onTripFix=tripFix,gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,onLimitStatus={lastRoadStatus=it},shadowEnabled=roadShadowEnabled,onShadowComparison={if(roadShadowEnabled)roadShadowStats=roadShadowStats.record(it)},sharedEnabled=roadSharedEnabled,onSharedSample={a,b,c,d->if(roadSharedEnabled)roadSharedStats=roadSharedStats.add(a,b,c,d)})
+
+          Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=2.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
+           Text(stringResource(R.string.odo_label),fontSize=11.sp,fontWeight=FontWeight.Bold,color=muted)
+           Spacer(Modifier.width(8.dp))
+           Text(tripReading.odoMetres?.let{stringResource(R.string.odo_estimate,(it/1000).toLong())}?:stringResource(R.string.odo_unset),fontSize=15.sp,fontWeight=FontWeight.Bold,maxLines=1)
+          }
          val selected=navApps.firstOrNull{it.pkg==quickNavigator}
          GtNavigateShell{
           Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("navigate_action").clickable(role=Role.Button,onClick={navigate("")}).padding(horizontal=4.dp,vertical=4.dp),
@@ -499,6 +535,16 @@ class MainActivity : ComponentActivity() {
         item { HorizontalDivider() }
         item { SectionTitle(R.string.trip_header_title) }
         item { Text(stringResource(R.string.trip_privacy),color=muted,style=MaterialTheme.typography.bodySmall) }
+
+         item {
+          Text(stringResource(R.string.odo_explanation),color=muted,style=MaterialTheme.typography.bodySmall)
+          OutlinedButton(onClick={odoDraft=tripReading.odoMetres?.let{(it/1000).toLong().toString()}.orEmpty();odoEdit=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(stringResource(R.string.odo_calibrate))}
+         }
+         item {
+          OutlinedButton(enabled=tripSession.exportRecord()!=null,onClick={backupTrip.launch("DriveHome-Trip-backup.txt")},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(stringResource(R.string.trip_backup))}
+          OutlinedButton(onClick={importTrip.launch(arrayOf("text/plain","application/octet-stream"))},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(stringResource(R.string.trip_restore))}
+          tripMessage?.let{Text(stringResource(it),color=muted,style=MaterialTheme.typography.bodySmall)}
+         }
         item { NavigatorChoice(stringResource(R.string.trip_header_both),tripHeaderMode==0){setTripMode(0)} }
         item { NavigatorChoice(stringResource(R.string.trip_header_trip),tripHeaderMode==1){setTripMode(1)} }
         item { NavigatorChoice(stringResource(R.string.trip_header_compass),tripHeaderMode==2){setTripMode(2)} }
@@ -598,6 +644,23 @@ class MainActivity : ComponentActivity() {
      }
      }
      CockpitDock(page,{page=it},if(homeActions&&audioOptions>0)quickMusic else null,if(homeActions)quickPhone else null,musicLabel=audioDockLabel)
+
+      if(odoEdit)AlertDialog(onDismissRequest={odoEdit=false},title={Text(stringResource(R.string.odo_calibrate))},
+       text={Column{
+        Text(stringResource(R.string.odo_explanation))
+        OutlinedTextField(odoDraft,{odoDraft=it.filter{ch->ch in '0'..'9'}.take(7)},singleLine=true,label={Text(stringResource(R.string.odo_label))},keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Number))
+       }},
+       confirmButton={TextButton(enabled=odoDraft.toLongOrNull()?.let{it in 0L..2_000_000L}==true,onClick={
+        if(!tripSession.calibrate(odoDraft.toLong()))tripMessage=R.string.trip_storage_error
+        odoEdit=false
+       }){Text(stringResource(R.string.done))}},
+       dismissButton={TextButton(onClick={odoEdit=false}){Text(stringResource(android.R.string.cancel))}})
+      restoreTrip?.let{restored->
+       AlertDialog(onDismissRequest={restoreTrip=null},title={Text(stringResource(R.string.trip_restore))},
+        text={Text(stringResource(R.string.trip_restore_confirm))},
+        confirmButton={TextButton(onClick={tripMessage=if(tripSession.restore(restored))R.string.trip_backup_restored else R.string.trip_storage_error;restoreTrip=null}){Text(stringResource(R.string.trip_restore))}},
+        dismissButton={TextButton(onClick={restoreTrip=null}){Text(stringResource(android.R.string.cancel))}})
+      }
     }
    }
   }

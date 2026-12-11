@@ -227,4 +227,17 @@
  <string name="gt_dismiss_suggestion">Nascondi suggerimento</string>
  <string name="gt_more_apps">Altro</string>
  <string name="compass_rotating_dial">Bussola a quadrante rotante (direzione in alto)</string>
+
+ <string name="odo_label">ODO</string>
+ <string name="odo_estimate">≈ %1$,d km</string>
+ <string name="odo_unset">— km</string>
+ <string name="odo_calibrate">Imposta chilometraggio dal quadro</string>
+ <string name="odo_explanation">Da fermo, inserisci i km totali del quadro strumenti. Il GPS aggiunge solo la distanza misurata mentre Home riceve dati validi: non è il contachilometri ECU. Ricalibra se necessario.</string>
+ <string name="trip_storage_error">Salvataggio Trip non disponibile. Esporta o ripristina un backup valido; non cancellare i dati app.</string>
+ <string name="trip_backup">Esporta backup Trip e ODO</string>
+ <string name="trip_restore">Ripristina backup Trip e ODO</string>
+ <string name="trip_backup_saved">Backup salvato</string>
+ <string name="trip_backup_restored">Backup ripristinato</string>
+ <string name="trip_import_invalid">Backup non valido; contatori attuali conservati</string>
+ <string name="trip_restore_confirm">Sostituire entrambi i Trip attuali e il chilometraggio stimato con i valori del backup?</string>
 </resources>
