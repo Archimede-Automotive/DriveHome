@@ -26,10 +26,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.SubcomposeLayout
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -53,13 +50,17 @@ import java.util.concurrent.Executors
 import com.archimede.driveroad.GpsFix
 import com.archimede.driveroad.MatchStage
 
+/** In-memory diagnostic observation only; no coordinates, persistence or new location requests. */
+internal data class GpsDiagnosticSnapshot(val status:Int,val accuracyMetres:Int?,val cached:Boolean)
+
 /** Foreground-only location session, independent of any map renderer. */
-@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,gaugeHeight:androidx.compose.ui.unit.Dp=154.dp,roadStore:RoadLimitStore?=null,roadEnabled:Boolean=false,roadRevision:Int=0,roadDiagnostics:Boolean=false,shadowEnabled:Boolean=false,onShadowComparison:(ShadowComparison)->Unit={},onTripFix:(Location?)->Unit={},onLimitStatus:(LimitStatus)->Unit={},sharedEnabled:Boolean=false,onSharedSample:(Int?,Int?,Boolean,Boolean)->Unit={_,_,_,_->},panelBudget:Dp?=null) {
+@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,gaugeHeight:androidx.compose.ui.unit.Dp=154.dp,roadStore:RoadLimitStore?=null,roadEnabled:Boolean=false,roadRevision:Int=0,roadDiagnostics:Boolean=false,shadowEnabled:Boolean=false,onShadowComparison:(ShadowComparison)->Unit={},onTripFix:(Location?)->Unit={},onLimitStatus:(LimitStatus)->Unit={},sharedEnabled:Boolean=false,onSharedSample:(Int?,Int?,Boolean,Boolean)->Unit={_,_,_,_->},panelBudget:Dp?=null,onDiagnostic:(GpsDiagnosticSnapshot)->Unit={}) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentSolarFix by rememberUpdatedState(onSolarFix)
  val clearFix by rememberUpdatedState(onFixCleared)
  val currentTripFix by rememberUpdatedState(onTripFix)
+ val diagnosticCallback by rememberUpdatedState(onDiagnostic)
  var location by remember { mutableStateOf<Location?>(null) }
  var status by remember { mutableIntStateOf(R.string.gps_off) }
  var cachedFix by remember { mutableStateOf(false) }
@@ -255,29 +256,21 @@ import com.archimede.driveroad.MatchStage
  LaunchedEffect(roadDiagnostics,diagnosticStatus){if(roadDiagnostics)onLimitStatus(diagnosticStatus)}
  val roadLimit=if(sharedEnabled)shared?.kmh else limitReading?.takeIf{reading->roadEnabled&&gpsEnabled&&showSpeed&&currentLimitFix!=null&&RoadLimitPolicy.canHold(reading.first,currentLimitFix,SystemClock.elapsedRealtime())}?.second
  val speed=rememberGpsSpeed(location,gpsEnabled&&showSpeed,cachedFix)
- val fix=location
- val gpsText=if(fix!=null)stringResource(if(cachedFix)R.string.gps_cached_accuracy else R.string.gps_accuracy,fix.accuracy.roundToInt())else stringResource(status)
- // Stable status slot, independent of actual fix; no change to location/road/Trip policies.
- val statusText=if(fix==null||cachedFix)gpsText else ""
- val scale=LocalDensity.current.fontScale
- SubcomposeLayout(Modifier.fillMaxWidth().padding(vertical=2.dp)){constraints->
-  val loose=constraints.copy(minWidth=0,minHeight=0,maxHeight=Constraints.Infinity)
-  val lines=CockpitLayoutPolicy.gpsStatusLines(constraints.maxWidth.toDp().value,scale)
-  val statusPlaceable=subcompose("gps_status"){
-   Text(statusText,modifier=Modifier.testTag("gps_status"),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,minLines=lines,maxLines=lines,overflow=TextOverflow.Ellipsis)
-  }.single().measure(loose)
-  val before=3.dp.roundToPx()
-  val after=1.dp.roundToPx()
-  val outer=2*2.dp.roundToPx()
-  val reserved=(statusPlaceable.height+before+after+outer).toDp().value
-  val preferred=panelBudget?.let{CockpitLayoutPolicy.fitGaugeHeight(gaugeHeight.value,it.value,reserved,scale)}?:gaugeHeight.value
-  val gauge=if(showSpeed)subcompose("gps_dial"){
+ // Publish only the last actual Home observation for Settings diagnostics.
+ // A stopped session with a cleared fix must not pretend to have a live fix.
+ LaunchedEffect(location,cachedFix,status,gpsEnabled){
+  val fix=location
+  if(fix!=null&&gpsEnabled)diagnosticCallback(GpsDiagnosticSnapshot(R.string.gps_active,fix.accuracy.roundToInt(),cachedFix))
+  else if(!gpsEnabled)diagnosticCallback(GpsDiagnosticSnapshot(R.string.gps_off,null,false))
+  else if(status!=R.string.gps_active)diagnosticCallback(GpsDiagnosticSnapshot(status,null,false))
+ }
+ // No GPS status text, empty status slot or related padding on Home.
+ // Keep the composable alive even when the optional speedometer is hidden.
+ Box(Modifier.fillMaxWidth()){
+  if(showSpeed){
+   val scale=LocalDensity.current.fontScale
+   val preferred=panelBudget?.let{CockpitLayoutPolicy.fitHomeGaugeHeight(gaugeHeight.value,it.value,scale)}?:gaugeHeight.value
    GtSpeedDial(speed,roadLimit,preferred.dp,dark,shared?.approximate==true)
-  }.single().measure(loose)else null
-  val dialHeight=gauge?.height?:0
-  layout(constraints.maxWidth,dialHeight+before+statusPlaceable.height+after){
-   if(gauge!=null)gauge.placeRelative((constraints.maxWidth-gauge.width)/2,0)
-   statusPlaceable.placeRelative((constraints.maxWidth-statusPlaceable.width)/2,dialHeight+before)
   }
  }
 }

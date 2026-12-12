@@ -11,12 +11,19 @@ class GtRefinementTest {
    assertTrue(CockpitLayoutPolicy.gaugeHeight(360,true,true,true,false,1.5f,width)>=132)
   }
  }
- @Test fun gpsSlotAndDialStayStableAcrossFixAndLimitChanges(){
-  assertEquals(1,CockpitLayoutPolicy.gpsStatusLines(320f,1f))
-  assertEquals(2,CockpitLayoutPolicy.gpsStatusLines(240f,1f))
-  assertEquals(2,CockpitLayoutPolicy.gpsStatusLines(360f,1.5f))
+ @Test fun dialStaysStableAcrossLimitChanges(){
   assertEquals(158f,CockpitLayoutPolicy.dialHeight(150f,1f),0.01f)
   assertEquals(210f,CockpitLayoutPolicy.dialHeight(132f,1.5f),0.01f)
+ }
+ @Test fun removedGpsSlotReturnsItsSpaceWithoutOverflow(){
+  val old=CockpitLayoutPolicy.fitGaugeHeight(220f,200f,24f,1f)
+  val current=CockpitLayoutPolicy.fitHomeGaugeHeight(220f,200f,1f)
+  assertEquals(176f,old,0.01f)
+  assertEquals(200f,current,0.01f)
+  assertEquals(244f,CockpitLayoutPolicy.fitHomeGaugeHeight(220f,400f,1f),0.01f)
+  assertEquals(320f,CockpitLayoutPolicy.fitHomeGaugeHeight(310f,400f,1f),0.01f)
+  assertEquals(158f,CockpitLayoutPolicy.fitHomeGaugeHeight(220f,100f,1f),0.01f)
+  assertEquals(180f,CockpitLayoutPolicy.fitHomeGaugeHeight(220f,270f,1.5f),0.01f)
  }
  @Test fun actualControlsAndStatusDetermineRemainingGaugeBudget(){
   assertEquals(180f,CockpitLayoutPolicy.fitGaugeHeight(220f,200f,20f,1f),0.01f)

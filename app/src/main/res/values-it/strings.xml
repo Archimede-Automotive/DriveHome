@@ -274,4 +274,6 @@
     <string name="audio_tile_waiting">Apri app</string>
     <string name="audio_tile_unverified">Non verificata</string>
     <string name="audio_tile_link">Da verificare</string>
+    <string name="gps_diag_last">Ultima osservazione GPS sulla Home (non in diretta)</string>
+    <string name="gps_diag_none">Nessuna osservazione disponibile</string>
 </resources>

@@ -274,4 +274,6 @@
     <string name="audio_tile_waiting">Open app</string>
     <string name="audio_tile_unverified">Unverified</string>
     <string name="audio_tile_link">To verify</string>
+    <string name="gps_diag_last">Last Home GPS observation (not live)</string>
+    <string name="gps_diag_none">No observation yet</string>
 </resources>
