@@ -110,7 +110,11 @@ import kotlin.math.*
     Column(Modifier.fillMaxWidth().padding(8.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
      // Two columns in normal portrait; large fonts and narrow screens may stack.
      BoxWithConstraints(Modifier.fillMaxWidth()){
-      val columns=AudioCenterPolicy.sourceColumns(maxWidth.value,LocalDensity.current.fontScale)
+      val density=LocalDensity.current
+      val columns=AudioCenterPolicy.sourceColumns(maxWidth.value,density.fontScale)
+      val lines=AudioCenterPolicy.sourceTileLines(density.fontScale)
+      // One common height for the entire grid, not a per-row intrinsic height.
+      val tileHeight=maxOf(74.dp,with(density){(16.sp.toDp()+14.sp.toDp())*lines.toFloat()+20.dp})
       Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
        val tiles=listOf(
         AudioTileData(R.drawable.ic_audio_internet,R.string.audio_internet,waveStatus.label(),waveApp!=null&&activeId==waveApp.pkg,waveApp!=null,onWave),
@@ -121,7 +125,7 @@ import kotlin.math.*
         AudioTileData(R.drawable.ic_quick_music,R.string.audio_external_apps,if(externalApps.isEmpty())AudioAvailability.NOT_CONFIGURED.label() else stringResource(R.string.audio_count,externalApps.size),externalApps.any{it.pkg==activeId},true,onExternal)
        )
        for(group in tiles.chunked(columns)){
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+        Row(Modifier.fillMaxWidth().height(tileHeight),horizontalArrangement=Arrangement.spacedBy(7.dp)){
          group.forEach{AudioSourceTile(it,Modifier.weight(1f).fillMaxHeight())}
         }
        }
