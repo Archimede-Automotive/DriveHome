@@ -2,6 +2,17 @@ package com.archimede.drivehome
 import org.junit.Assert.*
 import org.junit.Test
 class AudioCenterPolicyTest {
+ @Test fun portraitControlsRespectTouchWidths(){
+  for(width in listOf(300f,320f,360f,400f)){
+   assertTrue(AudioCenterPolicy.inlineControls(width,1f))
+   assertTrue((width-20f)/5.7f>=48f)
+   assertEquals(2,AudioCenterPolicy.sourceColumns(width,1f))
+  }
+  assertFalse(AudioCenterPolicy.inlineControls(280f,1f))
+  assertFalse(AudioCenterPolicy.inlineControls(360f,1.5f))
+  assertEquals(1,AudioCenterPolicy.sourceColumns(280f,1f))
+  assertEquals(1,AudioCenterPolicy.sourceColumns(360f,1.5f))
+ }
  @Test fun neverInventAvailability(){
   assertEquals(AudioAvailability.NOT_CONFIGURED,AudioCenterPolicy.availability(false,false,false,false,false))
   assertEquals(AudioAvailability.MISSING,AudioCenterPolicy.availability(false,true,false,false,true))
