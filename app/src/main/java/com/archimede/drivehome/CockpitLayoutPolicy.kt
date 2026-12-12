@@ -2,6 +2,16 @@ package com.archimede.drivehome
 
 /** Automatic fill or explicit widget height; provider minimum always respected. */
 internal object CockpitLayoutPolicy {
+ // Reserve road-sign clearance even when no limit is displayed.
+ private fun dialScale(fontScale:Float)=fontScale.coerceIn(1f,2f)
+ private fun dialMinimum(fontScale:Float)=if(dialScale(fontScale)>1.15f)140f else 158f
+ fun dialHeight(preferred:Float,fontScale:Float)=maxOf(preferred,dialMinimum(fontScale))*dialScale(fontScale)
+ fun fitGaugeHeight(preferred:Float,budget:Float,reserved:Float,fontScale:Float):Float{
+  val minimum=dialMinimum(fontScale)
+  return minOf(maxOf(preferred,minimum),maxOf(minimum,(budget-reserved)/dialScale(fontScale)))
+ }
+ fun gpsStatusLines(width:Float,fontScale:Float)=if(width>=280f*fontScale.coerceAtLeast(1f))1 else 2
+
  /** Allocate the visible dashboard, not hidden panels. Keep scroll as the small-screen fallback. */
  fun gaugeHeight(height:Int,media:Boolean,favorites:Boolean,widget:Boolean,wide:Boolean,fontScale:Float,width:Float=360f):Int {
   val h=height.coerceAtLeast(0)

@@ -26,6 +26,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -50,7 +54,7 @@ import com.archimede.driveroad.GpsFix
 import com.archimede.driveroad.MatchStage
 
 /** Foreground-only location session, independent of any map renderer. */
-@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,gaugeHeight:androidx.compose.ui.unit.Dp=154.dp,roadStore:RoadLimitStore?=null,roadEnabled:Boolean=false,roadRevision:Int=0,roadDiagnostics:Boolean=false,shadowEnabled:Boolean=false,onShadowComparison:(ShadowComparison)->Unit={},onTripFix:(Location?)->Unit={},onLimitStatus:(LimitStatus)->Unit={},sharedEnabled:Boolean=false,onSharedSample:(Int?,Int?,Boolean,Boolean)->Unit={_,_,_,_->}) {
+@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,gaugeHeight:androidx.compose.ui.unit.Dp=154.dp,roadStore:RoadLimitStore?=null,roadEnabled:Boolean=false,roadRevision:Int=0,roadDiagnostics:Boolean=false,shadowEnabled:Boolean=false,onShadowComparison:(ShadowComparison)->Unit={},onTripFix:(Location?)->Unit={},onLimitStatus:(LimitStatus)->Unit={},sharedEnabled:Boolean=false,onSharedSample:(Int?,Int?,Boolean,Boolean)->Unit={_,_,_,_->},panelBudget:Dp?=null) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentSolarFix by rememberUpdatedState(onSolarFix)
@@ -253,10 +257,27 @@ import com.archimede.driveroad.MatchStage
  val speed=rememberGpsSpeed(location,gpsEnabled&&showSpeed,cachedFix)
  val fix=location
  val gpsText=if(fix!=null)stringResource(if(cachedFix)R.string.gps_cached_accuracy else R.string.gps_accuracy,fix.accuracy.roundToInt())else stringResource(status)
- Column(Modifier.fillMaxWidth().padding(vertical=2.dp),horizontalAlignment=Alignment.CenterHorizontally){
-  if(showSpeed)GtSpeedDial(speed,roadLimit,gaugeHeight,dark,shared?.approximate==true)
-   Spacer(Modifier.height(3.dp))
-   if(fix==null||cachedFix)Text(gpsText,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
-   Spacer(Modifier.height(1.dp))
+ // Stable status slot, independent of actual fix; no change to location/road/Trip policies.
+ val statusText=if(fix==null||cachedFix)gpsText else ""
+ val scale=LocalDensity.current.fontScale
+ SubcomposeLayout(Modifier.fillMaxWidth().padding(vertical=2.dp)){constraints->
+  val loose=constraints.copy(minWidth=0,minHeight=0,maxHeight=Constraints.Infinity)
+  val lines=CockpitLayoutPolicy.gpsStatusLines(constraints.maxWidth.toDp().value,scale)
+  val statusPlaceable=subcompose("gps_status"){
+   Text(statusText,modifier=Modifier.testTag("gps_status"),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,minLines=lines,maxLines=lines,overflow=TextOverflow.Ellipsis)
+  }.single().measure(loose)
+  val before=3.dp.roundToPx()
+  val after=1.dp.roundToPx()
+  val outer=2*2.dp.roundToPx()
+  val reserved=(statusPlaceable.height+before+after+outer).toDp().value
+  val preferred=panelBudget?.let{CockpitLayoutPolicy.fitGaugeHeight(gaugeHeight.value,it.value,reserved,scale)}?:gaugeHeight.value
+  val gauge=if(showSpeed)subcompose("gps_dial"){
+   GtSpeedDial(speed,roadLimit,preferred.dp,dark,shared?.approximate==true)
+  }.single().measure(loose)else null
+  val dialHeight=gauge?.height?:0
+  layout(constraints.maxWidth,dialHeight+before+statusPlaceable.height+after){
+   if(gauge!=null)gauge.placeRelative((constraints.maxWidth-gauge.width)/2,0)
+   statusPlaceable.placeRelative((constraints.maxWidth-statusPlaceable.width)/2,dialHeight+before)
+  }
  }
 }

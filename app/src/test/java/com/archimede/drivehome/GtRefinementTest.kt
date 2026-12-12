@@ -11,6 +11,19 @@ class GtRefinementTest {
    assertTrue(CockpitLayoutPolicy.gaugeHeight(360,true,true,true,false,1.5f,width)>=132)
   }
  }
+ @Test fun gpsSlotAndDialStayStableAcrossFixAndLimitChanges(){
+  assertEquals(1,CockpitLayoutPolicy.gpsStatusLines(320f,1f))
+  assertEquals(2,CockpitLayoutPolicy.gpsStatusLines(240f,1f))
+  assertEquals(2,CockpitLayoutPolicy.gpsStatusLines(360f,1.5f))
+  assertEquals(158f,CockpitLayoutPolicy.dialHeight(150f,1f),0.01f)
+  assertEquals(210f,CockpitLayoutPolicy.dialHeight(132f,1.5f),0.01f)
+ }
+ @Test fun actualControlsAndStatusDetermineRemainingGaugeBudget(){
+  assertEquals(180f,CockpitLayoutPolicy.fitGaugeHeight(220f,200f,20f,1f),0.01f)
+  assertEquals(158f,CockpitLayoutPolicy.fitGaugeHeight(220f,100f,20f,1f),0.01f)
+  assertEquals(160f,CockpitLayoutPolicy.fitGaugeHeight(220f,270f,30f,1.5f),0.01f)
+  assertEquals(190f,CockpitLayoutPolicy.fitGaugeHeight(190f,400f,20f,1f),0.01f)
+ }
  @Test fun hidingPanelsReclaimsGaugeSpace(){
   val full=CockpitLayoutPolicy.gaugeHeight(660,true,true,false,false,1f)
   val hidden=CockpitLayoutPolicy.gaugeHeight(660,true,false,false,false,1f)
