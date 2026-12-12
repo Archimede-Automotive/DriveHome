@@ -1,7 +1,7 @@
 name: Android CI
 on:
   push:
-    branches: [main]
+    branches: [main, feature/offline-privacy-20261210, feature/shared-road-shadow-20261211, release/0.5.25-road-shadow, feature/clean-dock-20261211, release/0.5.26-trip-odo, feature/central-road-limits-20261211, release/0.5.27-central-road, feature/road-diagnostics-20261211]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -21,12 +21,14 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: drivehome-build-${{ github.ref }}
+      group: drivehome-${{ github.event_name == 'pull_request' && !(github.event.action == 'opened' && github.event.pull_request.head.ref == 'feature/media-stop-0.5.22' && github.event.pull_request.base.ref == 'main') && github.ref || 'signed-publication' }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
+          ref: ${{ ((github.event_name == 'pull_request' && github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/media-stop-0.5.22' && github.event.pull_request.base.ref == 'main')) && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -79,7 +81,7 @@ jobs:
           if [[ -d visual-evidence ]]; then find visual-evidence -type f -printf '%P %s bytes\n'; fi
       - name: Sign test APK with persistent key
         if: >-
-          github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.event.before == '81b01389d1f0620c6e516264e4061d58638c535c' && github.event.head_commit.message == 'fix: reclaim gauge space when cockpit panels are hidden'))
+          (github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.event.before == '81b01389d1f0620c6e516264e4061d58638c535c' && github.event.head_commit.message == 'fix: reclaim gauge space when cockpit panels are hidden'))) || (github.event_name == 'pull_request' && github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/media-stop-0.5.22' && github.event.pull_request.base.ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/feature/offline-privacy-20261210' && github.event.before == '327f5f89cbe4787ff239d812a1f56030e96f4050' && github.event.head_commit.message == 'release: retry signed DriveHome 0.5.24 with isolated release queue') || (github.event_name == 'push' && github.ref == 'refs/heads/release/0.5.25-road-shadow' && github.event.before == '5b0b6aac4b7c49c131cc49aa2ae38e2a52998c49' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.25 shadow test') || (github.event_name == 'push' && github.ref == 'refs/heads/release/0.5.26-trip-odo' && github.event.before == '75b5a01f5bc96eda70b03e69e2094d411309c089' && github.event.head_commit.message == 'release: retry signed DriveHome 0.5.26 with parent checkout') || (github.event_name == 'push' && github.ref == 'refs/heads/release/0.5.27-central-road' && github.event.before == '68cf77c1aee231f3433be544c04a154f8ae18c60' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.27 central road test')
         env:
           KEYSTORE_B64: ${{ secrets.DRIVEHOME_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.DRIVEHOME_STORE_PASSWORD }}
@@ -97,30 +99,47 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/drivehome.jks"
           version=$(sed -nE 's/.*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+){0,2}$ ]]
+          if [[ "$GITHUB_REF" == "refs/heads/release/0.5.25-road-shadow" ]]; then [[ "$version" == "0.5.25" ]]; fi
+          if [[ "$GITHUB_REF" == "refs/heads/release/0.5.26-trip-odo" ]]; then [[ "$version" == "0.5.26" && "$(git rev-parse HEAD^)" == "75b5a01f5bc96eda70b03e69e2094d411309c089" ]]; fi
+          if [[ "$GITHUB_REF" == "refs/heads/release/0.5.27-central-road" ]]; then [[ "$version" == "0.5.27" && "$(git rev-parse HEAD^)" == "68cf77c1aee231f3433be544c04a154f8ae18c60" ]]; fi
           tools="$ANDROID_HOME/build-tools/35.0.0"
           "$tools/apksigner" sign --ks "$RUNNER_TEMP/drivehome.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "DriveHome-$version-test.apk" app/build/outputs/apk/debug/app-debug.apk
           "$tools/apksigner" verify --verbose --print-certs "DriveHome-$version-test.apk" | tee "$RUNNER_TEMP/drivehome-cert.txt"
-          grep -Fi "a75e87839f49a5def15ae0b6ead62c6c631bba1b4be4d084d48e4422f887ab24" "$RUNNER_TEMP/drivehome-cert.txt"
+          [[ "$(grep -Ec '^Signer #[0-9]+ certificate SHA-256 digest:' "$RUNNER_TEMP/drivehome-cert.txt")" == 1 ]]
+          grep -Fx "Signer #1 certificate SHA-256 digest: a75e87839f49a5def15ae0b6ead62c6c631bba1b4be4d084d48e4422f887ab24" "$RUNNER_TEMP/drivehome-cert.txt"
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: Publish prerelease
         id: publish_release
         if: >-
-          github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.event.before == '81b01389d1f0620c6e516264e4061d58638c535c' && github.event.head_commit.message == 'fix: reclaim gauge space when cockpit panels are hidden'))
+          (github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.event.before == '81b01389d1f0620c6e516264e4061d58638c535c' && github.event.head_commit.message == 'fix: reclaim gauge space when cockpit panels are hidden'))) || (github.event_name == 'pull_request' && github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/media-stop-0.5.22' && github.event.pull_request.base.ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/feature/offline-privacy-20261210' && github.event.before == '327f5f89cbe4787ff239d812a1f56030e96f4050' && github.event.head_commit.message == 'release: retry signed DriveHome 0.5.24 with isolated release queue') || (github.event_name == 'push' && github.ref == 'refs/heads/release/0.5.25-road-shadow' && github.event.before == '5b0b6aac4b7c49c131cc49aa2ae38e2a52998c49' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.25 shadow test') || (github.event_name == 'push' && github.ref == 'refs/heads/release/0.5.26-trip-odo' && github.event.before == '75b5a01f5bc96eda70b03e69e2094d411309c089' && github.event.head_commit.message == 'release: retry signed DriveHome 0.5.26 with parent checkout') || (github.event_name == 'push' && github.ref == 'refs/heads/release/0.5.27-central-road' && github.event.before == '68cf77c1aee231f3433be544c04a154f8ae18c60' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.27 central road test')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           python3 scripts/verify_launcher_apk.py "DriveHome-$VERSION-test.apk" --baseline 11854618 >> "$GITHUB_STEP_SUMMARY"
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             echo "Version already published; increment versionName and versionCode for a new release."
-            exit 0
-          fi
-          # GITHUB_TOKEN cannot create a tag on an older commit whose workflow files differ from main.
-          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)
-          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
-            echo "::error::main advanced after this build; publish a verified build of the current main instead."
             exit 1
           fi
-          gh release create "v$VERSION" "DriveHome-$VERSION-test.apk" --target "$GITHUB_SHA" --title "DriveHome $VERSION – Test" --notes "Signed test build. Mandatory build and security checks passed. Physical-device visual and functional validation pending." --prerelease
+          sha=$(git rev-parse HEAD)
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            head_sha=$(gh api "repos/$GITHUB_REPOSITORY/branches/feature/media-stop-0.5.22" --jq .commit.sha)
+          else
+            branch="${GITHUB_REF#refs/heads/}"
+            head_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$branch" --jq .object.sha)
+          fi
+          if [[ "$head_sha" != "$sha" ]]; then
+            echo "::error::Target branch advanced after build; refuse stale release."
+            exit 1
+          fi
+          notes="Signed GT portrait test build. Opt-in signed DriveRoad shadow comparison only; existing displayed limits unchanged. Prior trip and compass features retained. Physical interoperability and visual validation pending. OBD and ODO not enabled."
+          if [[ "$VERSION" == "0.5.26" ]]; then
+            notes="Signed test: remove duplicate bottom dock divider, atomic Trip A/B persistence with legacy migration, local backup/restore and manually calibrated GPS-estimated ODO. In-place emulator migration test passed on reviewed parent. ODO is not ECU mileage and only counts valid Home GPS intervals. Physical upgrade and visual QA pending. Install over existing app; do not uninstall or clear data."
+          fi
+          if [[ "$VERSION" == "0.5.27" ]]; then
+            notes="Signed coordinated test with DriveRoad 0.1.4 and DriveNav 0.3.20. Central limit source enabled by default, verified fresh own or correlated readings, approximation indication and explicit local archive fallback switch. Trip A/B persistence, calibrated GPS ODO and backup retained. Keep existing archives until physical validation. Install over existing app, do not clear data."
+          fi
+          gh release create "v$VERSION" "DriveHome-$VERSION-test.apk" --target "$sha" --title "DriveHome $VERSION – Test" --notes "$notes" --prerelease
       - name: Mirror verified latest APK to private Google Drive
         if: steps.publish_release.outcome == 'success'
         env:

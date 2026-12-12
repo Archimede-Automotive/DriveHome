@@ -111,7 +111,7 @@ import kotlin.math.sin
 }
 
 /** Real GPS speed, bounded dial scale, confirmed limit only. Decorative rings are not readings. */
-@Composable internal fun GtSpeedDial(speed:Int?,limit:Int?,preferredHeight:Dp,dark:Boolean){
+@Composable internal fun GtSpeedDial(speed:Int?,limit:Int?,preferredHeight:Dp,dark:Boolean,approximate:Boolean=false){
  val scheme=MaterialTheme.colorScheme
  val red=scheme.primary
  val fontScale=LocalDensity.current.fontScale.coerceIn(1f,2f)
@@ -199,7 +199,7 @@ import kotlin.math.sin
   if(limit!=null){
    val label=stringResource(R.string.road_limit_value,limit)
    Box(Modifier.align(Alignment.BottomCenter).size(33.dp).background(Color.White,CircleShape).border(4.dp,Color(0xFFD82335),CircleShape).semantics{contentDescription=label},contentAlignment=Alignment.Center){
-    Text(limit.toString(),fontSize=if(limit>=100)15.sp else 18.sp,lineHeight=19.sp,fontWeight=FontWeight.Black,color=Color(0xFF151515),maxLines=1)
+    Text((if(approximate)"≈" else "")+limit.toString(),fontSize=if(approximate)11.sp else if(limit>=100)15.sp else 18.sp,lineHeight=19.sp,fontWeight=FontWeight.Black,color=Color(0xFF151515),maxLines=1)
    }
   }
  }

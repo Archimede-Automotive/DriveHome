@@ -19,7 +19,9 @@ internal object DestinationLaunchPolicy{
   val q=normalized(query);if(q.length<2)return emptyList()
   return entries.filter{it.second.isNotBlank()&&(normalized(it.first).contains(q)||normalized(it.second).contains(q))}.distinctBy{it.second}.sortedBy{if(normalized(it.first).startsWith(q)||normalized(it.second).startsWith(q))0 else 1}.take(3)
  }
- fun supports(pkg:String)=pkg=="com.google.android.apps.maps"||pkg=="com.waze"
+ fun supports(pkg:String)=pkg=="com.google.android.apps.maps"||pkg=="com.waze"||pkg=="com.archimede.drivenav"
+ /** DriveNav 0.3.22 accepts explicit ACTION_SEND text/plain; never auto-start a route. */
+ fun driveNavShare(pkg:String,value:String):String?=clean(value).takeIf{pkg=="com.archimede.drivenav"&&it.isNotBlank()}
  fun uri(pkg:String,value:String):String?{
   val q=clean(value)
   if(q.isBlank())return null

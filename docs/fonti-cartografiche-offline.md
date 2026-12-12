@@ -34,11 +34,11 @@ Asset verificati nelle Releases il 6 dicembre 2026. Per i repository privati è 
 
 | Pacchetto | Copertura | Dati | Download MB | Installato MB | Link |
 |---|---|---|---:|---:|---|
-| nord-ovest | Lombardia, Piemonte, Liguria, Valle d’Aosta | 2026-12-04 | 181.7 | 626.6 | [Scarica .sqlite.gz](https://github.com/archimede-projects/DriveHome/releases/download/limits-nord-ovest-20261205-47497854360/DriveHome-limits-nord-ovest.sqlite.gz) |
-| nord-est | Emilia-Romagna, Veneto, Trentino-Alto Adige, Friuli-Venezia Giulia | 2026-12-05 | 164.0 | 593.3 | [Scarica .sqlite.gz](https://github.com/archimede-projects/DriveHome/releases/download/limits-nord-est-20261206-47655869651/DriveHome-limits-nord-est.sqlite.gz) |
-| centro | Toscana, Umbria, Marche, Lazio | 2026-12-05 | 154.4 | 575.5 | [Scarica .sqlite.gz](https://github.com/archimede-projects/DriveHome/releases/download/limits-centro-20261206-47655869651/DriveHome-limits-centro.sqlite.gz) |
-| sud | Abruzzo, Molise, Campania, Puglia, Basilicata, Calabria | 2026-12-05 | 158.7 | 599.2 | [Scarica .sqlite.gz](https://github.com/archimede-projects/DriveHome/releases/download/limits-sud-20261206-47655869651/DriveHome-limits-sud.sqlite.gz) |
-| isole | Sicilia, Sardegna | 2026-12-05 | 98.0 | 399.7 | [Scarica .sqlite.gz](https://github.com/archimede-projects/DriveHome/releases/download/limits-isole-20261206-47655869651/DriveHome-limits-isole.sqlite.gz) |
+| nord-ovest | Lombardia, Piemonte, Liguria, Valle d’Aosta | 2026-12-04 | 181.7 | 626.6 | [Scarica .sqlite.gz](https://github.com/Archimede-Automotive/DriveHome/releases/download/limits-nord-ovest-20261205-47497854360/DriveHome-limits-nord-ovest.sqlite.gz) |
+| nord-est | Emilia-Romagna, Veneto, Trentino-Alto Adige, Friuli-Venezia Giulia | 2026-12-05 | 164.0 | 593.3 | [Scarica .sqlite.gz](https://github.com/Archimede-Automotive/DriveHome/releases/download/limits-nord-est-20261206-47655869651/DriveHome-limits-nord-est.sqlite.gz) |
+| centro | Toscana, Umbria, Marche, Lazio | 2026-12-05 | 154.4 | 575.5 | [Scarica .sqlite.gz](https://github.com/Archimede-Automotive/DriveHome/releases/download/limits-centro-20261206-47655869651/DriveHome-limits-centro.sqlite.gz) |
+| sud | Abruzzo, Molise, Campania, Puglia, Basilicata, Calabria | 2026-12-05 | 158.7 | 599.2 | [Scarica .sqlite.gz](https://github.com/Archimede-Automotive/DriveHome/releases/download/limits-sud-20261206-47655869651/DriveHome-limits-sud.sqlite.gz) |
+| isole | Sicilia, Sardegna | 2026-12-05 | 98.0 | 399.7 | [Scarica .sqlite.gz](https://github.com/Archimede-Automotive/DriveHome/releases/download/limits-isole-20261206-47655869651/DriveHome-limits-isole.sqlite.gz) |
 
 Totale: 756.8 MB compressi; 2.79 GB di database estratti (unità decimali). Serve ulteriore spazio per sorgenti scaricate e staging, specialmente negli aggiornamenti. L'archivio Nord-Ovest già presente non va riscaricato o rimosso per aggiungere Nord-Est (Emilia-Romagna inclusa).
 
@@ -50,17 +50,17 @@ Totale: 756.8 MB compressi; 2.79 GB di database estratti (unità decimali). Serv
 
 ### Integrità SHA-256 (archivi compressi)
 
-- [Release nord-ovest](https://github.com/archimede-projects/DriveHome/releases/tag/limits-nord-ovest-20261205-47497854360): `454301d911497d194b136b1c06263c478174aadcf1b1dd2c676670cc2882d14c`
-- [Release nord-est](https://github.com/archimede-projects/DriveHome/releases/tag/limits-nord-est-20261206-47655869651): `7ab303a17b50483d1c0cc1d87991d7796bb573e21da48ba1f41a2f42070d8750`
-- [Release centro](https://github.com/archimede-projects/DriveHome/releases/tag/limits-centro-20261206-47655869651): `bbe81237b44a226abaed5b9835d8af5a1ebd2e43eac9b063bc3dc56468241872`
-- [Release sud](https://github.com/archimede-projects/DriveHome/releases/tag/limits-sud-20261206-47655869651): `4bc655cdd6ed2d07c875cf8c0362696e8f9d4d367f07298c036cd7e914db7c96`
-- [Release isole](https://github.com/archimede-projects/DriveHome/releases/tag/limits-isole-20261206-47655869651): `c2b284075b91871c7231b369cb3e199fbdb5d0a5ab1c2761b08760f1b9ce226b`
+- [Release nord-ovest](https://github.com/Archimede-Automotive/DriveHome/releases/tag/limits-nord-ovest-20261205-47497854360): `454301d911497d194b136b1c06263c478174aadcf1b1dd2c676670cc2882d14c`
+- [Release nord-est](https://github.com/Archimede-Automotive/DriveHome/releases/tag/limits-nord-est-20261206-47655869651): `7ab303a17b50483d1c0cc1d87991d7796bb573e21da48ba1f41a2f42070d8750`
+- [Release centro](https://github.com/Archimede-Automotive/DriveHome/releases/tag/limits-centro-20261206-47655869651): `bbe81237b44a226abaed5b9835d8af5a1ebd2e43eac9b063bc3dc56468241872`
+- [Release sud](https://github.com/Archimede-Automotive/DriveHome/releases/tag/limits-sud-20261206-47655869651): `4bc655cdd6ed2d07c875cf8c0362696e8f9d4d367f07298c036cd7e914db7c96`
+- [Release isole](https://github.com/Archimede-Automotive/DriveHome/releases/tag/limits-isole-20261206-47655869651): `c2b284075b91871c7231b369cb3e199fbdb5d0a5ab1c2761b08760f1b9ce226b`
 
 Confrontare con il file SHA256SUMS.txt della release e la provenienza ufficiale. Un hash coincidente non sostituisce una fonte attendibile. Dati scaduti dopo 90 giorni; non esiste aggiornamento automatico. I pacchetti includono anche geometrie di strade prive di limite per evitare corrispondenze false, non ogni strada possiede il dato.
 
 ## 4. Generare autonomamente i limiti (PC, Italia)
 
-Nel repository [DriveHome](https://github.com/archimede-projects/DriveHome), usare il generatore già presente, con Python 3.12 e osmium 4.3.2. Esempio Nord-Est, da una directory di lavoro separata con spazio sufficiente e nomi di output non esistenti:
+Nel repository [DriveHome](https://github.com/Archimede-Automotive/DriveHome), usare il generatore già presente, con Python 3.12 e osmium 4.3.2. Esempio Nord-Est, da una directory di lavoro separata con spazio sufficiente e nomi di output non esistenti:
 
 ```bash
 python -m pip install osmium==4.3.2
@@ -68,11 +68,11 @@ python scripts/download_geofabrik.py nord-est source.osm.pbf
 python scripts/build_road_limits.py source.osm.pbf nord-est DriveHome-limits-nord-est.sqlite.gz
 ```
 
-Eseguire dalla radice di un clone autorizzato del repository. Il downloader usa HTTPS e verifica il checksum della sorgente; il builder valida timestamp, schema e dimensione (massimo 1,8 GB estratti per archivio). Verificare SHA-256 dell'output, attribuzione ODbL, integrità e copertura prima di importare. Vedere [specifiche del formato](https://github.com/archimede-projects/DriveHome/blob/main/docs/offline-road-limits.md). Non cambiare estensione a PBF e non usare regioni non ammesse. Il supporto Marocco/mondo non è implementato; eventuale estensione richiede test dei nuovi identificatori e dataset, nessuna deroga ai controlli.
+Eseguire dalla radice di un clone autorizzato del repository. Il downloader usa HTTPS e verifica il checksum della sorgente; il builder valida timestamp, schema e dimensione (massimo 1,8 GB estratti per archivio). Verificare SHA-256 dell'output, attribuzione ODbL, integrità e copertura prima di importare. Vedere [specifiche del formato](https://github.com/Archimede-Automotive/DriveHome/blob/main/docs/offline-road-limits.md). Non cambiare estensione a PBF e non usare regioni non ammesse. Il supporto Marocco/mondo non è implementato; eventuale estensione richiede test dei nuovi identificatori e dataset, nessuna deroga ai controlli.
 
 ## 5. Libreria DriveNav e organizzazione
 
-Per l'Italia usare i due ZIP della [release dati Italia](https://github.com/archimede-projects/DriveNav/releases/tag/data-IT-47306287174) e la [guida della libreria](https://github.com/archimede-projects/DriveNav/blob/main/data-template/DriveNav/README.md). Estrarre i due ZIP nella stessa struttura, senza doppia cartella DriveNav, e usare l'installazione di libreria esistente. Conservare metadati, manifest e checksum. Non confondere gli ZIP DriveNav con gli archivi limiti DriveHome.
+Per l'Italia usare i due ZIP della [release dati Italia](https://github.com/Archimede-Automotive/DriveNav/releases/tag/data-IT-47306287174) e la [guida della libreria](https://github.com/Archimede-Automotive/DriveNav/blob/main/data-template/DriveNav/README.md). Estrarre i due ZIP nella stessa struttura, senza doppia cartella DriveNav, e usare l'installazione di libreria esistente. Conservare metadati, manifest e checksum. Non confondere gli ZIP DriveNav con gli archivi limiti DriveHome.
 
 ```text
 DriveNav/

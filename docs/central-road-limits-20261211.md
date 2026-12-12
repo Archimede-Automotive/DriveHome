@@ -1,0 +1,2 @@
+# Centralized limits
+Default DriveRoad source; explicitly switch off central mode to use installed local archive. No fallback on ambiguous or expired shared evidence. Fresh own or correlated read-only sample only, indicative provenance shown with approximation symbol. No audio in Home, no deletion of archives. Requires DriveRoad service enabled, verified archive, and physical signed interoperability testing.

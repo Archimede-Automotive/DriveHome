@@ -10,6 +10,11 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -74,14 +79,17 @@ data class LaunchApp(val label: String, val component: ComponentName) {
 class MainActivity : ComponentActivity() {
  private val prefs by lazy { getSharedPreferences("drivehome", MODE_PRIVATE) }
  private var apps by mutableStateOf(emptyList<LaunchApp>())
+ private var updateInventoryRevision by mutableIntStateOf(0)
  private var page by mutableStateOf(0)
  private val radioSession by lazy { DriveWaveSession(this,AudioPeer.WAVE) }
  private val musicSession by lazy { DriveWaveSession(this,AudioPeer.MUSIC) }
  private val widgets by lazy { HomeWidgetHost(this) }
+ private val tripSession by lazy{TripSession.get(this)}
  override fun onStart() { super.onStart(); radioSession.start(); musicSession.start(); widgets.start() }
- override fun onStop() { widgets.stop(); radioSession.close(); musicSession.close(); super.onStop() }
+ override fun onStop() { tripSession.disconnect(); widgets.stop(); radioSession.close(); musicSession.close(); super.onStop() }
  override fun onResume() {
   super.onResume()
+  updateInventoryRevision++
   widgets.refresh()
   apps = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)
    .map { LaunchApp(it.loadLabel(packageManager).toString(),ComponentName(it.activityInfo.packageName,it.activityInfo.name)) }
@@ -137,22 +145,53 @@ class MainActivity : ComponentActivity() {
   val roadLimitStore=remember{RoadLimitStore(this@MainActivity)}
   var roadLimitRevision by remember{mutableIntStateOf(0)}
   var roadDiagnostics by remember{mutableStateOf(prefs.getBoolean("road_limit_diagnostics",false))}
+  var lastRoadStatus by remember{mutableStateOf<LimitStatus?>(null)}
+  var showRoadCredit by remember{mutableStateOf(true)}
+  LaunchedEffect(Unit){delay(6500);showRoadCredit=false}
   // Session-only opt-in: never enabled automatically after restart.
+  var roadSharedEnabled by remember{mutableStateOf(prefs.getBoolean("road_central_enabled",true))}
+  var roadSharedStats by remember{mutableStateOf(com.archimede.roadshared.SharedRoadStats())}
+  var roadConnectionStatus by remember{mutableStateOf<List<String>>(emptyList())}
+  var roadConnectionBusy by remember{mutableStateOf(false)}
   var roadShadowEnabled by remember{mutableStateOf(false)}
   var roadShadowStats by remember{mutableStateOf(RoadShadowStats())}
   var quickNavigator by remember { mutableStateOf(prefs.getString("quick_navigator","drivehome").orEmpty()) }
   var vehicleInfo by remember { mutableStateOf(false) }
   var consent by remember { mutableIntStateOf(0) }
   var currentFix by remember { mutableStateOf<android.location.Location?>(null) }
-  // Trip counters contain only speed/time aggregates in memory, never coordinates.
-  val tripEngine=remember{TripEngine()}
-  var tripReading by remember{mutableStateOf(tripEngine.reading())}
+  // Only aggregate distance and measured duration are stored locally.
+  val tripReading=tripSession.reading
+  val tripScope=rememberCoroutineScope()
+  var restoreTrip by remember{mutableStateOf<TripReading?>(null)}
+  var tripMessage by remember{mutableStateOf<Int?>(null)}
+  var odoEdit by remember{mutableStateOf(false)}
+  var odoDraft by remember{mutableStateOf("")}
+  val backupTrip=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")){uri->
+   val record=tripSession.exportRecord()
+   if(uri!=null&&record!=null)tripScope.launch{
+    val ok=withContext(Dispatchers.IO){runCatching{
+     require(uri.scheme=="content")
+     requireNotNull(contentResolver.openOutputStream(uri,"wt")).use{it.write(record.toByteArray(Charsets.UTF_8))}
+    }.isSuccess}
+    tripMessage=if(ok)R.string.trip_backup_saved else R.string.trip_storage_error
+   }
+  }
+  val importTrip=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+   if(uri!=null)tripScope.launch{
+    val restored=withContext(Dispatchers.IO){runCatching{
+     require(uri.scheme=="content")
+     requireNotNull(contentResolver.openInputStream(uri)).use{TripSnapshot.read(it)}
+    }.getOrNull()}
+    if(restored!=null)restoreTrip=restored else tripMessage=R.string.trip_import_invalid
+   }
+  }
   var tripSelected by remember{mutableIntStateOf(0)}
   var tripHeaderMode by remember{mutableIntStateOf(prefs.getInt("trip_header_mode",0).coerceIn(0,2))}
+  var rotatingCompass by remember{mutableStateOf(prefs.getBoolean("compass_rotating_dial",false))}
   val setTripMode:(Int)->Unit={tripHeaderMode=it;prefs.edit().putInt("trip_header_mode",it).apply()}
   LaunchedEffect(Unit){if(prefs.contains("weather_opt_in_v1"))prefs.edit().remove("weather_opt_in_v1").apply()}
   val tripFix:(android.location.Location?)->Unit={fix->
-   tripReading=if(fix==null)tripEngine.disconnect()else tripEngine.accept(
+   if(fix==null)tripSession.disconnect()else tripSession.accept(
     TripFix(fix.elapsedRealtimeNanos/1_000_000L,fix.accuracy.toDouble(),
      if(fix.hasSpeed())fix.speed.toDouble()else null,
      if(fix.hasSpeedAccuracy())fix.speedAccuracyMetersPerSecond.toDouble()else null,
@@ -162,9 +201,9 @@ class MainActivity : ComponentActivity() {
   }
   var solarDay by remember { mutableStateOf<SolarDay?>(null) }
   var solarMinute by remember { mutableLongStateOf(Long.MIN_VALUE) }
-  val setGpsEnabled:(Boolean)->Unit={gpsEnabled=it;if(!it){solarDay=null;solarMinute=Long.MIN_VALUE;currentFix=null;tripReading=tripEngine.disconnect()};prefs.edit().putBoolean("gps_enabled",it).apply()}
+  val setGpsEnabled:(Boolean)->Unit={gpsEnabled=it;if(!it){solarDay=null;solarMinute=Long.MIN_VALUE;currentFix=null;tripSession.disconnect()};prefs.edit().putBoolean("gps_enabled",it).apply()}
   val setProvider:(Int)->Unit={ provider ->
-   tripReading=tripEngine.disconnect();assistedGps=provider==1;googleGps=provider==2
+   tripSession.disconnect();assistedGps=provider==1;googleGps=provider==2
    prefs.edit().putBoolean("assisted_gps",assistedGps).putBoolean("google_gps",googleGps).apply()
   }
   val navApps=apps.filter{isNavigator(it.pkg)}.distinctBy{it.pkg}
@@ -180,9 +219,15 @@ class MainActivity : ComponentActivity() {
    val q=DestinationLaunchPolicy.clean(value)
    if(q.isEmpty())launch(app)
    else {
+    val share=DestinationLaunchPolicy.driveNavShare(app.pkg,q)
     val uri=DestinationLaunchPolicy.uri(app.pkg,q)
-    if(uri==null)Toast.makeText(this,R.string.cockpit_destination_unsupported,Toast.LENGTH_LONG).show()
-    else try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(uri)).setPackage(app.pkg));recent=(listOf(q)+recent.filter{it!=q}).take(8)}
+    val intent=if(share!=null){
+     val pin=DriveUpdateInventory.apps.single{it.name=="DriveNav"}.signer
+     if(pin!=null&&hasExactSigner(this,app.pkg,pin))Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,share).setPackage(app.pkg)
+     else null
+    }else uri?.let{Intent(Intent.ACTION_VIEW,Uri.parse(it)).setPackage(app.pkg)}
+    if(intent==null)Toast.makeText(this,R.string.cockpit_destination_unsupported,Toast.LENGTH_LONG).show()
+    else try{startActivity(intent);recent=(listOf(q)+recent.filter{it!=q}).take(8)}
     catch(_:ActivityNotFoundException){Toast.makeText(this,R.string.cockpit_destination_failed,Toast.LENGTH_SHORT).show()}
     catch(_:SecurityException){Toast.makeText(this,R.string.cockpit_destination_failed,Toast.LENGTH_SHORT).show()}
    }
@@ -362,9 +407,11 @@ class MainActivity : ComponentActivity() {
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(dark)listOf(Color.Black,Color(0xFF050507),Color.Black) else listOf(Color(0xFFF1F3F6),Color(0xFFE1E5EA)))).systemBarsPadding().imePadding().padding(horizontal=10.dp)) {
      if(page==0){
       GtBrandStrip(vehicleName,showVehicleName)
+      if(showRoadCredit&&showRoadLimit)Text("© OpenStreetMap contributors · ODbL",style=MaterialTheme.typography.labelMedium,color=muted)
       TripCockpitHeader(tripReading,tripSelected,{tripSelected=it},
-       {tripReading=tripEngine.reset(it)},tripHeaderMode,
-       android.os.SystemClock.elapsedRealtime(),magneticHeading,showHybrid)
+       {if(!tripSession.reset(it))tripMessage=R.string.trip_storage_error},tripHeaderMode,
+       android.os.SystemClock.elapsedRealtime(),magneticHeading,showHybrid,rotatingCompass)
+       if(tripSession.storageError)Text(stringResource(R.string.trip_storage_error),color=accent,style=MaterialTheme.typography.labelSmall)
      }else{
       Row(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(vertical=6.dp),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically){
        Text(stringResource(if(page==1)R.string.apps else R.string.settings),fontSize=25.sp,fontWeight=FontWeight.SemiBold)
@@ -386,7 +433,13 @@ class MainActivity : ComponentActivity() {
         val gaugeHeight=CockpitLayoutPolicy.gaugeHeight(maxHeight.value.toInt(),displayMedia,showFavoriteStrip,homeWidget,wide,fontScale,maxWidth.value).dp
         val rightPanels=displayMedia||showFavoriteStrip
         val searchBody:@Composable ()->Unit={
-         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null;tripReading=tripEngine.disconnect()},onTripFix=tripFix,gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,shadowEnabled=roadShadowEnabled,onShadowComparison={if(roadShadowEnabled)roadShadowStats=roadShadowStats.record(it)})
+         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null;tripSession.disconnect()},onTripFix=tripFix,gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,onLimitStatus={lastRoadStatus=it},shadowEnabled=roadShadowEnabled,onShadowComparison={if(roadShadowEnabled)roadShadowStats=roadShadowStats.record(it)},sharedEnabled=roadSharedEnabled,onSharedSample={a,b,c,d->if(roadSharedEnabled)roadSharedStats=roadSharedStats.add(a,b,c,d)})
+
+          Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=2.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
+           Text(stringResource(R.string.odo_label),fontSize=11.sp,fontWeight=FontWeight.Bold,color=muted)
+           Spacer(Modifier.width(8.dp))
+           Text(tripReading.odoMetres?.let{stringResource(R.string.odo_estimate,(it/1000).toLong())}?:stringResource(R.string.odo_unset),fontSize=15.sp,fontWeight=FontWeight.Bold,maxLines=1)
+          }
          val selected=navApps.firstOrNull{it.pkg==quickNavigator}
          GtNavigateShell{
           Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("navigate_action").clickable(role=Role.Button,onClick={navigate("")}).padding(horizontal=4.dp,vertical=4.dp),
@@ -490,9 +543,20 @@ class MainActivity : ComponentActivity() {
         item { HorizontalDivider() }
         item { SectionTitle(R.string.trip_header_title) }
         item { Text(stringResource(R.string.trip_privacy),color=muted,style=MaterialTheme.typography.bodySmall) }
+
+         item {
+          Text(stringResource(R.string.odo_explanation),color=muted,style=MaterialTheme.typography.bodySmall)
+          OutlinedButton(onClick={odoDraft=tripReading.odoMetres?.let{(it/1000).toLong().toString()}.orEmpty();odoEdit=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(stringResource(R.string.odo_calibrate))}
+         }
+         item {
+          OutlinedButton(enabled=tripSession.exportRecord()!=null,onClick={backupTrip.launch("DriveHome-Trip-backup.txt")},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(stringResource(R.string.trip_backup))}
+          OutlinedButton(onClick={importTrip.launch(arrayOf("text/plain","application/octet-stream"))},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(stringResource(R.string.trip_restore))}
+          tripMessage?.let{Text(stringResource(it),color=muted,style=MaterialTheme.typography.bodySmall)}
+         }
         item { NavigatorChoice(stringResource(R.string.trip_header_both),tripHeaderMode==0){setTripMode(0)} }
         item { NavigatorChoice(stringResource(R.string.trip_header_trip),tripHeaderMode==1){setTripMode(1)} }
         item { NavigatorChoice(stringResource(R.string.trip_header_compass),tripHeaderMode==2){setTripMode(2)} }
+        item { DashboardToggle(R.string.compass_rotating_dial,rotatingCompass){rotatingCompass=it;prefs.edit().putBoolean("compass_rotating_dial",it).apply()} }
         item { HorizontalDivider() }
         item { SectionTitle(R.string.gt_audio_manage) }
         item { Text(stringResource(R.string.audio_source_consent),color=muted,style=MaterialTheme.typography.bodySmall) }
@@ -528,7 +592,8 @@ class MainActivity : ComponentActivity() {
         item { Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.show_speed),modifier=Modifier.weight(1f));Switch(checked=showSpeed,onCheckedChange={showSpeed=it;prefs.edit().putBoolean("home_speed",it).apply()})} }
         item { Text(stringResource(R.string.instrument_disclosure),color=muted,style=MaterialTheme.typography.bodySmall) }
         item { SectionTitle(R.string.road_limit_title) }
-        item { RoadLimitSettings(roadLimitStore,showRoadLimit,{showRoadLimit=it;prefs.edit().putBoolean("road_limit_enabled",it).apply()},{roadLimitRevision++},roadDiagnostics,{roadDiagnostics=it;prefs.edit().putBoolean("road_limit_diagnostics",it).apply()}) }
+        item { RoadLimitSettings(roadLimitStore,showRoadLimit,{showRoadLimit=it;prefs.edit().putBoolean("road_limit_enabled",it).apply()},{roadLimitRevision++},roadDiagnostics,{roadDiagnostics=it;if(!it)lastRoadStatus=null;prefs.edit().putBoolean("road_limit_diagnostics",it).apply()}) }
+        if(roadDiagnostics)item{val label=lastRoadStatus?.let{stringResource(it.label())}?:"non disponibile";Text("Ultima diagnostica cockpit: "+label,style=MaterialTheme.typography.bodySmall,color=muted)}
         item {
          Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
           Text(stringResource(R.string.road_shadow_enable),Modifier.weight(1f))
@@ -539,6 +604,19 @@ class MainActivity : ComponentActivity() {
           Text(stringResource(R.string.road_shadow_samples,roadShadowStats.samples,roadShadowStats.agree,roadShadowStats.differ),style=MaterialTheme.typography.bodySmall)
           Text(stringResource(R.string.road_shadow_availability,roadShadowStats.roadOnly,roadShadowStats.legacyOnly,roadShadowStats.neither,roadShadowStats.errors),style=MaterialTheme.typography.bodySmall)
          }
+        }
+        item {
+         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Limiti centralizzati DriveRoad",Modifier.weight(1f));Switch(roadSharedEnabled,{roadSharedEnabled=it;prefs.edit().putBoolean("road_central_enabled",it).apply();roadSharedStats=com.archimede.roadshared.SharedRoadStats()})}
+          Text("Fonte unica: archivio attivo e servizio limiti in DriveRoad. Se disattivi questa opzione torni agli archivi locali; con dati incerti non viene mostrato un limite.",color=muted,style=MaterialTheme.typography.bodySmall)
+         if(roadSharedEnabled){
+          Text(roadSharedStats.summary(),style=MaterialTheme.typography.bodySmall)
+          Text("Contatori di trasporto; nessun confronto RD5 locale in modalità centralizzata.",color=muted,style=MaterialTheme.typography.bodySmall)
+         }
+          OutlinedButton(enabled=!roadConnectionBusy,onClick={tripScope.launch{
+           roadConnectionBusy=true
+           try{roadConnectionStatus=com.archimede.roadshared.RoadConnectionDiagnostics.run(this@MainActivity,points=false)}finally{roadConnectionBusy=false}
+          }},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){Text(if(roadConnectionBusy)"Verifica in corso…" else "Verifica comunicazione DriveRoad")}
+          roadConnectionStatus.forEach{Text(it,style=MaterialTheme.typography.bodyMedium)}
         }
         item { SectionTitle(R.string.hidden_apps) }
         val hiddenApps=apps.filter{it.id in hidden}
@@ -557,6 +635,22 @@ class MainActivity : ComponentActivity() {
         item { DashboardToggle(R.string.cockpit_gps_setting,gpsEnabled){if(it)enableGps()else setGpsEnabled(false)} }
         item { SectionTitle(R.string.launcher_legacy_title) }
         item { Text(stringResource(R.string.launcher_legacy_note),color=muted,style=MaterialTheme.typography.bodySmall) }
+        item {
+         Text("Aggiornamenti",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
+         Text("Apri le pagine ufficiali nel browser per controllare e scaricare i pacchetti. Connessione necessaria; può essere richiesto l'accesso a GitHub. Nessun download automatico da DriveHome.",color=muted,style=MaterialTheme.typography.bodySmall)
+        }
+        items(DriveUpdateInventory.apps,key={"update-"+it.name}){entry->
+         val installed=remember(updateInventoryRevision,entry){DriveUpdateInventory.installedVersion(packageManager,entry)}
+          val verified=remember(updateInventoryRevision,entry,installed){entry.signer?.let{pin->entry.packageName?.let{hasExactSigner(this@MainActivity,it,pin)}}==true}
+         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+          Column(Modifier.weight(1f)){
+           Text(entry.name,style=MaterialTheme.typography.titleMedium)
+           Text(installed?.let{"Installata: "+it+(if(verified)" · Firma verificata" else if(entry.signer==null)" · Pin non disponibile" else " · Firma non verificata")}?:"Non rilevata",style=MaterialTheme.typography.bodySmall,color=if(installed!=null&&!verified)MaterialTheme.colorScheme.error else muted)
+          }
+          TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse(entry.releaseUrl)))}){Text("Release")}
+         }
+        }
+        item { OutlinedButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/Archimede-Automotive/DriveHome/blob/main/docs/fonti-cartografiche-offline.md")))},modifier=Modifier.fillMaxWidth()){Text("Mappe offline · Guida aggiornamenti")} }
         item { SectionTitle(R.string.system) }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_HOME_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.default_home))} }
         item { OutlinedButton(onClick={open(Intent(Settings.ACTION_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.android_settings))} }
@@ -566,6 +660,23 @@ class MainActivity : ComponentActivity() {
      }
      }
      CockpitDock(page,{page=it},if(homeActions&&audioOptions>0)quickMusic else null,if(homeActions)quickPhone else null,musicLabel=audioDockLabel)
+
+      if(odoEdit)AlertDialog(onDismissRequest={odoEdit=false},title={Text(stringResource(R.string.odo_calibrate))},
+       text={Column{
+        Text(stringResource(R.string.odo_explanation))
+        OutlinedTextField(odoDraft,{odoDraft=it.filter{ch->ch in '0'..'9'}.take(7)},singleLine=true,label={Text(stringResource(R.string.odo_label))},keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Number))
+       }},
+       confirmButton={TextButton(enabled=odoDraft.toLongOrNull()?.let{it in 0L..2_000_000L}==true,onClick={
+        if(!tripSession.calibrate(odoDraft.toLong()))tripMessage=R.string.trip_storage_error
+        odoEdit=false
+       }){Text(stringResource(R.string.done))}},
+       dismissButton={TextButton(onClick={odoEdit=false}){Text(stringResource(android.R.string.cancel))}})
+      restoreTrip?.let{restored->
+       AlertDialog(onDismissRequest={restoreTrip=null},title={Text(stringResource(R.string.trip_restore))},
+        text={Text(stringResource(R.string.trip_restore_confirm))},
+        confirmButton={TextButton(onClick={tripMessage=if(tripSession.restore(restored))R.string.trip_backup_restored else R.string.trip_storage_error;restoreTrip=null}){Text(stringResource(R.string.trip_restore))}},
+        dismissButton={TextButton(onClick={restoreTrip=null}){Text(stringResource(android.R.string.cancel))}})
+      }
     }
    }
   }
@@ -680,7 +791,8 @@ class MainActivity : ComponentActivity() {
   val peer=AudioPeer.entries.firstOrNull{it.pkg==radio.pkg}
   FiestaPanel(Modifier.testTag("media_panel"),corner=12.dp,emphasized=true) {
    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=6.dp)){
-    val inline=maxWidth>=280.dp&&LocalDensity.current.fontScale<=1.15f
+    val showStop=state.verified&&state.connected&&state.canStop
+    val inline=maxWidth>=(if(showStop) 340.dp else 280.dp)&&LocalDensity.current.fontScale<=1.15f
     val ready=state.verified&&state.connected
     val status=when{
      peer==null&&!ready->stringResource(R.string.gt_audio_external)
@@ -706,6 +818,7 @@ class MainActivity : ComponentActivity() {
      val playLabel=stringResource(if(state.playing) R.string.pause else R.string.play)
      CockpitPlayButton(state.playing,if(state.playing)state.canPause else state.canPlay,playLabel){session?.toggle()}
      MediaButton("⏭",R.string.next,state.canNext){session?.next()}
+     if(showStop)MediaButton("■",R.string.stop,true){session?.stop()}
     }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
      if(ready&&inline)Row(Modifier.fillMaxWidth().heightIn(min=58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){

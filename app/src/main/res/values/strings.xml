@@ -192,7 +192,7 @@
  <string name="trip_header_both">Trip and compass</string>
  <string name="trip_header_trip">Trip only</string>
  <string name="trip_header_compass">Compass only</string>
- <string name="trip_privacy">Offline GPS estimates while Home is visible. Trip totals are held only in memory; no route history. Touch the trip to switch A/B; hold the totals to reset. Time includes valid sampled intervals only.</string>
+ <string name="trip_privacy">Offline GPS estimates while Home is visible. Trip distance and measured duration are saved locally, with periodic checkpoints; no route history. Touch the trip to switch A/B; hold the totals to reset. Time includes valid sampled intervals only.</string>
  <string name="trip_a">Trip A</string>
  <string name="trip_b">Trip B</string>
  <string name="trip_distance">%1$.1f km</string>
@@ -226,4 +226,18 @@
  <string name="gt_suggested_shortcuts">Show suggested app shortcuts</string>
  <string name="gt_dismiss_suggestion">Hide suggestion</string>
  <string name="gt_more_apps">More</string>
+ <string name="compass_rotating_dial">Rotating compass dial (heading up)</string>
+
+ <string name="odo_label">ODO</string>
+ <string name="odo_estimate">≈ %1$,d km</string>
+ <string name="odo_unset">— km</string>
+ <string name="odo_calibrate">Set odometer from dashboard</string>
+ <string name="odo_explanation">Enter the vehicle dashboard total while parked. GPS adds measured distance only while Home has valid fixes; this is not the ECU odometer. Recalibrate when necessary.</string>
+ <string name="trip_storage_error">Trip storage unavailable. Export or restore a valid backup; do not clear app data.</string>
+ <string name="trip_backup">Export Trip and ODO backup</string>
+ <string name="trip_restore">Restore Trip and ODO backup</string>
+ <string name="trip_backup_saved">Backup saved</string>
+ <string name="trip_backup_restored">Backup restored</string>
+ <string name="trip_import_invalid">Invalid backup; current counters preserved</string>
+ <string name="trip_restore_confirm">Replace both current trip counters and the estimated odometer with the imported record?</string>
 </resources>

@@ -12,15 +12,19 @@ internal data class TripTotals(val metres:Double=0.0,val measuredMs:Long=0L){
  val meanKmh:Double? get()=if(measuredMs>0)metres*3600.0/measuredMs else null
 }
 internal data class TripHeading(val degrees:Double,val elapsedMs:Long)
-internal data class TripReading(val a:TripTotals=TripTotals(),val b:TripTotals=TripTotals(),val heading:TripHeading?=null){
+internal data class TripReading(val a:TripTotals=TripTotals(),val b:TripTotals=TripTotals(),val heading:TripHeading?=null,val odoMetres:Double?=null){
  fun headingAt(now:Long)=heading?.takeIf{now-it.elapsedMs in 0L..TripEngine.MAX_GAP_MS}
 }
-internal class TripEngine{
+internal class TripEngine(initial:TripReading=TripReading()){
  companion object { const val MAX_GAP_MS=3500L }
  private data class Motion(val elapsedMs:Long,val speed:Double)
  private var previous:Motion?=null
- private var state=TripReading()
+ private var state=initial.copy(heading=null)
  fun reading()=state
+ fun calibrateOdometer(km:Long):TripReading{
+  require(km in 0L..2_000_000L)
+  previous=null;state=state.copy(odoMetres=km*1000.0,heading=null);return state
+ }
  /** Keep totals, never bridge a lifecycle, invalid-fix or provider gap. */
  fun disconnect():TripReading{previous=null;state=state.copy(heading=null);return state}
  fun reset(which:Int):TripReading{
@@ -48,7 +52,7 @@ internal class TripEngine{
    if(dt in 1L..MAX_GAP_MS){
     val distance=(last.speed+moving)*0.5*dt/1000.0
     fun add(t:TripTotals)=TripTotals(t.metres+distance,t.measuredMs+dt)
-    state=state.copy(a=add(state.a),b=add(state.b))
+    state=state.copy(a=add(state.a),b=add(state.b),odoMetres=state.odoMetres?.let{it+distance})
    }
   }
   return state

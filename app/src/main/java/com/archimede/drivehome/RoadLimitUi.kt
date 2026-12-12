@@ -54,6 +54,12 @@ import java.time.ZoneOffset
   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.road_limit_enable),Modifier.weight(1f));Switch(enabled,onEnabled)}
   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.road_limit_diagnostics),Modifier.weight(1f));Switch(diagnostics,onDiagnostics)}
   Text(stringResource(R.string.road_limit_explanation),style=MaterialTheme.typography.bodySmall)
+  OutlinedButton(onClick={
+   try{
+    context.startActivity(Intent(Intent.ACTION_MAIN).setClassName("com.archimede.driveroad","com.archimede.driveroad.manager.ManagerActivity").addCategory(Intent.CATEGORY_LAUNCHER))
+   }catch(_:Exception){Toast.makeText(context,"DriveRoad non disponibile",Toast.LENGTH_SHORT).show()}
+  },enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Apri DriveRoad")}
+  Text("Archivio personale · usa solo da fermo. Nessuna modifica automatica ai limiti.",style=MaterialTheme.typography.bodySmall)
   Text(stringResource(R.string.road_limit_inventory,data.size,data.sumOf{it.bytes}/1_000_000),style=MaterialTheme.typography.titleSmall)
   for(region in RoadLimitStore.REGIONS){
    val entry=data.firstOrNull{it.region==region}
@@ -70,8 +76,8 @@ import java.time.ZoneOffset
   if(busy){LinearProgressIndicator(Modifier.fillMaxWidth());Text(stringResource(R.string.road_limit_importing))}
   if(failed)Text(stringResource(R.string.road_limit_import_failed),color=MaterialTheme.colorScheme.error)
   OutlinedButton(onClick={pick.launch(arrayOf("*/*"))},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.road_limit_import))}
-  TextButton(onClick={try{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/archimede-projects/DriveHome/releases")))}catch(_:Exception){Toast.makeText(context,R.string.not_installed,Toast.LENGTH_SHORT).show()}},enabled=!busy){Text(stringResource(R.string.road_limit_download))}
-  TextButton(onClick={try{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/archimede-projects/DriveHome/blob/main/docs/fonti-cartografiche-offline.md")))}catch(_:Exception){Toast.makeText(context,R.string.not_installed,Toast.LENGTH_SHORT).show()}},enabled=!busy){Text(stringResource(R.string.road_limit_guide))}
+  TextButton(onClick={try{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/Archimede-Automotive/DriveHome/releases")))}catch(_:Exception){Toast.makeText(context,R.string.not_installed,Toast.LENGTH_SHORT).show()}},enabled=!busy){Text(stringResource(R.string.road_limit_download))}
+  TextButton(onClick={try{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/Archimede-Automotive/DriveHome/blob/main/docs/fonti-cartografiche-offline.md")))}catch(_:Exception){Toast.makeText(context,R.string.not_installed,Toast.LENGTH_SHORT).show()}},enabled=!busy){Text(stringResource(R.string.road_limit_guide))}
   TextButton(onClick={try{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://www.openstreetmap.org/copyright")))}catch(_:Exception){Toast.makeText(context,R.string.not_installed,Toast.LENGTH_SHORT).show()}}){Text("© OpenStreetMap contributors · ODbL")}
  }
  removal?.let{entry->

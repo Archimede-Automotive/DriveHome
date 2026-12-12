@@ -61,6 +61,7 @@ internal class DriveWaveSession(
       future?.let{MediaController.releaseFuture(it)}
       future=null
       state=RadioState(verified=trusted())
+      lastArtwork=null;lastBitmap=null
       retryConnection()
      }
     }
@@ -102,18 +103,19 @@ internal class DriveWaveSession(
   val metadata=if(c.isCommandAvailable(Player.COMMAND_GET_METADATA))c.mediaMetadata else androidx.media3.common.MediaMetadata.EMPTY
   val bytes=metadata.artworkData
   if(!java.util.Arrays.equals(lastArtwork,bytes)) {
-   lastArtwork=bytes
+   lastArtwork=bytes?.takeIf{it.size<=2_000_000}
    lastBitmap=if(bytes!=null && bytes.size<=2_000_000) runCatching {
     val opts=BitmapFactory.Options().apply{inJustDecodeBounds=true}
     BitmapFactory.decodeByteArray(bytes,0,bytes.size,opts)
+    require(opts.outWidth in 1..8192 && opts.outHeight in 1..8192)
     var sample=1
     while(maxOf(opts.outWidth,opts.outHeight)/sample>256) sample*=2
     BitmapFactory.decodeByteArray(bytes,0,bytes.size,BitmapFactory.Options().apply{inSampleSize=sample})
    }.getOrNull() else null
   }
   val item=if(c.isCommandAvailable(Player.COMMAND_GET_CURRENT_MEDIA_ITEM))c.currentMediaItem else null
-  val title=(metadata.title ?: metadata.displayTitle ?: item?.mediaMetadata?.title ?: item?.mediaMetadata?.displayTitle)?.toString()?.takeIf{it.isNotBlank()}
-  val subtitle=(metadata.artist ?: metadata.subtitle)?.toString()?.takeIf{it.isNotBlank() && it!=title}
+  val title=(metadata.title ?: metadata.displayTitle ?: item?.mediaMetadata?.title ?: item?.mediaMetadata?.displayTitle)?.toString()?.filterNot{it.isISOControl()}?.take(160)?.takeIf{it.isNotBlank()}
+  val subtitle=(metadata.artist ?: metadata.subtitle)?.toString()?.filterNot{it.isISOControl()}?.take(160)?.takeIf{it.isNotBlank() && it!=title}
   val hasItem=item!=null
   val playPause=c.isCommandAvailable(Player.COMMAND_PLAY_PAUSE) && (hasItem||(external&&(title!=null||c.isPlaying)))
   val previous=c.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)&&(if(external) !c.isCommandAvailable(Player.COMMAND_GET_TIMELINE)||c.hasPreviousMediaItem() else c.hasPreviousMediaItem())

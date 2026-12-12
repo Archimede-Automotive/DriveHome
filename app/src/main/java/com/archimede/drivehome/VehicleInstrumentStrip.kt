@@ -81,18 +81,19 @@ import kotlinx.coroutines.delay
 }
 
 /** Shared expiry and quality policy for both compact overlay and Home instrument. */
-@Composable internal fun rememberGpsSpeed(fix:Location?,enabled:Boolean):Int? {
- var expired by remember(fix,enabled){mutableStateOf(false)}
- LaunchedEffect(fix,enabled) {
-  if(fix!=null && enabled){
+@Composable internal fun rememberGpsSpeed(fix:Location?,enabled:Boolean,cached:Boolean=false):Int? {
+ var expired by remember(fix,enabled,cached){mutableStateOf(false)}
+ LaunchedEffect(fix,enabled,cached) {
+  if(fix!=null && enabled && !cached && !fix.isFromMockProvider){
    val age=(SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L
    delay((InstrumentPolicy.SPEED_MAX_AGE_MS-age).coerceIn(0L,InstrumentPolicy.SPEED_MAX_AGE_MS))
    expired=true
   }
  }
- return if(!expired && enabled && fix!=null && fix.hasSpeed())
-  InstrumentPolicy.speedKmh(fix.speed,(SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,if(fix.hasSpeedAccuracy())fix.speedAccuracyMetersPerSecond else null)
- else null
+ return if(!expired && enabled && fix!=null && fix.hasSpeed()){
+  val ageNanos=SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos
+  if(fix.elapsedRealtimeNanos<=0L||ageNanos<0L)null else InstrumentPolicy.speedKmh(fix.speed,ageNanos/1_000_000L,if(fix.hasSpeedAccuracy())fix.speedAccuracyMetersPerSecond else null,cached,fix.isFromMockProvider)
+ }else null
 
 }
 @Composable internal fun CompactGpsSpeed(fix:Location?,gpsEnabled:Boolean,modifier:Modifier=Modifier) {
