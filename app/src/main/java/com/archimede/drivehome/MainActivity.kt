@@ -274,7 +274,18 @@ class MainActivity : ComponentActivity() {
   val audioOptions=sourceApps.size
   val quickMusic:()->Unit={if(audioOptions>1)audioChooser=true else activeApp?.let(openSource);Unit}
   val displayMedia=homeMedia&&activeApp!=null
-  val audioDockLabel=when{audioOptions>1->R.string.gt_audio_label;activeApp?.pkg==fmApp?.pkg&&fmApp!=null->R.string.fm_radio;activeApp?.pkg==AudioPeer.WAVE.pkg->R.string.quick_music;else->R.string.gt_audio_label}
+  var audioManage by remember { mutableStateOf(false) }
+  var audioApps by remember { mutableStateOf(false) }
+  var audioBluetooth by remember { mutableStateOf(false) }
+  var audioLocal by remember { mutableStateOf<Int?>(null) }
+  val waveApp=integratedApps.firstOrNull{it.pkg==AudioPeer.WAVE.pkg}
+  val linkApp=apps.firstOrNull{it.pkg=="com.archimede.drivelink"}
+  val waveInstalled=apps.any{it.pkg==AudioPeer.WAVE.pkg}
+  val externalAudioApps=publicApps.filter{it.pkg!=fmApp?.pkg}
+  val otherAudible=sourceApps.filter{it.pkg!=activeId&&sessions[it.pkg]?.state?.let{state->state.verified&&state.connected&&state.audible}==true}
+  val openAudio:()->Unit={audioChooser=false;page=3}
+  // Selection never sends a transport command or launches another activity.
+  val selectAudioApp:(LaunchApp)->Unit={app->selectSource(app.pkg)}
 
   val quickPhone:()->Unit={open(Intent(Intent.ACTION_DIAL))}
   val quickVehicle:()->Unit={vehicleInfo=true}
@@ -323,7 +334,7 @@ class MainActivity : ComponentActivity() {
    if(audioChooser&&audioOptions>1)AlertDialog(onDismissRequest={audioChooser=false},title={Text(stringResource(R.string.gt_audio_sources))},text={
     LazyColumn(Modifier.heightIn(max=320.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
      items(sourceApps,key={it.pkg}){app->
-      Row(Modifier.fillMaxWidth().heightIn(min=56.dp).clickable{audioChooser=false;openSource(app)}.padding(4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+      Row(Modifier.fillMaxWidth().heightIn(min=56.dp).clickable{audioChooser=false;selectAudioApp(app)}.padding(4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
        AppIcon(app,Modifier.size(36.dp))
        Column(Modifier.weight(1f)){Text(app.label);Text(stringResource(if(sessions[app.pkg]?.state?.connected==true)R.string.audio_session_connected else R.string.gt_audio_external),style=MaterialTheme.typography.labelSmall)}
        if(app.pkg==activeId)Text("✓",color=MaterialTheme.colorScheme.primary)
@@ -332,6 +343,32 @@ class MainActivity : ComponentActivity() {
     }
    },confirmButton={TextButton(onClick={audioChooser=false}){Text(stringResource(R.string.gt_done))}},dismissButton={TextButton(onClick={audioChooser=false;page=2}){Text(stringResource(R.string.gt_audio_manage))}})
    LaunchedEffect(audioOptions){if(audioOptions<=1)audioChooser=false}
+   if(audioManage)AlertDialog(onDismissRequest={audioManage=false},title={Text(stringResource(R.string.audio_manage_title))},text={
+    Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+     Text(stringResource(R.string.audio_manage_note),style=MaterialTheme.typography.bodySmall)
+     OutlinedButton(onClick={audioManage=false;fmPicker=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(fmApp?.label?:stringResource(R.string.fm_choose))}
+     OutlinedButton(onClick={audioManage=false;publicPicker=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(stringResource(R.string.audio_add_source))}
+     if(fmId.isNotBlank())TextButton(onClick={setFm("");audioManage=false}){Text(stringResource(R.string.fm_remove))}
+    }
+   },confirmButton={TextButton(onClick={audioManage=false}){Text(stringResource(R.string.gt_done))}})
+   if(audioApps)AlertDialog(onDismissRequest={audioApps=false},title={Text(stringResource(R.string.audio_external_apps))},text={
+    LazyColumn(Modifier.heightIn(max=340.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+     if(externalAudioApps.isEmpty())item{Text(stringResource(R.string.gt_audio_empty))}
+     items(externalAudioApps,key={it.pkg}){app->
+      Row(Modifier.fillMaxWidth().heightIn(min=56.dp),verticalAlignment=Alignment.CenterVertically){
+       Row(Modifier.weight(1f).clickable{selectAudioApp(app);audioApps=false}.padding(4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        AppIcon(app,Modifier.size(36.dp))
+        Column(Modifier.weight(1f)){Text(app.label);Text(stringResource(if(sessions[app.pkg]?.state?.connected==true)R.string.audio_session_connected else R.string.gt_audio_external),style=MaterialTheme.typography.labelSmall)}
+       }
+       TextButton(onClick={audioApps=false;openSource(app)}){Text(stringResource(R.string.open_external_app))}
+      }
+     }
+    }
+   },confirmButton={TextButton(onClick={audioApps=false;publicPicker=true}){Text(stringResource(R.string.audio_add_source))}},dismissButton={TextButton(onClick={audioApps=false}){Text(stringResource(R.string.gt_done))}})
+   if(audioBluetooth)AlertDialog(onDismissRequest={audioBluetooth=false},title={Text(stringResource(R.string.audio_bluetooth))},text={Text(stringResource(if(linkApp!=null)R.string.audio_bluetooth_note else R.string.audio_bluetooth_missing))},
+    confirmButton={TextButton(onClick={audioBluetooth=false;linkApp?.let{launch(it)}}){Text(stringResource(if(linkApp!=null)R.string.audio_open_link else R.string.gt_done))}},
+    dismissButton={if(linkApp!=null)TextButton(onClick={audioBluetooth=false}){Text(stringResource(android.R.string.cancel))}})
+   audioLocal?.let{label->AlertDialog(onDismissRequest={audioLocal=null},title={Text(stringResource(label))},text={Text(stringResource(R.string.audio_local_note))},confirmButton={TextButton(onClick={audioLocal=null;publicPicker=true}){Text(stringResource(R.string.audio_add_source))}},dismissButton={TextButton(onClick={audioLocal=null}){Text(stringResource(R.string.gt_done))}})}
    if(publicPicker)AlertDialog(onDismissRequest={publicPicker=false},title={Text(stringResource(R.string.audio_add_source))},text={
     var query by remember{mutableStateOf("")}
     Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -412,7 +449,7 @@ class MainActivity : ComponentActivity() {
        {if(!tripSession.reset(it))tripMessage=R.string.trip_storage_error},tripHeaderMode,
        android.os.SystemClock.elapsedRealtime(),magneticHeading,showHybrid,rotatingCompass)
        if(tripSession.storageError)Text(stringResource(R.string.trip_storage_error),color=accent,style=MaterialTheme.typography.labelSmall)
-     }else{
+     }else if(page!=3){
       Row(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(vertical=6.dp),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically){
        Text(stringResource(if(page==1)R.string.apps else R.string.settings),fontSize=25.sp,fontWeight=FontWeight.SemiBold)
       }
@@ -502,6 +539,16 @@ class MainActivity : ComponentActivity() {
          }
         }
        }
+       3 -> AudioCenter(
+        activeApp=activeApp,session=activeApp?.let{sessions[it.pkg]},otherAudible=otherAudible.map{it.label},
+        waveApp=waveApp,waveInstalled=waveInstalled,waveState=radioSession.state,
+        fmApp=fmApp,fmConfigured=fmId.isNotBlank(),fmState=fmApp?.let{sessions[it.pkg]?.state},
+        linkInstalled=linkApp!=null,externalApps=externalAudioApps,activeId=activeId,
+        onWave={waveApp?.let(selectAudioApp)},onFm={if(fmApp!=null)selectAudioApp(fmApp) else fmPicker=true},
+        onBluetooth={audioBluetooth=true},onUsb={audioLocal=R.string.audio_usb},onInternal={audioLocal=R.string.audio_internal},
+        onExternal={audioApps=true},onManage={audioManage=true},onOpen={activeApp?.let{launch(it)}},
+        appIcon={app,modifier->AppIcon(app,modifier)}
+       )
        2 -> LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(top=8.dp,bottom=12.dp)) {
         item { Text(stringResource(R.string.theme),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,modifier=Modifier.padding(vertical=8.dp)) }
         items(ThemeMode.entries.toList()) { option ->
@@ -659,7 +706,7 @@ class MainActivity : ComponentActivity() {
       }
      }
      }
-     CockpitDock(page,{page=it},if(homeActions&&audioOptions>0)quickMusic else null,if(homeActions)quickPhone else null,musicLabel=audioDockLabel)
+     CockpitDock(page,{page=it},if(homeActions)openAudio else null,if(homeActions)quickPhone else null,musicLabel=R.string.gt_audio_label)
 
       if(odoEdit)AlertDialog(onDismissRequest={odoEdit=false},title={Text(stringResource(R.string.odo_calibrate))},
        text={Column{
