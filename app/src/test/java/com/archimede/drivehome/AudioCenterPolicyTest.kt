@@ -13,6 +13,10 @@ class AudioCenterPolicyTest {
   assertEquals(1,AudioCenterPolicy.sourceColumns(280f,1f))
   assertEquals(1,AudioCenterPolicy.sourceColumns(360f,1.5f))
  }
+ @Test fun tilesReserveEqualLineSlotsAtEveryViewport(){
+  for(scale in listOf(0.85f,1f,1.15f,1.3f))assertEquals(2,AudioCenterPolicy.sourceTileLines(scale))
+  for(scale in listOf(1.31f,1.5f,2f))assertEquals(3,AudioCenterPolicy.sourceTileLines(scale))
+ }
  @Test fun neverInventAvailability(){
   assertEquals(AudioAvailability.NOT_CONFIGURED,AudioCenterPolicy.availability(false,false,false,false,false))
   assertEquals(AudioAvailability.MISSING,AudioCenterPolicy.availability(false,true,false,false,true))

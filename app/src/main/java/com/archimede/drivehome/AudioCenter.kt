@@ -28,12 +28,12 @@ import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.*
 
 @Composable private fun AudioAvailability.label():String=stringResource(when(this){
- AudioAvailability.CONNECTED->R.string.audio_session_connected
- AudioAvailability.WAITING->R.string.gt_audio_connect
+ AudioAvailability.CONNECTED->R.string.audio_tile_connected
+ AudioAvailability.WAITING->R.string.audio_tile_waiting
  AudioAvailability.OPEN_ONLY->R.string.audio_source_open_only
  AudioAvailability.NOT_CONFIGURED->R.string.audio_not_configured
  AudioAvailability.MISSING->R.string.audio_app_missing
- AudioAvailability.UNVERIFIED->R.string.gt_audio_unverified
+ AudioAvailability.UNVERIFIED->R.string.audio_tile_unverified
  AudioAvailability.NOT_INTEGRATED->R.string.audio_not_integrated
  AudioAvailability.VERIFY_HARDWARE->R.string.audio_verify_hardware
 })
@@ -110,31 +110,36 @@ import kotlin.math.*
     Column(Modifier.fillMaxWidth().padding(8.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
      // Two columns in normal portrait; large fonts and narrow screens may stack.
      BoxWithConstraints(Modifier.fillMaxWidth()){
-      val columns=AudioCenterPolicy.sourceColumns(maxWidth.value,LocalDensity.current.fontScale)
+      val density=LocalDensity.current
+      val columns=AudioCenterPolicy.sourceColumns(maxWidth.value,density.fontScale)
+      val lines=AudioCenterPolicy.sourceTileLines(density.fontScale)
+      // One common height for the entire grid, not a per-row intrinsic height.
+      val tileHeight=maxOf(74.dp,with(density){(16.sp.toDp()+14.sp.toDp())*lines.toFloat()+20.dp})
       Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
        val tiles=listOf(
         AudioTileData(R.drawable.ic_audio_internet,R.string.audio_internet,waveStatus.label(),waveApp!=null&&activeId==waveApp.pkg,waveApp!=null,onWave),
         AudioTileData(R.drawable.ic_audio_fm,R.string.fm_radio,fmStatus.label(),fmApp!=null&&activeId==fmApp.pkg,true,onFm),
-        AudioTileData(R.drawable.ic_audio_bluetooth,R.string.audio_bluetooth,stringResource(if(linkInstalled)R.string.audio_link_check else R.string.audio_app_missing),false,true,onBluetooth),
+        AudioTileData(R.drawable.ic_audio_bluetooth,R.string.audio_bluetooth,stringResource(if(linkInstalled)R.string.audio_tile_link else R.string.audio_app_missing),false,true,onBluetooth),
         AudioTileData(R.drawable.ic_audio_usb,R.string.audio_usb,AudioAvailability.NOT_INTEGRATED.label(),false,true,onUsb),
         AudioTileData(R.drawable.ic_audio_storage,R.string.audio_internal,AudioAvailability.NOT_INTEGRATED.label(),false,true,onInternal),
         AudioTileData(R.drawable.ic_quick_music,R.string.audio_external_apps,if(externalApps.isEmpty())AudioAvailability.NOT_CONFIGURED.label() else stringResource(R.string.audio_count,externalApps.size),externalApps.any{it.pkg==activeId},true,onExternal)
        )
        for(group in tiles.chunked(columns)){
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+        Row(Modifier.fillMaxWidth().height(tileHeight),horizontalArrangement=Arrangement.spacedBy(7.dp)){
          group.forEach{AudioSourceTile(it,Modifier.weight(1f).fillMaxHeight())}
         }
        }
       }
      }
-     Box(Modifier.fillMaxWidth().audioMetal(false).clickable(role=Role.Button,onClick=onManage).heightIn(min=54.dp).padding(10.dp),contentAlignment=Alignment.Center){
-      Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
-       Icon(painterResource(R.drawable.ic_audio_manage),null,Modifier.size(28.dp))
-       Text(stringResource(R.string.audio_manage_title),fontWeight=FontWeight.Bold,fontStyle=FontStyle.Italic,fontSize=17.sp,modifier=Modifier.weight(1f))
-       Text("›",fontSize=25.sp)
-      }
-     }
     }
+   }
+  }
+  // Independent of the scroll viewport: always above the original dock.
+  Box(Modifier.fillMaxWidth().padding(bottom=6.dp).testTag("audio_manage").audioMetal(false).clickable(role=Role.Button,onClick=onManage).heightIn(min=54.dp).padding(10.dp),contentAlignment=Alignment.Center){
+   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+    Icon(painterResource(R.drawable.ic_audio_manage),null,Modifier.size(28.dp))
+    Text(stringResource(R.string.audio_manage_title),fontWeight=FontWeight.Bold,fontStyle=FontStyle.Italic,fontSize=17.sp,modifier=Modifier.weight(1f),maxLines=2,overflow=TextOverflow.Ellipsis)
+    Text("›",fontSize=25.sp)
    }
   }
  }
@@ -142,13 +147,14 @@ import kotlin.math.*
 private data class AudioTileData(val icon:Int,val title:Int,val status:String,val selected:Boolean,val enabled:Boolean,val action:()->Unit)
 @Composable private fun AudioSourceTile(data:AudioTileData,modifier:Modifier){
  val scheme=MaterialTheme.colorScheme
+ val lines=AudioCenterPolicy.sourceTileLines(LocalDensity.current.fontScale)
  Row(modifier.audioMetal(data.selected).clickable(enabled=data.enabled,role=Role.Button,onClick=data.action).semantics{selected=data.selected}.heightIn(min=74.dp).padding(horizontal=7.dp,vertical=7.dp),
   verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
   Icon(painterResource(data.icon),null,Modifier.size(30.dp),tint=if(data.selected)scheme.primary else scheme.onSurface)
   Box(Modifier.width(1.dp).height(44.dp).background(scheme.outline.copy(alpha=.65f)))
   Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
-   Text(stringResource(data.title),fontWeight=FontWeight.Black,fontStyle=FontStyle.Italic,fontSize=14.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
-   Text(data.status,fontSize=12.sp,color=scheme.onSurfaceVariant,maxLines=3,overflow=TextOverflow.Ellipsis)
+   Text(stringResource(data.title),fontWeight=FontWeight.Black,fontStyle=FontStyle.Italic,fontSize=14.sp,lineHeight=16.sp,minLines=lines,maxLines=lines,overflow=TextOverflow.Ellipsis)
+   Text(data.status,fontSize=12.sp,lineHeight=14.sp,color=scheme.onSurfaceVariant,minLines=lines,maxLines=lines,overflow=TextOverflow.Ellipsis)
   }
  }
 }

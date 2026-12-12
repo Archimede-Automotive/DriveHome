@@ -270,4 +270,8 @@
     <string name="audio_source_open_only">Solo apertura app</string>
     <string name="audio_app_missing">App non disponibile</string>
     <string name="audio_activity">Attività riproduzione</string>
+    <string name="audio_tile_connected">Collegata</string>
+    <string name="audio_tile_waiting">Apri app</string>
+    <string name="audio_tile_unverified">Non verificata</string>
+    <string name="audio_tile_link">Da verificare</string>
 </resources>

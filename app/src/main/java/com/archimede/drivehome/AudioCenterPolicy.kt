@@ -14,6 +14,8 @@ internal object AudioCenterPolicy {
  // Four 48dp transport targets, 1.7 target-width open action, and four 5dp gaps.
  fun inlineControls(widthDp:Float,fontScale:Float)=widthDp.isFinite()&&fontScale.isFinite()&&fontScale in 0.5f..1.15f&&widthDp>=300f
  fun sourceColumns(widthDp:Float,fontScale:Float)=if(widthDp.isFinite()&&fontScale.isFinite()&&widthDp>=300f&&fontScale in 0.5f..1.3f)2 else 1
+ // Identical title/status slots in all six tiles; larger fonts get more room.
+ fun sourceTileLines(fontScale:Float)=if(fontScale>1.3f)3 else 2
  fun ready(state:RadioState)=state.verified&&state.connected
  fun activity(state:RadioState)=ready(state)&&state.audible
  fun playPause(state:RadioState)=ready(state)&&(if(state.playing)state.canPause else state.canPlay)
