@@ -197,7 +197,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
      drawContent()
      if(dark)for(i in 3 downTo 1)drawRoundRect(scheme.primary.copy(alpha=.035f*i),cornerRadius=CornerRadius(10.dp.toPx()),style=Stroke((i*2).dp.toPx()))
     }else Modifier
-    Column(Modifier.weight(1f).heightIn(min=64.dp).then(highlight).then(if(index<=2)Modifier.selectable(selected,role=Role.Tab,onClick=action)else Modifier.clickable(role=Role.Button,onClick=action)),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+    Column(Modifier.weight(1f).heightIn(min=64.dp).then(highlight).then(if(index<=3)Modifier.selectable(selected,role=Role.Tab,onClick=action)else Modifier.clickable(role=Role.Button,onClick=action)),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
      Spacer(Modifier.height(3.dp))
      val itemColor=if(selected&&dark)Color.White else if(selected)scheme.primary else scheme.onSurface
      Icon(painterResource(drawable),contentDescription=null,modifier=Modifier.size(25.dp),tint=itemColor)
