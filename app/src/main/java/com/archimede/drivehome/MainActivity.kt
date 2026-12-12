@@ -219,9 +219,15 @@ class MainActivity : ComponentActivity() {
    val q=DestinationLaunchPolicy.clean(value)
    if(q.isEmpty())launch(app)
    else {
+    val share=DestinationLaunchPolicy.driveNavShare(app.pkg,q)
     val uri=DestinationLaunchPolicy.uri(app.pkg,q)
-    if(uri==null)Toast.makeText(this,R.string.cockpit_destination_unsupported,Toast.LENGTH_LONG).show()
-    else try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(uri)).setPackage(app.pkg));recent=(listOf(q)+recent.filter{it!=q}).take(8)}
+    val intent=if(share!=null){
+     val pin=DriveUpdateInventory.apps.single{it.name=="DriveNav"}.signer
+     if(pin!=null&&hasExactSigner(this,app.pkg,pin))Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,share).setPackage(app.pkg)
+     else null
+    }else uri?.let{Intent(Intent.ACTION_VIEW,Uri.parse(it)).setPackage(app.pkg)}
+    if(intent==null)Toast.makeText(this,R.string.cockpit_destination_unsupported,Toast.LENGTH_LONG).show()
+    else try{startActivity(intent);recent=(listOf(q)+recent.filter{it!=q}).take(8)}
     catch(_:ActivityNotFoundException){Toast.makeText(this,R.string.cockpit_destination_failed,Toast.LENGTH_SHORT).show()}
     catch(_:SecurityException){Toast.makeText(this,R.string.cockpit_destination_failed,Toast.LENGTH_SHORT).show()}
    }
@@ -602,7 +608,10 @@ class MainActivity : ComponentActivity() {
         item {
          Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Limiti centralizzati DriveRoad",Modifier.weight(1f));Switch(roadSharedEnabled,{roadSharedEnabled=it;prefs.edit().putBoolean("road_central_enabled",it).apply();roadSharedStats=com.archimede.roadshared.SharedRoadStats()})}
           Text("Fonte unica: archivio attivo e servizio limiti in DriveRoad. Se disattivi questa opzione torni agli archivi locali; con dati incerti non viene mostrato un limite.",color=muted,style=MaterialTheme.typography.bodySmall)
-         if(roadSharedEnabled)Text(roadSharedStats.summary(),style=MaterialTheme.typography.bodySmall)
+         if(roadSharedEnabled){
+          Text(roadSharedStats.summary(),style=MaterialTheme.typography.bodySmall)
+          Text("Contatori di trasporto; nessun confronto RD5 locale in modalità centralizzata.",color=muted,style=MaterialTheme.typography.bodySmall)
+         }
           OutlinedButton(enabled=!roadConnectionBusy,onClick={tripScope.launch{
            roadConnectionBusy=true
            try{roadConnectionStatus=com.archimede.roadshared.RoadConnectionDiagnostics.run(this@MainActivity,points=false)}finally{roadConnectionBusy=false}
@@ -632,11 +641,11 @@ class MainActivity : ComponentActivity() {
         }
         items(DriveUpdateInventory.apps,key={"update-"+it.name}){entry->
          val installed=remember(updateInventoryRevision,entry){DriveUpdateInventory.installedVersion(packageManager,entry)}
-          val verified=remember(updateInventoryRevision,entry,installed){entry.packageName?.let{hasExactSigner(this@MainActivity,it,entry.signer)}==true}
+          val verified=remember(updateInventoryRevision,entry,installed){entry.signer?.let{pin->entry.packageName?.let{hasExactSigner(this@MainActivity,it,pin)}}==true}
          Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
           Column(Modifier.weight(1f)){
            Text(entry.name,style=MaterialTheme.typography.titleMedium)
-           Text(installed?.let{"Installata: "+it+(if(verified)" · Firma verificata" else " · Firma non verificata")}?:"Non rilevata",style=MaterialTheme.typography.bodySmall,color=if(installed!=null&&!verified)MaterialTheme.colorScheme.error else muted)
+           Text(installed?.let{"Installata: "+it+(if(verified)" · Firma verificata" else if(entry.signer==null)" · Pin non disponibile" else " · Firma non verificata")}?:"Non rilevata",style=MaterialTheme.typography.bodySmall,color=if(installed!=null&&!verified)MaterialTheme.colorScheme.error else muted)
           }
           TextButton(onClick={open(Intent(Intent.ACTION_VIEW,Uri.parse(entry.releaseUrl)))}){Text("Release")}
          }

@@ -2,6 +2,14 @@ package com.archimede.drivehome
 import kotlin.math.*
 internal data class HomeSharedLimit(val fix:LimitFix,val kmh:Int,val approximate:Boolean)
 internal object HomeSharedLimitPolicy{
+ /** Report a missing central response separately from an unusable GPS fix. */
+ fun status(eligible:Boolean,accepted:Boolean,response:LimitStatus?):LimitStatus=when{
+  !eligible->LimitStatus.WAIT_GPS
+  accepted->LimitStatus.CONFIRMED
+  response==LimitStatus.ERROR->LimitStatus.ERROR
+  response==LimitStatus.UNKNOWN->LimitStatus.UNKNOWN
+  else->LimitStatus.CONFIRMING
+ }
  fun create(f:LimitFix,kmh:Int,origin:String?):HomeSharedLimit?{
   if(kmh !in 5..150)return null
   return when(origin){

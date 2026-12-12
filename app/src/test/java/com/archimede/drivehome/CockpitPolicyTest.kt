@@ -12,6 +12,14 @@ class CockpitPolicyTest{
   assertEquals("Via Roma ",DestinationLaunchPolicy.cleanInput("Via Roma "))
   assertEquals(240,DestinationLaunchPolicy.cleanInput("x".repeat(300)).length)
  }
+ @Test fun driveNavUsesExplicitTextShareNotAnInventedUri(){
+  assertTrue(DestinationLaunchPolicy.supports("com.archimede.drivenav"))
+  assertEquals("Via Roma 5",DestinationLaunchPolicy.driveNavShare("com.archimede.drivenav"," Via Roma 5 "))
+  assertEquals("45.000000,10.000000",DestinationLaunchPolicy.driveNavShare("com.archimede.drivenav","45.000000,10.000000"))
+  assertNull(DestinationLaunchPolicy.driveNavShare("com.archimede.drivenav"," "))
+  assertNull(DestinationLaunchPolicy.driveNavShare("com.waze","Roma"))
+  assertNull(DestinationLaunchPolicy.uri("com.archimede.drivenav","Roma"))
+ }
  @Test fun savedPositionAndLocalSuggestions(){
   assertEquals("45.000000,10.000000",DestinationLaunchPolicy.position(45.0,10.0,1000,5f))
   assertNull(DestinationLaunchPolicy.position(45.0,10.0,10001,5f))

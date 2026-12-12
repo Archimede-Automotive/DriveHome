@@ -212,12 +212,16 @@ import com.archimede.driveroad.MatchStage
  }
  val sharedCallback by rememberUpdatedState(onSharedSample)
  var sharedLimit by remember(sharedEnabled,roadEnabled,gpsEnabled,shadowEpoch){mutableStateOf<HomeSharedLimit?>(null)}
+ var sharedStatus by remember(sharedEnabled,roadEnabled,gpsEnabled,shadowEpoch){mutableStateOf<LimitStatus?>(null)}
  LaunchedEffect(sharedEnabled,gpsEnabled,roadEnabled,showSpeed,shadowForeground,shadowEpoch){
-  sharedLimit=null
+  sharedLimit=null;sharedStatus=null
   if(!sharedEnabled||!gpsEnabled||!roadEnabled||!showSpeed||!shadowForeground)return@LaunchedEffect
   val recent=linkedMapOf<Long,LimitFix>()
   var sample:HomeSharedLimit?=null
-  val probe=com.archimede.roadshared.SharedRoadProbe(context){a,b,c,d->sharedCallback(a,b,c,d)}
+  val probe=com.archimede.roadshared.SharedRoadProbe(context){a,b,c,d->
+   sharedStatus=if(d)LimitStatus.ERROR else if(a==null)LimitStatus.UNKNOWN else LimitStatus.CONFIRMING
+   sharedCallback(a,b,c,d)
+  }
   probe.onOwnLimit={kmh,elapsed,origin->
    val f=elapsed?.let{recent[it]}
    sample=if(f!=null&&kmh!=null)HomeSharedLimitPolicy.create(f,kmh,origin)else null
@@ -227,7 +231,7 @@ import com.archimede.driveroad.MatchStage
    while(true){
     val now=SystemClock.elapsedRealtime()
     val f=asLimitFix(location,cachedFix)?.takeIf{RoadLimitPolicy.usable(it,now)&&now-it.elapsedMs<=1500L}
-    if(f==null){recent.clear();sample=null;sharedLimit=null;probe.offer(null,null)}
+    if(f==null){recent.clear();sample=null;sharedLimit=null;sharedStatus=null;probe.offer(null,null)}
     else{
      recent[f.elapsedMs]=f
      while(recent.size>8)recent.remove(recent.keys.first())
@@ -236,11 +240,13 @@ import com.archimede.driveroad.MatchStage
     }
     kotlinx.coroutines.delay(150)
    }
-  }finally{probe.onOwnLimit=null;probe.close();sharedLimit=null;recent.clear()}
+  }finally{probe.onOwnLimit=null;probe.close();sharedLimit=null;sharedStatus=null;recent.clear()}
  }
  val currentLimitFix=asLimitFix(location,cachedFix)
  val shared=if(sharedEnabled&&roadEnabled&&gpsEnabled&&showSpeed&&shadowForeground)HomeSharedLimitPolicy.current(sharedLimit,currentLimitFix,SystemClock.elapsedRealtime())else null
- LaunchedEffect(roadDiagnostics,limitStatus,sharedEnabled,shared){if(roadDiagnostics)onLimitStatus(if(sharedEnabled){if(shared!=null)LimitStatus.CONFIRMED else LimitStatus.WAIT_GPS}else limitStatus)}
+ val centralEligible=roadEnabled&&gpsEnabled&&showSpeed&&shadowForeground&&currentLimitFix?.let{val now=SystemClock.elapsedRealtime();RoadLimitPolicy.usable(it,now)&&now-it.elapsedMs<=1500L}==true
+ val diagnosticStatus=if(sharedEnabled)HomeSharedLimitPolicy.status(centralEligible,shared!=null,sharedStatus)else limitStatus
+ LaunchedEffect(roadDiagnostics,diagnosticStatus){if(roadDiagnostics)onLimitStatus(diagnosticStatus)}
  val roadLimit=if(sharedEnabled)shared?.kmh else limitReading?.takeIf{reading->roadEnabled&&gpsEnabled&&showSpeed&&currentLimitFix!=null&&RoadLimitPolicy.canHold(reading.first,currentLimitFix,SystemClock.elapsedRealtime())}?.second
  val speed=rememberGpsSpeed(location,gpsEnabled&&showSpeed,cachedFix)
  val fix=location
