@@ -19,9 +19,10 @@ import androidx.compose.ui.unit.Dp
   val spacing=gap.roundToPx()
   val available=(viewport.roundToPx()-rest.height-spacing).coerceAtLeast(0).toDp()
   val panel=subcompose("home_gps"){gps(available)}.single().measure(loose)
-  layout(constraints.maxWidth,panel.height+spacing+rest.height){
+  val actualGap=if(panel.height>0)spacing else 0
+  layout(constraints.maxWidth,panel.height+actualGap+rest.height){
    panel.placeRelative(0,0)
-   rest.placeRelative(0,panel.height+spacing)
+   rest.placeRelative(0,panel.height+actualGap)
   }
  }
 }

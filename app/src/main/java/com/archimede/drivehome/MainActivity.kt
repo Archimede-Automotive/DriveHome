@@ -122,6 +122,7 @@ class MainActivity : ComponentActivity() {
   var favorites by remember { mutableStateOf(prefs.getStringSet("favorites",emptySet())?.toSet() ?: emptySet()) }
   var hidden by remember { mutableStateOf(prefs.getStringSet("hidden",emptySet())?.toSet() ?: emptySet()) }
   var gpsEnabled by remember { mutableStateOf(prefs.getBoolean("gps_enabled",false)) }
+  var gpsDiagnostic by remember { mutableStateOf<GpsDiagnosticSnapshot?>(null) }
   var assistedGps by remember { mutableStateOf(prefs.getBoolean("assisted_gps",false)) }
   var googleGps by remember { mutableStateOf(prefs.getBoolean("google_gps",false)) }
   var autoWidgetSize by remember { mutableStateOf(prefs.getBoolean("widget_auto_size",true)) }
@@ -201,9 +202,9 @@ class MainActivity : ComponentActivity() {
   }
   var solarDay by remember { mutableStateOf<SolarDay?>(null) }
   var solarMinute by remember { mutableLongStateOf(Long.MIN_VALUE) }
-  val setGpsEnabled:(Boolean)->Unit={gpsEnabled=it;if(!it){solarDay=null;solarMinute=Long.MIN_VALUE;currentFix=null;tripSession.disconnect()};prefs.edit().putBoolean("gps_enabled",it).apply()}
+  val setGpsEnabled:(Boolean)->Unit={if(gpsEnabled!=it)gpsDiagnostic=null;gpsEnabled=it;if(!it){solarDay=null;solarMinute=Long.MIN_VALUE;currentFix=null;tripSession.disconnect()};prefs.edit().putBoolean("gps_enabled",it).apply()}
   val setProvider:(Int)->Unit={ provider ->
-   tripSession.disconnect();assistedGps=provider==1;googleGps=provider==2
+   tripSession.disconnect();gpsDiagnostic=null;assistedGps=provider==1;googleGps=provider==2
    prefs.edit().putBoolean("assisted_gps",assistedGps).putBoolean("google_gps",googleGps).apply()
   }
   val navApps=apps.filter{isNavigator(it.pkg)}.distinctBy{it.pkg}
@@ -467,7 +468,7 @@ class MainActivity : ComponentActivity() {
         val gaugeHeight=CockpitLayoutPolicy.gaugeHeight(maxHeight.value.toInt(),displayMedia,showFavoriteStrip,homeWidget,wide,fontScale,maxWidth.value).dp
         val rightPanels=displayMedia||showFavoriteStrip
         val gpsBody:@Composable (Dp?)->Unit={budget->
-         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null;tripSession.disconnect()},onTripFix=tripFix,gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,onLimitStatus={lastRoadStatus=it},shadowEnabled=roadShadowEnabled,onShadowComparison={if(roadShadowEnabled)roadShadowStats=roadShadowStats.record(it)},sharedEnabled=roadSharedEnabled,onSharedSample={a,b,c,d->if(roadSharedEnabled)roadSharedStats=roadSharedStats.add(a,b,c,d)},panelBudget=budget)
+         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null;tripSession.disconnect()},onTripFix=tripFix,gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,onLimitStatus={lastRoadStatus=it},shadowEnabled=roadShadowEnabled,onShadowComparison={if(roadShadowEnabled)roadShadowStats=roadShadowStats.record(it)},sharedEnabled=roadSharedEnabled,onSharedSample={a,b,c,d->if(roadSharedEnabled)roadSharedStats=roadSharedStats.add(a,b,c,d)},panelBudget=budget,onDiagnostic={gpsDiagnostic=it})
         }
         val searchBody:@Composable ()->Unit={
           Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=2.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
@@ -668,6 +669,17 @@ class MainActivity : ComponentActivity() {
         item { NavigatorChoice(stringResource(R.string.gps_google),googleGps){if(!googleGps)consent=3} }
         item { Text(stringResource(R.string.gps_privacy),color=muted,style=MaterialTheme.typography.bodySmall) }
         item { DashboardToggle(R.string.cockpit_gps_setting,gpsEnabled){if(it)enableGps()else setGpsEnabled(false)} }
+        item {
+         val observation=gpsDiagnostic
+         val detail=when{
+          !gpsEnabled->stringResource(R.string.gps_off)
+          observation==null->stringResource(R.string.gps_diag_none)
+          observation.accuracyMetres!=null->stringResource(if(observation.cached)R.string.gps_cached_accuracy else R.string.gps_accuracy,observation.accuracyMetres)
+          else->stringResource(observation.status)
+         }
+         Text(stringResource(R.string.gps_diag_last),style=MaterialTheme.typography.labelMedium,color=muted)
+         Text(detail,style=MaterialTheme.typography.bodyMedium,color=ink)
+        }
         item { SectionTitle(R.string.launcher_legacy_title) }
         item { Text(stringResource(R.string.launcher_legacy_note),color=muted,style=MaterialTheme.typography.bodySmall) }
         item {
