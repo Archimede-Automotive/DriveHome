@@ -23,8 +23,6 @@ import androidx.core.view.WindowCompat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
@@ -507,21 +505,26 @@ class MainActivity : ComponentActivity() {
         val favoritesBody:@Composable ()->Unit={HomeFavoriteStrip(favoriteApps,suggestedApps,onAll={favoriteOnly=false;page=1},onAdd={toggleFavorite(it)},onDismissSuggestion={app->excludedSuggestions=excludedSuggestions+app.id;prefs.edit().putStringSet("gt_suggested_excluded",excludedSuggestions).apply()})}
         // Keep the search composable in the same slot when IME changes available height.
         // Measure portrait controls first; retain scroll only when minimum readable sizes cannot fit.
-        if(wide&&rightPanels)Row(Modifier.fillMaxSize().padding(bottom=6.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-         Column(Modifier.weight(1.6f).fillMaxHeight().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
-          gpsBody(null);searchBody();if(homeWidget)mapBody()
-         }
-         if(displayMedia||showFavoriteStrip)Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
-          if(displayMedia)mediaBody()
-          if(showFavoriteStrip)favoritesBody()
-         }
-        }else {
-         val viewport=(maxHeight-8.dp).coerceAtLeast(0.dp)
-         Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=8.dp)){
-          HomePortraitBody(viewport,if(homeWidget)8.dp else 4.dp,gps={gpsBody(it)}){
-           searchBody();if(homeWidget)mapBody()
+        HomeWithoutOverscroll {
+         if(wide&&rightPanels)Row(Modifier.fillMaxSize().padding(bottom=6.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+          Column(Modifier.weight(1.6f).fillMaxHeight().homeOverflowScroll(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+           gpsBody(null);searchBody();if(homeWidget)mapBody()
+          }
+          if(displayMedia||showFavoriteStrip)Column(Modifier.weight(1f).fillMaxHeight().homeOverflowScroll(),verticalArrangement=Arrangement.spacedBy(6.dp)){
            if(displayMedia)mediaBody()
            if(showFavoriteStrip)favoritesBody()
+          }
+         }else {
+          // Derive the gauge budget from the exact padded viewport, not a second dp subtraction.
+          BoxWithConstraints(Modifier.fillMaxSize().padding(bottom=8.dp)){
+           val viewport=maxHeight
+           Box(Modifier.fillMaxSize().homeOverflowScroll()){
+            HomePortraitBody(viewport,if(homeWidget)8.dp else 4.dp,gps={gpsBody(it)}){
+             searchBody();if(homeWidget)mapBody()
+             if(displayMedia)mediaBody()
+             if(showFavoriteStrip)favoritesBody()
+            }
+           }
           }
          }
         }

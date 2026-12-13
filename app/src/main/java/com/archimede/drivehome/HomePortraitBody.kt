@@ -1,11 +1,30 @@
 package com.archimede.drivehome
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+
+/** Disable the stretch/glow on Home only (Compose Foundation 1.7 API). */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable internal fun HomeWithoutOverscroll(content:@Composable ()->Unit){
+ CompositionLocalProvider(LocalOverscrollConfiguration provides null,content=content)
+}
+
+/** The same scroll layout always measures the real range, even when gestures are disabled.
+ * No range means no drag/fling; short windows and large accessible content retain scrolling.
+ */
+@Composable internal fun Modifier.homeOverflowScroll():Modifier{
+ val state=rememberScrollState()
+ return verticalScroll(state,enabled=CockpitLayoutPolicy.homeCanScroll(state.maxValue))
+}
 
 /** Measure real controls, metadata and optional widget before sizing the instrument.
  * Keep their natural/touch sizes; outer scroll is only a short-window fallback.

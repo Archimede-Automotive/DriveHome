@@ -2,6 +2,26 @@ package com.archimede.drivehome
 import org.junit.Assert.*
 import org.junit.Test
 class GtRefinementTest {
+ @Test fun homeGesturesOnlyWhenMeasuredContentOverflows(){
+  assertFalse(CockpitLayoutPolicy.homeCanScroll(Int.MAX_VALUE))
+  assertFalse(CockpitLayoutPolicy.homeCanScroll(0))
+  assertFalse(CockpitLayoutPolicy.homeCanScroll(-1))
+  assertTrue(CockpitLayoutPolicy.homeCanScroll(1))
+  assertTrue(CockpitLayoutPolicy.homeCanScroll(240))
+ }
+ @Test fun rpmSemicircleFitsBothDimensionsWithOneRadius(){
+  for(width in listOf(70f,96f,112f,140f,220f)){
+   for(height in listOf(40f,52f,68f)){
+    val r=GtDialPolicy.rpmRadius(width,height,4f)
+    assertTrue(r>0f)
+    assertTrue(r*2<=width-8f)
+    assertTrue(4f+r<=height-4f)
+   }
+  }
+  assertEquals(31f,GtDialPolicy.rpmRadius(70f,52f,4f),0.01f)
+  assertEquals(44f,GtDialPolicy.rpmRadius(140f,52f,4f),0.01f)
+  assertEquals(0f,GtDialPolicy.rpmRadius(5f,52f,4f),0.01f)
+ }
  @Test fun portraitProportionsAndReadableFallback(){
   for(width in listOf(320f,360f,400f,480f)){
    val full=CockpitLayoutPolicy.gaugeHeight(720,true,true,false,false,1f,width)

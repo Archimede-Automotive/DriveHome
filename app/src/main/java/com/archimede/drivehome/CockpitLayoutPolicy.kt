@@ -2,6 +2,8 @@ package com.archimede.drivehome
 
 /** Automatic fill or explicit widget height; provider minimum always respected. */
 internal object CockpitLayoutPolicy {
+ // ScrollState uses MAX_VALUE until its first real measurement.
+ fun homeCanScroll(maxScrollPx:Int):Boolean=maxScrollPx in 1 until Int.MAX_VALUE
  // Reserve road-sign clearance even when no limit is displayed.
  private fun dialScale(fontScale:Float)=fontScale.coerceIn(1f,2f)
  private fun dialMinimum(fontScale:Float)=if(dialScale(fontScale)>1.15f)140f else 158f
