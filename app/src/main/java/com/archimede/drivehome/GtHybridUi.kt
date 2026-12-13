@@ -72,15 +72,18 @@ import kotlin.math.sin
   Text(stringResource(R.string.gt_obd_unavailable),fontSize=9.sp,lineHeight=11.sp,color=scheme.onSurfaceVariant,textAlign=TextAlign.Center,maxLines=2)
   Box(Modifier.fillMaxWidth().height(52.dp),contentAlignment=Alignment.Center){
    Canvas(Modifier.matchParentSize()){
-    val top=Offset(4.dp.toPx(),4.dp.toPx())
-    val oval=Size((size.width-8.dp.toPx()).coerceAtLeast(1f),size.height*1.72f)
+    val inset=4.dp.toPx()
+    val radius=GtDialPolicy.rpmRadius(size.width,size.height,inset)
+    if(radius<=0f)return@Canvas
+    val top=Offset(size.width*.5f-radius,inset)
+    val oval=Size(radius*2,radius*2)
     if(dark)for(i in 3 downTo 1)drawArc(scheme.primary.copy(alpha=.04f*i),180f,180f,false,top,oval,style=Stroke((i*2).dp.toPx()))
     // Neutral ticks, no active arc or fictitious RPM.
     drawArc(scheme.primary.copy(alpha=.55f),180f,180f,false,top,oval,style=Stroke(1.4.dp.toPx()))
-    val rx=oval.width/2;val ry=oval.height/2;val c=Offset(top.x+rx,top.y+ry)
+    val c=Offset(size.width*.5f,top.y+radius)
     for(i in 0..14){
      val a=(180+i*180.0/14)*Math.PI/180
-     fun pt(f:Float)=Offset(c.x+(cos(a)*rx*f).toFloat(),c.y+(sin(a)*ry*f).toFloat())
+     fun pt(f:Float)=Offset(c.x+(cos(a)*radius*f).toFloat(),c.y+(sin(a)*radius*f).toFloat())
      drawLine(scheme.onSurfaceVariant.copy(alpha=.6f),pt(.95f),pt(if(i%2==0).80f else .88f),1.dp.toPx())
     }
    }

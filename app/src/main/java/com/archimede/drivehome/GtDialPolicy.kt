@@ -15,5 +15,8 @@ internal object GtDialPolicy {
   listOf("com.whatsapp","com.whatsapp.w4b")
  )
  fun radius(width:Float,height:Float):Float = minOf(width*.405f,(height-8f).coerceAtLeast(1f)/1.31f).coerceAtLeast(1f)
+ /** One radius for the semicircle and ticks; inset also leaves room for the existing glow. */
+ fun rpmRadius(width:Float,height:Float,inset:Float):Float=
+  minOf((width-2*inset)*.5f,height*.86f,height-2*inset).coerceAtLeast(0f)
  fun vehicleLabel(value:String):String = value.filterNot{it.isISOControl()}.take(40)
 }
