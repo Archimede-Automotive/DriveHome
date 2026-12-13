@@ -276,4 +276,18 @@
     <string name="audio_tile_link">To verify</string>
     <string name="gps_diag_last">Last Home GPS observation (not live)</string>
     <string name="gps_diag_none">No observation yet</string>
+    <string name="audio_inspect">Details</string>
+    <string name="audio_inspection_note">Local inspection only. A visible service does not guarantee permission to connect; playback controls require your approval and an actual connection.</string>
+    <string name="audio_inspect_version">Version: %1$s</string>
+    <string name="audio_inspect_signature">Signer SHA256: %1$s</string>
+    <string name="audio_inspect_unknown">Unknown</string>
+    <string name="audio_inspect_excluded">Historically excluded; inspection only. No connection or commands.</string>
+    <string name="audio_inspect_not_approved">Not approved or signature changed.</string>
+    <string name="audio_inspect_no_service">No visible service matching the public media service actions.</string>
+    <string name="audio_inspect_service_flags">Exported: %1$s · Enabled: %2$s · Permission: %3$s · Granted: %4$s</string>
+    <string name="audio_inspect_not_connected">No connected session</string>
+    <string name="audio_inspect_no_commands">No advertised transport commands</string>
+    <string name="fm_confirmation_needed">Confirm the physical FM tuner and app signature again.</string>
+    <string name="fm_confirm_physical">Confirm only after testing reception using the head unit’s actual FM hardware tuner and antenna with network access disabled. Internet radio and streaming FM stations are not a physical tuner. Confirmation is your observation, not automatic hardware detection.</string>
+    <string name="fm_confirm_action">Confirm physical FM</string>
 </resources>
