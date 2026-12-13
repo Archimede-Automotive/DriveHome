@@ -132,13 +132,21 @@ class MainActivity : ComponentActivity() {
   var excludedSuggestions by remember { mutableStateOf(prefs.getStringSet("gt_suggested_excluded",emptySet()).orEmpty().toSet()) }
   var fmId by remember { mutableStateOf(prefs.getString("oem_fm_component","").orEmpty()) }
   var fmPicker by remember { mutableStateOf(false) }
+  var fmConfirm by remember { mutableStateOf<LaunchApp?>(null) }
+  var fmSigner by remember { mutableStateOf(prefs.getString("oem_fm_verified_signer",null)) }
+  var mediaInspection by remember { mutableStateOf<LaunchApp?>(null) }
   val fmCandidates=apps.filter{PublicAudioPolicy.allowed(it.pkg)}
-  val fmApp=fmCandidates.firstOrNull{it.id==fmId}
-  val setFm:(String)->Unit={fmId=it;prefs.edit().putString("oem_fm_component",it).apply()}
+  val fmInstalled=fmCandidates.firstOrNull{it.id==fmId}
+  val fmApp=remember(fmInstalled,fmSigner,updateInventoryRevision){
+   fmInstalled?.takeIf{PublicAudioPolicy.confirmedFm(it.pkg,fmSigner,installedSigner(this@MainActivity,it.pkg))}
+  }
+  val setFm:(String,String?)->Unit={id,signer->fmId=id;fmSigner=signer
+   prefs.edit().putString("oem_fm_component",id).putString("oem_fm_verified_signer",signer).apply()
+  }
   var approvedAudio by remember{mutableStateOf(PublicAudioPolicy.approvals(prefs.getStringSet("public_audio_approvals",emptySet()).orEmpty()))}
   var publicPicker by remember{mutableStateOf(false)}
   val saveApproval:(Map<String,String>)->Unit={next->approvedAudio=next;prefs.edit().putStringSet("public_audio_approvals",next.mapNotNull{(pkg,signer)->PublicAudioPolicy.approval(pkg,signer)}.toSet()).apply()}
-  val externalSessions=rememberPublicAudioSessions(approvedAudio,apps.map{it.pkg}.toSet())
+  val externalSessions=rememberPublicAudioSessions(approvedAudio,apps.map{it.pkg}.toSet(),updateInventoryRevision)
   var showSpeed by remember { mutableStateOf(prefs.getBoolean("home_speed",true)) }
   var showRoadLimit by remember { mutableStateOf(prefs.getBoolean("road_limit_enabled",true)) }
   val roadLimitStore=remember{RoadLimitStore(this@MainActivity)}
@@ -250,7 +258,7 @@ class MainActivity : ComponentActivity() {
   val integratedApps=remember(apps){AudioPeer.entries.mapNotNull{peer->
    apps.firstOrNull{it.pkg==peer.pkg}?.takeIf{peer.signer?.let{sig->hasExactSigner(this@MainActivity,peer.pkg,sig)}==true}
   }}
-  val publicApps=remember(apps,approvedAudio){apps.filter{app->approvedAudio[app.pkg]?.let{hasExactSigner(this@MainActivity,app.pkg,it)}==true}.distinctBy{it.pkg}}
+  val publicApps=remember(apps,approvedAudio,updateInventoryRevision){apps.filter{app->approvedAudio[app.pkg]?.let{hasExactSigner(this@MainActivity,app.pkg,it)}==true}.distinctBy{it.pkg}}
   val sourceApps=(listOfNotNull(fmApp)+integratedApps+publicApps).distinctBy{it.pkg}
   val sourceIds=sourceApps.map{it.pkg}.toSet()
   val sessions=peers.mapKeys{it.key.pkg}+externalSessions
@@ -343,8 +351,8 @@ class MainActivity : ComponentActivity() {
      item { HorizontalDivider() }
      item { Text(stringResource(R.string.fm_note),style=MaterialTheme.typography.bodySmall) }
      item { OutlinedButton(onClick={audioManage=false;fmPicker=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(fmApp?.label?:stringResource(R.string.fm_choose))} }
-     if(fmId.isNotBlank()&&fmApp==null)item{Text(stringResource(R.string.not_installed),color=accent)}
-     if(fmId.isNotBlank())item{TextButton(onClick={setFm("")}){Text(stringResource(R.string.fm_remove))}}
+     if(fmId.isNotBlank()&&fmApp==null)item{Text(stringResource(if(fmInstalled==null)R.string.not_installed else R.string.fm_confirmation_needed),color=accent)}
+     if(fmId.isNotBlank())item{TextButton(onClick={setFm("",null)}){Text(stringResource(R.string.fm_remove))}}
     }
    },confirmButton={TextButton(onClick={audioManage=false}){Text(stringResource(R.string.gt_done))}})
    if(audioApps)AlertDialog(onDismissRequest={audioApps=false},title={Text(stringResource(R.string.audio_external_apps))},text={
@@ -371,15 +379,18 @@ class MainActivity : ComponentActivity() {
      Text(stringResource(R.string.audio_source_consent),style=MaterialTheme.typography.bodySmall)
      OutlinedTextField(query,{query=it},label={Text(stringResource(R.string.search))},singleLine=true)
      LazyColumn(Modifier.heightIn(max=300.dp)){
-      items(fmCandidates.distinctBy{it.pkg}.filter{it.label.contains(query,true)||it.pkg.contains(query,true)},key={it.pkg}){app->
+      items(apps.filter{PublicAudioPolicy.inspectable(it.pkg)}.distinctBy{it.pkg}.filter{it.label.contains(query,true)||it.pkg.contains(query,true)},key={it.pkg}){app->
        val selected=approvedAudio.containsKey(app.pkg)
-       val enabled=selected||approvedAudio.size<PublicAudioPolicy.MAX_APPS
-       Row(Modifier.fillMaxWidth().heightIn(min=52.dp).clickable(enabled=enabled){
-        if(selected)saveApproval(approvedAudio-app.pkg)
-        else installedSigner(this@MainActivity,app.pkg)?.let{signer->saveApproval(approvedAudio+(app.pkg to signer))}
-       }.padding(4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-        AppIcon(app,Modifier.size(32.dp));Column(Modifier.weight(1f)){Text(app.label);Text(app.pkg,style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)}
-        Checkbox(checked=selected,onCheckedChange=null,enabled=enabled)
+       val enabled=PublicAudioPolicy.allowed(app.pkg)&&(selected||approvedAudio.size<PublicAudioPolicy.MAX_APPS)
+       Row(Modifier.fillMaxWidth().heightIn(min=52.dp).padding(4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        Row(Modifier.weight(1f).clickable(enabled=enabled){
+         if(selected)saveApproval(approvedAudio-app.pkg)
+         else installedSigner(this@MainActivity,app.pkg)?.let{signer->saveApproval(approvedAudio+(app.pkg to signer))}
+        },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+         AppIcon(app,Modifier.size(32.dp));Column(Modifier.weight(1f)){Text(app.label);Text(app.pkg,style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)}
+         Checkbox(checked=selected,onCheckedChange=null,enabled=enabled)
+        }
+        TextButton(onClick={publicPicker=false;mediaInspection=app}){Text(stringResource(R.string.audio_inspect))}
        }
       }
      }
@@ -392,13 +403,63 @@ class MainActivity : ComponentActivity() {
      OutlinedTextField(query,{query=it},label={Text(stringResource(R.string.search))},singleLine=true)
      LazyColumn(Modifier.heightIn(max=300.dp)){
       items(fmCandidates.filter{it.label.contains(query,true)||it.pkg.contains(query,true)},key={it.id}){app->
-       Row(Modifier.fillMaxWidth().heightIn(min=52.dp).clickable{setFm(app.id);fmPicker=false}.padding(4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+       Row(Modifier.fillMaxWidth().heightIn(min=52.dp).clickable{fmPicker=false;fmConfirm=app}.padding(4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
         AppIcon(app,Modifier.size(32.dp));Column(Modifier.weight(1f)){Text(app.label);Text(app.pkg,style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)}
        }
       }
      }
     }
-   },confirmButton={TextButton(onClick={fmPicker=false}){Text(stringResource(android.R.string.cancel))}},dismissButton={if(fmId.isNotBlank())TextButton(onClick={setFm("");fmPicker=false}){Text(stringResource(R.string.fm_remove))}})
+   },confirmButton={TextButton(onClick={fmPicker=false}){Text(stringResource(android.R.string.cancel))}},dismissButton={if(fmId.isNotBlank())TextButton(onClick={setFm("",null);fmPicker=false}){Text(stringResource(R.string.fm_remove))}})
+
+   
+   mediaInspection?.let{app->
+    val info=remember(app.pkg,updateInventoryRevision){inspectPublicMedia(this@MainActivity,app.pkg)}
+    val approved=PublicAudioPolicy.allowed(app.pkg)&&info.signer!=null&&approvedAudio[app.pkg]==info.signer
+    val current=if(approved)externalSessions[app.pkg]?.state else null
+    AlertDialog(onDismissRequest={mediaInspection=null;publicPicker=true},title={Text(app.label)},text={
+     LazyColumn(Modifier.heightIn(max=400.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+      item{Text(stringResource(R.string.audio_inspection_note),style=MaterialTheme.typography.bodySmall)}
+      item{Text(info.pkg);Text(stringResource(R.string.audio_inspect_version,info.version?:stringResource(R.string.audio_inspect_unknown)))}
+      item{Text(stringResource(R.string.audio_inspect_signature,info.signer?:stringResource(R.string.audio_inspect_unknown)),style=MaterialTheme.typography.bodySmall)}
+      if(!PublicAudioPolicy.allowed(app.pkg))item{Text(stringResource(R.string.audio_inspect_excluded),color=MaterialTheme.colorScheme.error)}
+      else if(!approved)item{Text(stringResource(R.string.audio_inspect_not_approved))}
+      if(info.services.isEmpty())item{Text(stringResource(R.string.audio_inspect_no_service))}
+      items(info.services){service->
+       Column{
+        Text(service.component.flattenToShortString(),style=MaterialTheme.typography.bodySmall)
+        Text(service.action,style=MaterialTheme.typography.labelSmall)
+        Text(stringResource(R.string.audio_inspect_service_flags,service.exported.toString(),service.enabled.toString(),service.permission?:"—",service.permitted.toString()),style=MaterialTheme.typography.labelSmall)
+       }
+      }
+      item{
+       Text(stringResource(if(current?.connected==true)R.string.audio_session_connected else R.string.audio_inspect_not_connected))
+       current?.serviceComponent?.let{Text(it,style=MaterialTheme.typography.labelSmall)}
+       if(current?.verified==true&&current.connected){
+        val commands=listOfNotNull(
+         if(current.canPlay)stringResource(R.string.play) else null,
+         if(current.canPause)stringResource(R.string.pause) else null,
+         if(current.canPrevious)stringResource(R.string.previous) else null,
+         if(current.canNext)stringResource(R.string.next) else null,
+         if(current.canStop)stringResource(R.string.stop) else null)
+        Text(commands.joinToString(", ").ifEmpty{stringResource(R.string.audio_inspect_no_commands)})
+       }
+      }
+     }
+    },confirmButton={TextButton(onClick={mediaInspection=null;publicPicker=true}){Text(stringResource(R.string.gt_done))}})
+   }
+   fmConfirm?.let{app->
+    val signer=remember(app.pkg,updateInventoryRevision){installedSigner(this@MainActivity,app.pkg)}
+    AlertDialog(onDismissRequest={fmConfirm=null;fmPicker=true},title={Text(app.label)},text={
+     Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+      Text(stringResource(R.string.fm_confirm_physical))
+      Text(app.pkg,style=MaterialTheme.typography.bodySmall)
+      if(signer==null)Text(stringResource(R.string.gt_audio_unverified),color=MaterialTheme.colorScheme.error)
+     }
+    },confirmButton={TextButton(enabled=signer!=null,onClick={
+     if(signer!=null&&hasExactSigner(this@MainActivity,app.pkg,signer))setFm(app.id,signer)
+     fmConfirm=null
+    }){Text(stringResource(R.string.fm_confirm_action))}},dismissButton={TextButton(onClick={fmConfirm=null;fmPicker=true}){Text(stringResource(android.R.string.cancel))}})
+   }
 
    if(widgetPicker) WidgetPicker(widgets,{widgetPicker=false},{info->widgetPicker=false;widgets.add(info)})
    if(widgetRemove) AlertDialog(onDismissRequest={widgetRemove=false},title={Text(stringResource(R.string.widget_remove))},text={Text(stringResource(R.string.widget_remove_note))},confirmButton={TextButton(onClick={widgetRemove=false;widgets.remove()}){Text(stringResource(R.string.widget_remove))}},dismissButton={TextButton(onClick={widgetRemove=false}){Text(stringResource(android.R.string.cancel))}})
@@ -549,7 +610,7 @@ class MainActivity : ComponentActivity() {
        3 -> AudioCenter(
         activeApp=activeApp,session=activeApp?.let{sessions[it.pkg]},otherAudible=otherAudible.map{it.label},
         waveApp=waveApp,waveInstalled=waveInstalled,waveState=radioSession.state,
-        fmApp=fmApp,fmConfigured=fmId.isNotBlank(),fmState=fmApp?.let{sessions[it.pkg]?.state},
+        fmApp=fmApp,fmConfigured=fmId.isNotBlank()&&fmSigner!=null,fmState=fmApp?.let{sessions[it.pkg]?.state},
         linkInstalled=linkApp!=null,externalApps=externalAudioApps,activeId=activeId,
         onWave={waveApp?.let(selectAudioApp)},onFm={if(fmApp!=null)selectAudioApp(fmApp) else fmPicker=true},
         onBluetooth={audioBluetooth=true},onUsb={audioLocal=R.string.audio_usb},onInternal={audioLocal=R.string.audio_internal},
