@@ -66,17 +66,78 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Capture actual cockpit on Android emulator
+        id: visual_first
         if: >-
           (github.event_name == 'workflow_dispatch' && inputs.visual) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.37-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.37-dev Home correction')
+        continue-on-error: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.37-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.37-dev Home correction') }}
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          VISUAL_ATTEMPT: first
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          cores: 4
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -no-snapshot -memory 2048 -noaudio -no-boot-anim -camera-back none
           script: bash scripts/capture_cockpit.sh app/build/outputs/apk/debug/app-debug.apk
+      - name: Classify first visual failure
+        id: visual_classify
+        if: >-
+          !cancelled() && (github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.37-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.37-dev Home correction') && steps.visual_first.outcome == 'failure'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -s visual-evidence/first/transport-lost ]]; then
+            echo "retry=true" >> "$GITHUB_OUTPUT"
+            echo "ADB transport unavailable; allow one fresh emulator, not an assertion retry."
+          else
+            echo "retry=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Repeat actual cockpit check once after confirmed transport loss
+        id: visual_retry
+        if: >-
+          !cancelled() && (github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.37-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.37-dev Home correction') && steps.visual_first.outcome == 'failure' && steps.visual_classify.outputs.retry == 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          VISUAL_ATTEMPT: retry
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          avd-name: drivehome-visual-retry
+          force-avd-creation: true
+          cores: 4
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -no-snapshot -memory 2048 -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/capture_cockpit.sh app/build/outputs/apk/debug/app-debug.apk
+      - name: Require complete visual evidence before signing
+        id: visual_gate
+        if: >-
+          !cancelled() && (github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.37-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.37-dev Home correction')
+        shell: bash
+        env:
+          FIRST_OUTCOME: ${{ steps.visual_first.outcome }}
+          RETRY_OUTCOME: ${{ steps.visual_retry.outcome }}
+          RETRY_ALLOWED: ${{ steps.visual_classify.outputs.retry }}
+        run: |
+          set -euo pipefail
+          if [[ "$FIRST_OUTCOME" == success ]]; then
+            evidence=visual-evidence/first
+          elif [[ "$FIRST_OUTCOME" == failure && "$RETRY_ALLOWED" == true && "$RETRY_OUTCOME" == success ]]; then
+            evidence=visual-evidence/retry
+          else
+            echo "::error::Mandatory visual test did not succeed"
+            exit 1
+          fi
+          [[ "$(cat "$evidence/complete")" == "dark-360 light-393 dark-landscape" ]]
+          for profile in dark-360 light-393 dark-landscape; do
+            test -s "$evidence/$profile.xml"
+            test -s "$evidence/$profile.png"
+          done
+          echo "All three actual cockpit checks completed."
       - name: Visual test log summary
         if: >-
           always() && ((github.event_name == 'workflow_dispatch' && inputs.visual) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.37-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.37-dev Home correction'))
@@ -104,7 +165,8 @@ jobs:
           if [[ "$GITHUB_REF" == "refs/heads/feature/drivehome-0.5.37-dev" ]]; then
             [[ "$version" == "0.5.37-dev" ]]
             grep -Eq 'versionCode = 65;' app/build.gradle.kts
-            [[ "$(git rev-parse HEAD^)" == "1034b97e770f3b89f9877cd87326d74463ff4cfa" ]]
+            [[ "$(git rev-parse HEAD^)" == "4a0a4e33d34630693edf7b5633e86d7cda75e332" ]]
+            [[ "${{ steps.visual_gate.outcome }}" == "success" ]]
             [[ "$(git diff --name-only HEAD^ HEAD)" == ".github/workflows/android.yml" ]]
           elif [[ "$GITHUB_REF" == "refs/heads/feature/drivehome-0.5.36-dev" ]]; then
             [[ "$version" == "0.5.36-dev" ]]
