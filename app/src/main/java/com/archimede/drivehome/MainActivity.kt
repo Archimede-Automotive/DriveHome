@@ -281,9 +281,20 @@ class MainActivity : ComponentActivity() {
   var audioManage by remember { mutableStateOf(false) }
   var audioApps by remember { mutableStateOf(false) }
   var audioBluetooth by remember { mutableStateOf(false) }
+  var radioShortcuts by remember { mutableStateOf(false) }
+  var mediaVideo by remember { mutableStateOf(false) }
+  var mediaApps by remember { mutableStateOf(false) }
   var audioLocal by remember { mutableStateOf<Int?>(null) }
   val waveApp=integratedApps.firstOrNull{it.pkg==AudioPeer.WAVE.pkg}
   val linkApp=apps.firstOrNull{it.pkg=="com.archimede.drivelink"}
+  // Radio retains the released DriveDAB package during migration.
+  val radioApp=apps.firstOrNull{it.pkg=="com.archimede.drivedab"}
+  val multimediaApps=remember(apps,updateInventoryRevision){
+   apps.distinctBy{it.pkg}.mapNotNull{app->
+    val category=runCatching{packageManager.getApplicationInfo(app.pkg,0).category}.getOrNull()
+    if(category in listOf(android.content.pm.ApplicationInfo.CATEGORY_AUDIO,android.content.pm.ApplicationInfo.CATEGORY_VIDEO,android.content.pm.ApplicationInfo.CATEGORY_IMAGE))app else null
+   }
+  }
   val waveInstalled=apps.any{it.pkg==AudioPeer.WAVE.pkg}
   val externalAudioApps=publicApps.filter{it.pkg!=fmApp?.pkg}
   val otherAudible=sourceApps.filter{it.pkg!=activeId&&sessions[it.pkg]?.state?.let{state->state.verified&&state.connected&&state.audible}==true}
@@ -335,6 +346,30 @@ class MainActivity : ComponentActivity() {
   }
   BackHandler(page!=0) { page=0 }
   MaterialTheme(colorScheme=colors) {
+   if(radioShortcuts)AlertDialog(onDismissRequest={radioShortcuts=false},title={Text("DriveRadio")},text={
+    Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+     Text(stringResource(R.string.media_radio_transition),style=MaterialTheme.typography.bodySmall)
+     listOfNotNull(radioApp,waveApp).distinctBy{it.pkg}.forEach{app->
+      Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable{radioShortcuts=false;launch(app)}.padding(4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+       AppIcon(app,Modifier.size(32.dp));Text(app.label,Modifier.weight(1f));Text("›")
+      }
+     }
+     if(radioApp==null&&waveApp==null)Text(stringResource(R.string.audio_app_missing))
+     OutlinedButton(onClick={radioShortcuts=false;if(fmApp!=null)openSource(fmApp) else fmPicker=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(stringResource(R.string.audio_fm_transitional))}
+    }
+   },confirmButton={TextButton(onClick={radioShortcuts=false}){Text(stringResource(R.string.gt_done))}})
+   if(mediaVideo)AlertDialog(onDismissRequest={mediaVideo=false},title={Text(stringResource(R.string.media_video))},text={Text(stringResource(R.string.media_video_block_note))},confirmButton={TextButton(onClick={mediaVideo=false}){Text(stringResource(R.string.gt_done))}})
+   if(mediaApps)AlertDialog(onDismissRequest={mediaApps=false},title={Text(stringResource(R.string.media_multimedia_apps))},text={
+    LazyColumn(Modifier.heightIn(max=340.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+     item{Text(stringResource(R.string.media_apps_note),style=MaterialTheme.typography.bodySmall)}
+     if(multimediaApps.isEmpty())item{Text(stringResource(R.string.audio_app_missing))}
+     items(multimediaApps,key={it.pkg}){app->
+      Row(Modifier.fillMaxWidth().heightIn(min=48.dp).padding(4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+       AppIcon(app,Modifier.size(32.dp));Text(app.label,Modifier.weight(1f))
+      }
+     }
+    }
+   },confirmButton={TextButton(onClick={mediaApps=false}){Text(stringResource(R.string.gt_done))}})
    if(audioManage)AlertDialog(onDismissRequest={audioManage=false},title={Text(stringResource(R.string.audio_manage_title))},text={
     LazyColumn(Modifier.heightIn(max=340.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
      item { Text(stringResource(R.string.audio_manage_note),style=MaterialTheme.typography.bodySmall) }
@@ -550,6 +585,10 @@ class MainActivity : ComponentActivity() {
            Text("›",fontSize=26.sp,color=MaterialTheme.colorScheme.onSurface)
           }
          }
+         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+          HomeMediaShortcut("DriveRadio",radioApp?:waveApp,R.drawable.ic_audio_fm,Modifier.weight(1f).testTag("home_drive_radio")){radioShortcuts=true}
+          HomeMediaShortcut("DriveLink",linkApp,R.drawable.ic_audio_bluetooth,Modifier.weight(1f).testTag("home_drive_link")){audioBluetooth=true}
+         }
          CockpitPlacesPanel(navigate,addressBook,recent,
           currentPosition={currentFix?.takeIf{gpsEnabled && androidx.core.content.ContextCompat.checkSelfPermission(this@MainActivity,android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED}?.let{fix->DestinationLaunchPolicy.position(fix.latitude,fix.longitude,(android.os.SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,fix.accuracy)}})
         }
@@ -611,12 +650,10 @@ class MainActivity : ComponentActivity() {
        }
        3 -> AudioCenter(
         activeApp=activeApp,session=activeApp?.let{sessions[it.pkg]},otherAudible=otherAudible.map{it.label},
-        waveApp=waveApp,waveInstalled=waveInstalled,waveState=radioSession.state,
-        fmApp=fmApp,fmConfigured=fmId.isNotBlank()&&fmSigner!=null,
-        linkInstalled=linkApp!=null,externalApps=externalAudioApps,activeId=activeId,
-        onWave={waveApp?.let(selectAudioApp)},onFm={if(fmApp!=null)selectAudioApp(fmApp) else fmPicker=true},
-        onBluetooth={audioBluetooth=true},onUsb={audioLocal=R.string.audio_usb},onInternal={audioLocal=R.string.audio_internal},onDab={audioLocal=R.string.audio_dab},
-        onExternal={audioApps=true},onManage={audioManage=true},onOpen={activeApp?.let{launch(it)}},
+        externalApps=externalAudioApps,activeId=activeId,multimediaCount=multimediaApps.size,
+        onUsb={audioLocal=R.string.audio_usb},onInternal={audioLocal=R.string.audio_internal},
+        onVideo={mediaVideo=true},onMultimedia={mediaApps=true},onExternal={audioApps=true},
+        onManage={audioManage=true},onOpen={activeApp?.let{launch(it)}},
         appIcon={app,modifier->AppIcon(app,modifier)}
        )
        2 -> LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(top=8.dp,bottom=12.dp)) {
@@ -676,7 +713,7 @@ class MainActivity : ComponentActivity() {
         item { DashboardToggle(R.string.compass_rotating_dial,rotatingCompass){rotatingCompass=it;prefs.edit().putBoolean("compass_rotating_dial",it).apply()} }
         item { HorizontalDivider() }
         item { SectionTitle(R.string.gt_audio_manage) }
-        item { OutlinedButton(onClick=openAudio,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.gt_audio_label))} }
+        item { OutlinedButton(onClick=openAudio,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.gt_media_label))} }
         item { HorizontalDivider() }
         item { SectionTitle(R.string.widget_title) }
         item { DashboardToggle(R.string.gt_widget_visible,homeWidget){homeWidget=it;prefs.edit().putBoolean("dashboard_widget_visible",it).apply()} }
@@ -772,7 +809,7 @@ class MainActivity : ComponentActivity() {
       }
      }
      }
-     CockpitDock(page,{page=it},if(homeActions)openAudio else null,if(homeActions)quickPhone else null,musicLabel=R.string.gt_audio_label)
+     CockpitDock(page,{page=it},if(homeActions)openAudio else null,if(homeActions)quickPhone else null,musicLabel=R.string.gt_media_label)
 
       if(odoEdit)AlertDialog(onDismissRequest={odoEdit=false},title={Text(stringResource(R.string.odo_calibrate))},
        text={Column{
@@ -802,6 +839,19 @@ class MainActivity : ComponentActivity() {
  }
  @Composable private fun DatePanel(now:LocalDateTime) {
   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) { Text(now.format(DateTimeFormatter.ofPattern("HH:mm")),fontSize=32.sp,fontWeight=FontWeight.Light); Text(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.weight(1f)) }
+ }
+ @Composable private fun HomeMediaShortcut(label:String,app:LaunchApp?,fallback:Int,modifier:Modifier,onClick:()->Unit){
+  Box(modifier){
+   GtNavigateShell{
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable(role=Role.Button,onClick=onClick).padding(horizontal=5.dp,vertical=3.dp),
+     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+     if(app!=null)AppIcon(app,Modifier.size(28.dp))
+     else Icon(painterResource(fallback),null,Modifier.size(25.dp),tint=MaterialTheme.colorScheme.primary)
+     Text(label,fontSize=13.sp,fontWeight=FontWeight.Black,fontStyle=FontStyle.Italic,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
+     Text("›",fontSize=20.sp)
+    }
+   }
+  }
  }
  @Composable private fun AppIcon(app:LaunchApp,modifier:Modifier=Modifier) {
   val icon=remember(app.component) { runCatching {

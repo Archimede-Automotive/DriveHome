@@ -295,4 +295,21 @@
     <string name="fm_confirmation_needed">Conferma il tuner FM fisico e la firma dell’app.</string>
     <string name="fm_confirm_physical">Conferma solo dopo aver verificato la ricezione dal tuner FM fisico dell’autoradio e dall’antenna, con la connessione Internet disattivata. Radio Internet e streaming di emittenti FM non sono tuner fisici. È una tua conferma, non un rilevamento hardware automatico.</string>
     <string name="fm_confirm_action">Conferma FM fisica</string>
+    <string name="gt_media_label">Media</string>
+    <string name="media_video">Video</string>
+    <string name="media_multimedia_apps">App multimediali</string>
+    <string name="media_video_locked">Riproduzione bloccata</string>
+    <string name="media_video_block_note">Video non integrato. Riproduzione, schermo intero e apertura di app video da questa pagina restano bloccati fino alla verifica di un sistema di sicurezza affidabile del veicolo. Nessun accesso ai filmati.</string>
+    <string name="media_apps_count">%1$d rilevate</string>
+    <string name="media_apps_note">App installate con categoria multimediale dichiarata ad Android. Solo inventario; nessuna apertura video da Media fino alla verifica di sicurezza.</string>
+    <string name="media_manage_hint">Configura accessi</string>
+    <string name="media_duration_unknown">Durata non disponibile</string>
+    <string name="media_repeat_all">Ripeti: tutti</string>
+    <string name="media_repeat_one">Ripeti: uno</string>
+    <string name="media_repeat_off">Ripeti: no</string>
+    <string name="media_repeat_unavailable">Ripeti non disp.</string>
+    <string name="media_shuffle_on">Casuale: sì</string>
+    <string name="media_shuffle_off">Casuale: no</string>
+    <string name="media_shuffle_unavailable">Casuale non disp.</string>
+    <string name="media_radio_transition">Provider radio disponibili sul dispositivo. DriveDAB/DriveRadio e DriveWave restano separati durante la migrazione. Il percorso FM originale è transitorio e il controllo del tuner non è verificato.</string>
 </resources>

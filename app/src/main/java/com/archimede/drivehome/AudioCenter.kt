@@ -38,39 +38,48 @@ import kotlin.math.*
  AudioAvailability.VERIFY_HARDWARE->R.string.audio_verify_hardware
 })
 
-/** New page only. No player service, file permission or second controller. */
+/** Media page: one controller, no local or video engine, no main-page scroll. */
 @Composable internal fun AudioCenter(
  activeApp:LaunchApp?,session:DriveWaveSession?,otherAudible:List<String>,
- waveApp:LaunchApp?,waveInstalled:Boolean,waveState:RadioState,
- fmApp:LaunchApp?,fmConfigured:Boolean,
- linkInstalled:Boolean,externalApps:List<LaunchApp>,activeId:String?,
- onWave:()->Unit,onFm:()->Unit,onBluetooth:()->Unit,onUsb:()->Unit,onInternal:()->Unit,onDab:()->Unit,
+ externalApps:List<LaunchApp>,activeId:String?,multimediaCount:Int,
+ onUsb:()->Unit,onInternal:()->Unit,onVideo:()->Unit,onMultimedia:()->Unit,
  onExternal:()->Unit,onManage:()->Unit,onOpen:()->Unit,appIcon:@Composable (LaunchApp,Modifier)->Unit
 ){
  val state=session?.state?:RadioState()
  val ready=AudioCenterPolicy.ready(state)
  val audible=AudioCenterPolicy.activity(state)
  val scheme=MaterialTheme.colorScheme
- val sources=AudioHubRegistry.snapshot(waveInstalled,waveApp!=null,waveState,
-  fmApp!=null,fmConfigured,linkInstalled,waveApp!=null&&activeId==waveApp.pkg,
-  fmApp!=null&&activeId==fmApp.pkg)
- Column(Modifier.fillMaxSize().testTag("audio_center"),verticalArrangement=Arrangement.spacedBy(8.dp)){
-  AudioHeading(R.string.gt_audio_label)
-  Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom=6.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+ var details by remember(session,ready,state.title){mutableStateOf(MediaPresentation())}
+ LaunchedEffect(session,ready,state.title){
+  if(ready&&session!=null)while(true){
+   details=session.presentation()
+   kotlinx.coroutines.delay(750L)
+  }else details=MediaPresentation()
+ }
+ BoxWithConstraints(Modifier.fillMaxSize().testTag("audio_center")){
+  // At short viewport heights keep the essential controls and all six tiles visible.
+  // Nominal portrait: 2 columns x 3 rows, fixed heading, compact adaptive player.
+  val compact=maxHeight<560.dp||maxWidth<340.dp||LocalDensity.current.fontScale>1.2f
+  val gap=if(compact)4.dp else 7.dp
+  Column(Modifier.fillMaxSize().padding(bottom=4.dp),verticalArrangement=Arrangement.spacedBy(gap)){
+   AudioHeading(R.string.gt_media_label)
    FiestaPanel(corner=14.dp,emphasized=true){
     AudioBand(if(otherAudible.isNotEmpty()&&!audible)R.string.audio_selected else R.string.audio_current)
-    Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
-      Box(Modifier.size(78.dp).clip(RoundedCornerShape(12.dp)).background(scheme.surface).border(1.dp,scheme.outline,RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){
-       if(activeApp!=null&&activeApp.pkg==AudioPeer.WAVE.pkg)appIcon(activeApp,Modifier.size(68.dp))
-       else if(ready&&state.artwork!=null)Image(state.artwork.asImageBitmap(),null,Modifier.size(72.dp))
-       else if(activeApp!=null)appIcon(activeApp,Modifier.size(68.dp))
-       else Icon(painterResource(R.drawable.ic_quick_music),null,Modifier.size(40.dp),tint=scheme.onSurfaceVariant)
+    Column(Modifier.fillMaxWidth().padding(if(compact)5.dp else 8.dp),verticalArrangement=Arrangement.spacedBy(gap)){
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+      val cover=if(compact)54.dp else 76.dp
+      Box(Modifier.size(cover).clip(RoundedCornerShape(10.dp)).background(scheme.surface).border(1.dp,scheme.outline,RoundedCornerShape(10.dp)),contentAlignment=Alignment.Center){
+       if(ready&&state.artwork!=null)Image(state.artwork.asImageBitmap(),null,Modifier.fillMaxSize().padding(3.dp))
+       else if(activeApp!=null)appIcon(activeApp,Modifier.size(cover-8.dp))
+       else Icon(painterResource(R.drawable.ic_quick_music),null,Modifier.size(32.dp),tint=scheme.onSurfaceVariant)
       }
-      Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
-       Text(activeApp?.label?:stringResource(R.string.audio_no_source),fontSize=16.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
-       if(ready)Text(state.title?:stringResource(if(activeApp?.pkg==AudioPeer.WAVE.pkg)R.string.no_station else R.string.gt_no_track),fontSize=22.sp,fontWeight=FontWeight.Black,maxLines=2,overflow=TextOverflow.Ellipsis)
-       if(ready&&!state.subtitle.isNullOrBlank())Text(state.subtitle,style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis)
+      Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(1.dp)){
+       Text(activeApp?.label?:stringResource(R.string.audio_no_source),fontSize=12.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+       if(ready)Text(state.title?:stringResource(if(activeApp?.pkg==AudioPeer.WAVE.pkg)R.string.no_station else R.string.gt_no_track),fontSize=if(compact)16.sp else 21.sp,fontWeight=FontWeight.Black,maxLines=1,overflow=TextOverflow.Ellipsis)
+       if(ready) {
+        val secondary=listOfNotNull(details.artist?:state.subtitle,details.album).distinct().joinToString(" · ")
+        if(secondary.isNotBlank())Text(secondary,fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+       }
        val status=when{
         activeApp==null->R.string.audio_no_source
         audible->R.string.audio_status_playing
@@ -80,104 +89,84 @@ import kotlin.math.*
         activeApp.pkg==AudioPeer.WAVE.pkg->R.string.gt_audio_connect
         else->R.string.gt_audio_external
        }
-       Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+       Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
         if(audible)AudioActivity()
-        Text(stringResource(status),color=scheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
+        Text(stringResource(status),fontSize=11.sp,color=scheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
        }
       }
      }
-     if(otherAudible.isNotEmpty())Text(stringResource(if(audible)R.string.audio_other_playing else R.string.audio_other_active,otherAudible.joinToString(", ")),color=scheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
-     BoxWithConstraints(Modifier.fillMaxWidth()){
-      val inline=AudioCenterPolicy.inlineControls(maxWidth.value,LocalDensity.current.fontScale)
-      val controls:@Composable RowScope.()->Unit={
-       AudioControl(R.drawable.ic_audio_prev,R.string.previous,AudioCenterPolicy.previous(state),false,Modifier.weight(1f)){session?.previous()}
-       AudioControl(if(state.playing)R.drawable.ic_audio_pause else R.drawable.ic_audio_play,if(state.playing)R.string.pause else R.string.play,AudioCenterPolicy.playPause(state),true,Modifier.weight(1f)){session?.toggle()}
-       AudioControl(R.drawable.ic_audio_next,R.string.next,AudioCenterPolicy.next(state),false,Modifier.weight(1f)){session?.next()}
-       AudioControl(R.drawable.ic_audio_stop,R.string.stop,AudioCenterPolicy.stop(state),false,Modifier.weight(1f)){session?.stop()}
+     if(otherAudible.isNotEmpty())Text(stringResource(if(audible)R.string.audio_other_playing else R.string.audio_other_active,otherAudible.joinToString(", ")),color=scheme.onSurfaceVariant,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+     val progress=MediaPagePolicy.progress(details.positionMs,details.durationMs)
+     if(ready&&progress!=null){
+      Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+       Text(mediaTime(details.positionMs),fontSize=10.sp)
+       Box(Modifier.weight(1f).height(5.dp).background(scheme.outline.copy(alpha=.45f),RoundedCornerShape(4.dp))){
+        Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(scheme.primary,RoundedCornerShape(4.dp)))
+       }
+       Text(mediaTime(details.durationMs),fontSize=10.sp)
       }
-      if(inline)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
-       controls()
-       AudioOpenButton(activeApp!=null,onOpen,Modifier.weight(1.7f))
-      }else Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
-       Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),content=controls)
-       AudioOpenButton(activeApp!=null,onOpen,Modifier.fillMaxWidth())
-      }
+     }else Text(stringResource(R.string.media_duration_unknown),fontSize=10.sp,color=scheme.onSurfaceVariant,maxLines=1)
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically){
+      AudioControl(R.drawable.ic_audio_prev,R.string.previous,AudioCenterPolicy.previous(state),false,Modifier.weight(1f)){session?.previous()}
+      AudioControl(if(state.playing)R.drawable.ic_audio_pause else R.drawable.ic_audio_play,if(state.playing)R.string.pause else R.string.play,AudioCenterPolicy.playPause(state),true,Modifier.weight(1f)){session?.toggle()}
+      AudioControl(R.drawable.ic_audio_next,R.string.next,AudioCenterPolicy.next(state),false,Modifier.weight(1f)){session?.next()}
+      AudioControl(R.drawable.ic_audio_stop,R.string.stop,AudioCenterPolicy.stop(state),false,Modifier.weight(1f)){session?.stop()}
+      AudioControl(R.drawable.ic_audio_open,R.string.open_external_app,activeApp!=null,false,Modifier.weight(1f),onOpen)
      }
-     Text(stringResource(R.string.audio_controls_note),style=MaterialTheme.typography.labelMedium,color=scheme.onSurfaceVariant)
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+      val repeatLabel=when(details.repeatMode){
+       androidx.media3.common.Player.REPEAT_MODE_ALL->R.string.media_repeat_all
+       androidx.media3.common.Player.REPEAT_MODE_ONE->R.string.media_repeat_one
+       androidx.media3.common.Player.REPEAT_MODE_OFF->R.string.media_repeat_off
+       else->R.string.media_repeat_unavailable
+      }
+      val shuffleLabel=when(details.shuffleEnabled){true->R.string.media_shuffle_on;false->R.string.media_shuffle_off;null->R.string.media_shuffle_unavailable}
+      MediaModeButton(repeatLabel,ready&&details.repeatMode!=null,Modifier.weight(1f)){session?.cycleRepeat();details=session?.presentation()?:MediaPresentation()}
+      MediaModeButton(shuffleLabel,ready&&details.shuffleEnabled!=null,Modifier.weight(1f)){session?.toggleShuffle();details=session?.presentation()?:MediaPresentation()}
+     }
     }
    }
-   FiestaPanel(corner=14.dp,emphasized=true){
-    AudioBand(R.string.gt_audio_sources)
-    Column(Modifier.fillMaxWidth().padding(8.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-     // Two columns in normal portrait; large fonts and narrow screens may stack.
-     BoxWithConstraints(Modifier.fillMaxWidth()){
-      val density=LocalDensity.current
-      val columns=AudioCenterPolicy.sourceColumns(maxWidth.value,density.fontScale)
-      val lines=AudioCenterPolicy.sourceTileLines(density.fontScale)
-      // One common height for the entire grid, not a per-row intrinsic height.
-      val tileHeight=maxOf(74.dp,with(density){(16.sp.toDp()+14.sp.toDp())*lines.toFloat()+20.dp})
-      Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
-       val tiles=sources.map{tile->
-        val (icon,title)=when(tile.source){
-         AudioHubSource.AM_FM->R.drawable.ic_audio_fm to R.string.audio_am_fm
-         AudioHubSource.DAB_PLUS->R.drawable.ic_audio_fm to R.string.audio_dab
-         AudioHubSource.INTERNET->R.drawable.ic_audio_internet to R.string.audio_internet
-         AudioHubSource.INTERNAL->R.drawable.ic_audio_storage to R.string.audio_internal
-         AudioHubSource.USB->R.drawable.ic_audio_usb to R.string.audio_usb
-         AudioHubSource.BLUETOOTH->R.drawable.ic_audio_bluetooth to R.string.audio_bluetooth
-        }
-        val action=when(tile.route){
-         AudioHubRoute.WAVE_SESSION->onWave
-         AudioHubRoute.LEGACY_FM,AudioHubRoute.FM_SETUP->onFm
-         AudioHubRoute.LINK_DIAGNOSTICS->onBluetooth
-         AudioHubRoute.UNAVAILABLE->when(tile.source){
-          AudioHubSource.DAB_PLUS->onDab
-          AudioHubSource.INTERNAL->onInternal
-          AudioHubSource.USB->onUsb
-          AudioHubSource.BLUETOOTH->onBluetooth
-          else->({ })
-         }
-        }
-        val status=if(tile.route==AudioHubRoute.LEGACY_FM)stringResource(R.string.audio_fm_transitional) else tile.availability.label()
-        AudioTileData(icon,title,status,tile.selected,
-         tile.source!=AudioHubSource.INTERNET||tile.route==AudioHubRoute.WAVE_SESSION,action)
-       }
-       for(group in tiles.chunked(columns)){
-        Row(Modifier.fillMaxWidth().height(tileHeight),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-         group.forEach{AudioSourceTile(it,Modifier.weight(1f).fillMaxHeight())}
-        }
-       }
-      }
+   val externalStatus=if(externalApps.isEmpty())stringResource(R.string.audio_not_configured) else stringResource(R.string.audio_count,externalApps.size)
+   val tiles=MediaPagePolicy.tiles.map{tile->when(tile){
+    MediaTile.MUSIC_APPS->MediaTileData(tile,R.drawable.ic_quick_music,R.string.audio_external_apps,externalStatus,externalApps.any{it.pkg==activeId},onExternal)
+    MediaTile.INTERNAL->MediaTileData(tile,R.drawable.ic_audio_storage,R.string.audio_internal,stringResource(R.string.audio_not_integrated),false,onInternal)
+    MediaTile.USB->MediaTileData(tile,R.drawable.ic_audio_usb,R.string.audio_usb,stringResource(R.string.audio_not_integrated),false,onUsb)
+    MediaTile.VIDEO->MediaTileData(tile,R.drawable.ic_audio_play,R.string.media_video,stringResource(R.string.media_video_locked),false,onVideo)
+    MediaTile.MULTIMEDIA_APPS->MediaTileData(tile,R.drawable.ic_sport_apps,R.string.media_multimedia_apps,stringResource(R.string.media_apps_count,multimediaCount),false,onMultimedia)
+    MediaTile.MANAGE->MediaTileData(tile,R.drawable.ic_audio_manage,R.string.audio_manage_title,stringResource(R.string.media_manage_hint),false,onManage)
+   }}
+   Column(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(gap)){
+    for(group in tiles.chunked(2)){
+     Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(gap)){
+      group.forEach{MediaSourceTile(it,Modifier.weight(1f).fillMaxHeight(),compact)}
      }
-     // External apps are secondary, outside the fixed six-source grid.
-     val externalStatus=if(externalApps.isEmpty())AudioAvailability.NOT_CONFIGURED.label() else stringResource(R.string.audio_count,externalApps.size)
-     AudioSourceTile(AudioTileData(R.drawable.ic_quick_music,R.string.audio_external_apps,externalStatus,
-      externalApps.any{it.pkg==activeId},true,onExternal),Modifier.fillMaxWidth().testTag("audio_external_secondary"))
     }
-   }
-  }
-  // Independent of the scroll viewport: always above the original dock.
-  Box(Modifier.fillMaxWidth().padding(bottom=6.dp).testTag("audio_manage").audioMetal(false).clickable(role=Role.Button,onClick=onManage).heightIn(min=54.dp).padding(10.dp),contentAlignment=Alignment.Center){
-   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
-    Icon(painterResource(R.drawable.ic_audio_manage),null,Modifier.size(28.dp))
-    Text(stringResource(R.string.audio_manage_title),fontWeight=FontWeight.Bold,fontStyle=FontStyle.Italic,fontSize=17.sp,modifier=Modifier.weight(1f),maxLines=2,overflow=TextOverflow.Ellipsis)
-    Text("›",fontSize=25.sp)
    }
   }
  }
 }
-private data class AudioTileData(val icon:Int,val title:Int,val status:String,val selected:Boolean,val enabled:Boolean,val action:()->Unit)
-@Composable private fun AudioSourceTile(data:AudioTileData,modifier:Modifier){
+private fun mediaTime(ms:Long?):String{
+ if(ms==null||ms<0L)return "—"
+ val seconds=ms/1000L
+ return if(seconds>=3600L)String.format(java.util.Locale.ROOT,"%d:%02d:%02d",seconds/3600L,(seconds/60L)%60L,seconds%60L)
+ else String.format(java.util.Locale.ROOT,"%d:%02d",seconds/60L,seconds%60L)
+}
+private data class MediaTileData(val tile:MediaTile,val icon:Int,val title:Int,val status:String,val selected:Boolean,val action:()->Unit)
+@Composable private fun MediaSourceTile(data:MediaTileData,modifier:Modifier,compact:Boolean){
  val scheme=MaterialTheme.colorScheme
- val lines=AudioCenterPolicy.sourceTileLines(LocalDensity.current.fontScale)
- Row(modifier.audioMetal(data.selected).clickable(enabled=data.enabled,role=Role.Button,onClick=data.action).semantics{selected=data.selected}.heightIn(min=74.dp).padding(horizontal=7.dp,vertical=7.dp),
-  verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-  Icon(painterResource(data.icon),null,Modifier.size(30.dp),tint=if(data.selected)scheme.primary else scheme.onSurface)
-  Box(Modifier.width(1.dp).height(44.dp).background(scheme.outline.copy(alpha=.65f)))
-  Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
-   Text(stringResource(data.title),fontWeight=FontWeight.Black,fontStyle=FontStyle.Italic,fontSize=14.sp,lineHeight=16.sp,minLines=lines,maxLines=lines,overflow=TextOverflow.Ellipsis)
-   Text(data.status,fontSize=12.sp,lineHeight=14.sp,color=scheme.onSurfaceVariant,minLines=lines,maxLines=lines,overflow=TextOverflow.Ellipsis)
+ Row(modifier.testTag("media_"+data.tile.name.lowercase(java.util.Locale.ROOT)).audioMetal(data.selected).clickable(role=Role.Button,onClick=data.action).semantics{selected=data.selected}.padding(horizontal=5.dp,vertical=2.dp),
+  verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+  Icon(painterResource(data.icon),null,Modifier.size(if(compact)23.dp else 30.dp),tint=if(data.selected)scheme.primary else scheme.onSurface)
+  Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(1.dp)){
+   Text(stringResource(data.title),fontWeight=FontWeight.Black,fontStyle=FontStyle.Italic,fontSize=if(compact)12.sp else 14.sp,lineHeight=if(compact)13.sp else 16.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+   Text(data.status,fontSize=if(compact)10.sp else 12.sp,lineHeight=if(compact)11.sp else 14.sp,color=scheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
   }
+ }
+}
+@Composable private fun MediaModeButton(label:Int,enabled:Boolean,modifier:Modifier,onClick:()->Unit){
+ val scheme=MaterialTheme.colorScheme
+ Box(modifier.heightIn(min=48.dp).audioMetal(false).clickable(enabled=enabled,role=Role.Button,onClick=onClick).padding(horizontal=3.dp),contentAlignment=Alignment.Center){
+  Text(stringResource(label),fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis,color=scheme.onSurface.copy(alpha=if(enabled)1f else .45f))
  }
 }
 @Composable private fun AudioHeading(label:Int){

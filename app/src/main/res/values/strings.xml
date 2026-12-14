@@ -295,4 +295,21 @@
     <string name="fm_confirmation_needed">Confirm the physical FM tuner and app signature again.</string>
     <string name="fm_confirm_physical">Confirm only after testing reception using the head unit’s actual FM hardware tuner and antenna with network access disabled. Internet radio and streaming FM stations are not a physical tuner. Confirmation is your observation, not automatic hardware detection.</string>
     <string name="fm_confirm_action">Confirm physical FM</string>
+    <string name="gt_media_label">Media</string>
+    <string name="media_video">Video</string>
+    <string name="media_multimedia_apps">Multimedia apps</string>
+    <string name="media_video_locked">Playback disabled</string>
+    <string name="media_video_block_note">Video is not integrated. Playback, full screen and video app launch from this page remain disabled until a reliable vehicle safety interlock is validated. No video files are accessed.</string>
+    <string name="media_apps_count">%1$d detected</string>
+    <string name="media_apps_note">Installed apps with a multimedia category declared by Android. Inventory only; no video launch from Media until safety validation.</string>
+    <string name="media_manage_hint">Configure access</string>
+    <string name="media_duration_unknown">Duration unavailable</string>
+    <string name="media_repeat_all">Repeat: all</string>
+    <string name="media_repeat_one">Repeat: one</string>
+    <string name="media_repeat_off">Repeat: off</string>
+    <string name="media_repeat_unavailable">Repeat unavailable</string>
+    <string name="media_shuffle_on">Shuffle: on</string>
+    <string name="media_shuffle_off">Shuffle: off</string>
+    <string name="media_shuffle_unavailable">Shuffle unavailable</string>
+    <string name="media_radio_transition">Radio providers available on this device. DriveDAB/DriveRadio and DriveWave remain separate during migration. The original FM route is transitional and tuner control is unverified.</string>
 </resources>

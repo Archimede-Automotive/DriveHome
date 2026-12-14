@@ -189,6 +189,34 @@ internal class DriveWaveSession(
    serviceComponent=if(external)component.flattenToShortString() else null,
    connectionDiagnostic=diagnostic("CONNECTED"),navigationDiagnostic=if(external) navigationDetails(c) else null)
  }
+ /** Read-only presentation snapshot for the Media page, not a second player. */
+ fun presentation():MediaPresentation {
+  val c=controller?:return MediaPresentation()
+  if(!trusted()||!state.connected)return MediaPresentation()
+  val metadata=if(c.isCommandAvailable(Player.COMMAND_GET_METADATA))c.mediaMetadata else androidx.media3.common.MediaMetadata.EMPTY
+  val item=if(c.isCommandAvailable(Player.COMMAND_GET_CURRENT_MEDIA_ITEM))c.currentMediaItem else null
+  fun clean(value:CharSequence?)=value?.toString()?.filterNot{it.isISOControl()}?.take(160)?.takeIf{it.isNotBlank()}
+  val duration=if(item!=null)c.duration.takeIf{it>0L} else null
+  val position=if(duration!=null)c.currentPosition.takeIf{it>=0L}?.coerceAtMost(duration) else null
+  return MediaPresentation(clean(metadata.artist?:item?.mediaMetadata?.artist),
+   clean(metadata.albumTitle?:item?.mediaMetadata?.albumTitle),position,duration,
+   if(item!=null&&c.isCommandAvailable(Player.COMMAND_SET_REPEAT_MODE))c.repeatMode else null,
+   if(item!=null&&c.isCommandAvailable(Player.COMMAND_SET_SHUFFLE_MODE))c.shuffleModeEnabled else null)
+ }
+ fun cycleRepeat() {
+  val c=controller?:return
+  val mode=presentation().repeatMode?:return
+  if(c.isCommandAvailable(Player.COMMAND_SET_REPEAT_MODE))c.repeatMode=when(mode){
+   Player.REPEAT_MODE_OFF->Player.REPEAT_MODE_ALL
+   Player.REPEAT_MODE_ALL->Player.REPEAT_MODE_ONE
+   else->Player.REPEAT_MODE_OFF
+  }
+ }
+ fun toggleShuffle() {
+  val c=controller?:return
+  val enabled=presentation().shuffleEnabled?:return
+  if(c.isCommandAvailable(Player.COMMAND_SET_SHUFFLE_MODE))c.shuffleModeEnabled=!enabled
+ }
  fun toggle() {
   refresh()
   val c=controller ?: return
