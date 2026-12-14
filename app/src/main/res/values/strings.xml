@@ -286,6 +286,7 @@
     <string name="audio_inspect_no_service">No visible service matching the public media service actions.</string>
     <string name="audio_inspect_service_flags">Exported: %1$s · Enabled: %2$s · Permission: %3$s · Granted: %4$s</string>
     <string name="audio_inspect_not_connected">No connected session</string>
+    <string name="audio_inspect_connection_diagnostic">Connection diagnostic: %1$s</string>
     <string name="audio_inspect_no_commands">No advertised transport commands</string>
     <string name="fm_confirmation_needed">Confirm the physical FM tuner and app signature again.</string>
     <string name="fm_confirm_physical">Confirm only after testing reception using the head unit’s actual FM hardware tuner and antenna with network access disabled. Internet radio and streaming FM stations are not a physical tuner. Confirmation is your observation, not automatic hardware detection.</string>

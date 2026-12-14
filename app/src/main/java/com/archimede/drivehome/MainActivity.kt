@@ -434,6 +434,8 @@ class MainActivity : ComponentActivity() {
       item{
        Text(stringResource(if(current?.connected==true)R.string.audio_session_connected else R.string.audio_inspect_not_connected))
        current?.serviceComponent?.let{Text(it,style=MaterialTheme.typography.labelSmall)}
+        current?.connectionDiagnostic?.let{Text(stringResource(R.string.audio_inspect_connection_diagnostic,it),style=MaterialTheme.typography.labelSmall)}
+        current?.navigationDiagnostic?.let{Text(it,style=MaterialTheme.typography.labelSmall)}
        if(current?.verified==true&&current.connected){
         val commands=listOfNotNull(
          if(current.canPlay)stringResource(R.string.play) else null,

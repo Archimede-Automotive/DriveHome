@@ -286,6 +286,7 @@
     <string name="audio_inspect_no_service">Nessun servizio visibile corrispondente alle azioni multimediali pubbliche.</string>
     <string name="audio_inspect_service_flags">Esportato: %1$s · Abilitato: %2$s · Permesso: %3$s · Concesso: %4$s</string>
     <string name="audio_inspect_not_connected">Nessuna sessione collegata</string>
+    <string name="audio_inspect_connection_diagnostic">Diagnostica connessione: %1$s</string>
     <string name="audio_inspect_no_commands">Nessun comando di riproduzione disponibile</string>
     <string name="fm_confirmation_needed">Conferma il tuner FM fisico e la firma dell’app.</string>
     <string name="fm_confirm_physical">Conferma solo dopo aver verificato la ricezione dal tuner FM fisico dell’autoradio e dall’antenna, con la connessione Internet disattivata. Radio Internet e streaming di emittenti FM non sono tuner fisici. È una tua conferma, non un rilevamento hardware automatico.</string>
