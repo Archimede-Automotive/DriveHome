@@ -281,14 +281,11 @@ class MainActivity : ComponentActivity() {
   var audioManage by remember { mutableStateOf(false) }
   var audioApps by remember { mutableStateOf(false) }
   var audioBluetooth by remember { mutableStateOf(false) }
-  var radioShortcuts by remember { mutableStateOf(false) }
   var mediaVideo by remember { mutableStateOf(false) }
   var mediaApps by remember { mutableStateOf(false) }
   var audioLocal by remember { mutableStateOf<Int?>(null) }
   val waveApp=integratedApps.firstOrNull{it.pkg==AudioPeer.WAVE.pkg}
   val linkApp=apps.firstOrNull{it.pkg=="com.archimede.drivelink"}
-  // Radio retains the released DriveDAB package during migration.
-  val radioApp=apps.firstOrNull{it.pkg=="com.archimede.drivedab"}
   val multimediaApps=remember(apps,updateInventoryRevision){
    apps.distinctBy{it.pkg}.mapNotNull{app->
     val category=runCatching{packageManager.getApplicationInfo(app.pkg,0).category}.getOrNull()
@@ -346,18 +343,6 @@ class MainActivity : ComponentActivity() {
   }
   BackHandler(page!=0) { page=0 }
   MaterialTheme(colorScheme=colors) {
-   if(radioShortcuts)AlertDialog(onDismissRequest={radioShortcuts=false},title={Text("DriveRadio")},text={
-    Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
-     Text(stringResource(R.string.media_radio_transition),style=MaterialTheme.typography.bodySmall)
-     listOfNotNull(radioApp,waveApp).distinctBy{it.pkg}.forEach{app->
-      Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable{radioShortcuts=false;launch(app)}.padding(4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-       AppIcon(app,Modifier.size(32.dp));Text(app.label,Modifier.weight(1f));Text("›")
-      }
-     }
-     if(radioApp==null&&waveApp==null)Text(stringResource(R.string.audio_app_missing))
-     OutlinedButton(onClick={radioShortcuts=false;if(fmApp!=null)openSource(fmApp) else fmPicker=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(stringResource(R.string.audio_fm_transitional))}
-    }
-   },confirmButton={TextButton(onClick={radioShortcuts=false}){Text(stringResource(R.string.gt_done))}})
    if(mediaVideo)AlertDialog(onDismissRequest={mediaVideo=false},title={Text(stringResource(R.string.media_video))},text={Text(stringResource(R.string.media_video_block_note))},confirmButton={TextButton(onClick={mediaVideo=false}){Text(stringResource(R.string.gt_done))}})
    if(mediaApps)AlertDialog(onDismissRequest={mediaApps=false},title={Text(stringResource(R.string.media_multimedia_apps))},text={
     LazyColumn(Modifier.heightIn(max=340.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -585,10 +570,6 @@ class MainActivity : ComponentActivity() {
            Text("›",fontSize=26.sp,color=MaterialTheme.colorScheme.onSurface)
           }
          }
-         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-          HomeMediaShortcut("DriveRadio",radioApp?:waveApp,R.drawable.ic_audio_fm,Modifier.weight(1f).testTag("home_drive_radio")){radioShortcuts=true}
-          HomeMediaShortcut("DriveLink",linkApp,R.drawable.ic_audio_bluetooth,Modifier.weight(1f).testTag("home_drive_link")){audioBluetooth=true}
-         }
          CockpitPlacesPanel(navigate,addressBook,recent,
           currentPosition={currentFix?.takeIf{gpsEnabled && androidx.core.content.ContextCompat.checkSelfPermission(this@MainActivity,android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED}?.let{fix->DestinationLaunchPolicy.position(fix.latitude,fix.longitude,(android.os.SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,fix.accuracy)}})
         }
@@ -620,7 +601,7 @@ class MainActivity : ComponentActivity() {
           // Derive the gauge budget from the exact padded viewport, not a second dp subtraction.
           BoxWithConstraints(Modifier.fillMaxSize().padding(bottom=8.dp)){
            val viewport=maxHeight
-           Box(Modifier.fillMaxSize().homeOverflowScroll()){
+           Box(Modifier.fillMaxSize().homeOverflowScroll(reportPortraitFit=true)){
             HomePortraitBody(viewport,if(homeWidget)8.dp else 4.dp,gps={gpsBody(it)}){
              searchBody();if(homeWidget)mapBody()
              if(displayMedia)mediaBody()
@@ -839,19 +820,6 @@ class MainActivity : ComponentActivity() {
  }
  @Composable private fun DatePanel(now:LocalDateTime) {
   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) { Text(now.format(DateTimeFormatter.ofPattern("HH:mm")),fontSize=32.sp,fontWeight=FontWeight.Light); Text(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.weight(1f)) }
- }
- @Composable private fun HomeMediaShortcut(label:String,app:LaunchApp?,fallback:Int,modifier:Modifier,onClick:()->Unit){
-  Box(modifier){
-   GtNavigateShell{
-    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable(role=Role.Button,onClick=onClick).padding(horizontal=5.dp,vertical=3.dp),
-     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-     if(app!=null)AppIcon(app,Modifier.size(28.dp))
-     else Icon(painterResource(fallback),null,Modifier.size(25.dp),tint=MaterialTheme.colorScheme.primary)
-     Text(label,fontSize=13.sp,fontWeight=FontWeight.Black,fontStyle=FontStyle.Italic,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
-     Text("›",fontSize=20.sp)
-    }
-   }
-  }
  }
  @Composable private fun AppIcon(app:LaunchApp,modifier:Modifier=Modifier) {
   val icon=remember(app.component) { runCatching {

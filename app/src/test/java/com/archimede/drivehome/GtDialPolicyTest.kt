@@ -14,6 +14,10 @@ class GtDialPolicyTest {
   assertEquals(137.7f,GtDialPolicy.radius(340f,200f),.01f)
   assertTrue(GtDialPolicy.radius(340f,150f)*1.31f<=142.01f)
  }
+ @Test fun proprietaryAppsAreOptionalSeparateSuggestions(){
+  assertEquals(listOf("com.archimede.drivedab"),GtDialPolicy.suggestedPackages.single{ "com.archimede.drivedab" in it })
+  assertEquals(listOf("com.archimede.drivelink"),GtDialPolicy.suggestedPackages.single{ "com.archimede.drivelink" in it })
+ }
  @Test fun localLabelIsOptionalAndBounded(){
   assertEquals("Ford Fiesta VI",GtDialPolicy.vehicleLabel("Ford Fiesta VI"))
   assertEquals("Golf",GtDialPolicy.vehicleLabel("Golf"))

@@ -12,7 +12,10 @@ internal object GtDialPolicy {
   listOf("com.spotify.music"),
   listOf("com.google.android.youtube"),
   listOf("com.google.android.dialer","com.samsung.android.dialer","com.android.dialer"),
-  listOf("com.whatsapp","com.whatsapp.w4b")
+  listOf("com.whatsapp","com.whatsapp.w4b"),
+  // DriveRadio currently retains the released DriveDAB package. Suggestions are optional.
+  listOf("com.archimede.drivedab"),
+  listOf("com.archimede.drivelink")
  )
  fun radius(width:Float,height:Float):Float = minOf(width*.405f,(height-8f).coerceAtLeast(1f)/1.31f).coerceAtLeast(1f)
  /** One radius for the semicircle and ticks; inset also leaves room for the existing glow. */

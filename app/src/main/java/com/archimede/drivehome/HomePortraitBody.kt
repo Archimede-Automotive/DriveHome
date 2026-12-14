@@ -8,6 +8,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -21,9 +22,11 @@ import androidx.compose.ui.unit.Dp
 /** The same scroll layout always measures the real range, even when gestures are disabled.
  * No range means no drag/fling; short windows and large accessible content retain scrolling.
  */
-@Composable internal fun Modifier.homeOverflowScroll():Modifier{
+@Composable internal fun Modifier.homeOverflowScroll(reportPortraitFit:Boolean=false):Modifier{
  val state=rememberScrollState()
- return verticalScroll(state,enabled=CockpitLayoutPolicy.homeCanScroll(state.maxValue))
+ // Report the real measured range for emulator QA, without modifying appearance.
+ val tagged=if(reportPortraitFit)testTag(if(state.maxValue==0)"home_portrait_fitted" else "home_portrait_unfitted") else this
+ return tagged.verticalScroll(state,enabled=CockpitLayoutPolicy.homeCanScroll(state.maxValue))
 }
 
 /** Measure real controls, metadata and optional widget before sizing the instrument.
