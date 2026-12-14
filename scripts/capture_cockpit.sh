@@ -1,16 +1,62 @@
 #!/usr/bin/env bash
 set -euo pipefail
-mkdir -p visual-evidence
 apk="$1"
 pkg=com.archimede.drivehome
-adb install -r "$apk"
+evidence="visual-evidence/${VISUAL_ATTEMPT:-single}"
+mkdir -p "$evidence"
+rm -f "$evidence/transport-lost" "$evidence/complete"
+serial="${ANDROID_SERIAL:-emulator-5554}"
+phase=setup
+adb_limit() {
+  local limit="$1"; shift
+  timeout --kill-after=5s "$limit" adb -s "$serial" "$@"
+}
+adb() { adb_limit 35s "$@"; }
+on_exit() {
+  local rc=$?
+  trap - EXIT
+  if [[ "$rc" == 0 ]]; then return; fi
+  set +e
+  echo "::error::Visual test failed at phase=$phase rc=$rc"
+  local state
+  state=$(adb_limit 8s get-state 2>&1)
+  printf 'ADB state: %s\n' "$state"
+  # A failed assertion is never an infrastructure retry. Only a genuinely
+  # unavailable ADB transport before geometric assertions permits one fresh AVD.
+  if [[ "$phase" != geometry && "$phase" != application_anr && "$state" != device ]]; then
+    printf '%s\n' "$state" > "$evidence/transport-lost"
+  fi
+  timeout 8s adb devices -l || true
+  free -m || true
+  ps -eo pid,comm,rss --sort=-rss | head -n 12 || true
+  if [[ -r /sys/fs/cgroup/memory.events ]]; then cat /sys/fs/cgroup/memory.events; fi
+  timeout 8s sudo -n dmesg 2>/dev/null | grep -Ei 'oom|out of memory|killed process|segfault|qemu|emulator' | tail -n 20 || true
+  if [[ "$state" == device ]]; then
+    adb_limit 10s shell dumpsys activity activities > "$evidence/failure-activities.txt" 2>&1 || true
+    adb_limit 10s shell dumpsys window windows > "$evidence/failure-windows.txt" 2>&1 || true
+    adb_limit 10s logcat -d -t 200 -s AndroidRuntime ActivityManager > "$evidence/failure-runtime.txt" 2>&1 || true
+  fi
+  exit "$rc"
+}
+trap on_exit EXIT
+# Boot completion alone does not establish that package/window services are ready.
+boot_ready=0
+for attempt in 1 2 3 4 5 6; do
+  if [[ "$(adb_limit 8s shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]] &&
+     adb_limit 8s shell cmd package list packages android >/dev/null 2>&1; then
+    boot_ready=1; break
+  fi
+  sleep 3
+done
+[[ "$boot_ready" == 1 ]]
+adb_limit 120s install -r "$apk"
 adb shell input keyevent 82
 # This is a disposable CI emulator. Make DriveHome the Home activity before
 # changing the display configuration, so the stock launcher cannot cover it.
 adb shell cmd package set-home-activity --user 0 "$pkg/.MainActivity"
 adb shell am force-stop --user 0 com.google.android.apps.nexuslauncher
 adb shell am force-stop --user 0 com.android.launcher3
-adb shell input keyevent KEYCODE_HOME
+## Avoid launching the app before the test viewport and fixture preferences are set.
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system font_scale 1.0
 adb shell cmd locale set-app-locales "$pkg" --user 0 --locales it-IT || true
@@ -28,15 +74,17 @@ capture() {
   adb shell wm density "$density"
   adb shell settings put system user_rotation "$orientation"
   printf '<map><string name="theme">%s</string><string name="oem_fm_component">%s</string><set name="favorites"><string>%s</string></set><boolean name="road_limit_diagnostics" value="true"/></map>' "$mode" "$component" "$component" | adb shell "run-as $pkg sh -c 'mkdir -p shared_prefs && cat > shared_prefs/drivehome.xml'"
+  phase=acquisition
   adb shell am start -W -n "$pkg/.MainActivity"
-  local xml="visual-evidence/$label.xml"
+  local xml="$evidence/$label.xml"
   local acquired=0
   for attempt in 1 2 3 4 5 6; do
     sleep 5
     adb shell pidof "$pkg" >/dev/null
+    [[ "$(adb_limit 8s get-state)" == device ]]
     adb shell rm -f /sdcard/drivehome-ui.xml
     rm -f "$xml"
-    if adb shell uiautomator dump /sdcard/drivehome-ui.xml >/dev/null 2>&1 &&
+    if adb_limit 35s shell timeout 25 uiautomator dump /sdcard/drivehome-ui.xml > "$evidence/$label-dump.log" 2>&1 &&
        adb pull /sdcard/drivehome-ui.xml "$xml" >/dev/null 2>&1 &&
        test -s "$xml"; then
       # Acquisition must belong to our actual app. Never accept a system
@@ -45,26 +93,33 @@ capture() {
         acquired=1
         break
       fi
-      cp "$xml" "visual-evidence/$label-foreign-window.xml"
+      cp "$xml" "$evidence/$label-foreign-window.xml"
+      python3 -c 'import sys,xml.etree.ElementTree as E; print("Foreign UI package:",next(E.parse(sys.argv[1]).getroot().iter("node")).get("package"))' "$xml"
       echo "Foreign window captured; checking for stock launcher ANR"
       # Only dismiss the exact known stock-launcher failure, not DriveHome ANRs.
       if grep -Fq "Pixel Launcher isn" "$xml" && grep -Fq 'resource-id="android:id/aerr_close"' "$xml"; then
         adb shell am force-stop --user 0 com.google.android.apps.nexuslauncher
+      elif grep -Fq 'resource-id="android:id/aerr_close"' "$xml"; then
+        echo "::error::Unexpected ANR window; not an accepted visual result"
+        phase=application_anr
+        return 1
       fi
       adb shell am start -W -n "$pkg/.MainActivity"
     fi
     echo "DriveHome UI tree not ready ($label, attempt $attempt/6)"
   done
-  adb exec-out screencap -p > "visual-evidence/$label.png"
-  test -s "visual-evidence/$label.png"
+  adb exec-out screencap -p > "$evidence/$label.png"
+  test -s "$evidence/$label.png"
   if [[ "$acquired" != 1 ]]; then
-    adb shell dumpsys activity activities > "visual-evidence/$label-activities.txt"
-    adb shell dumpsys window windows > "visual-evidence/$label-windows.txt"
-    adb logcat -d -s AndroidRuntime ActivityManager > "visual-evidence/$label-runtime.txt"
+    adb shell dumpsys activity activities > "$evidence/$label-activities.txt"
+    adb shell dumpsys window windows > "$evidence/$label-windows.txt"
+    adb logcat -d -s AndroidRuntime ActivityManager > "$evidence/$label-runtime.txt"
     echo "::error::Unable to acquire a fresh DriveHome UI tree"
     exit 1
   fi
+  phase=geometry
   python3 scripts/check_cockpit_bounds.py "$xml" "$density" "$orientation"
+  phase=between_profiles
 }
 # ~360dp and ~393dp phone widths; true portrait 19.5:9 plus landscape.
 capture DARK 1080x2340 0 480 dark-360
@@ -72,3 +127,5 @@ capture LIGHT 1080x2340 0 440 light-393
 capture DARK 1080x1920 1 320 dark-landscape
 adb shell wm size reset
 adb shell wm density reset
+# This sentinel is written only after all three actual UI checks succeeded.
+printf "%s\n" "dark-360 light-393 dark-landscape" > "$evidence/complete"
