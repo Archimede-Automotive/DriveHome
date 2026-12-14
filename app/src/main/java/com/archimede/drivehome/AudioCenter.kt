@@ -42,17 +42,18 @@ import kotlin.math.*
 @Composable internal fun AudioCenter(
  activeApp:LaunchApp?,session:DriveWaveSession?,otherAudible:List<String>,
  waveApp:LaunchApp?,waveInstalled:Boolean,waveState:RadioState,
- fmApp:LaunchApp?,fmConfigured:Boolean,fmState:RadioState?,
+ fmApp:LaunchApp?,fmConfigured:Boolean,
  linkInstalled:Boolean,externalApps:List<LaunchApp>,activeId:String?,
- onWave:()->Unit,onFm:()->Unit,onBluetooth:()->Unit,onUsb:()->Unit,onInternal:()->Unit,
+ onWave:()->Unit,onFm:()->Unit,onBluetooth:()->Unit,onUsb:()->Unit,onInternal:()->Unit,onDab:()->Unit,
  onExternal:()->Unit,onManage:()->Unit,onOpen:()->Unit,appIcon:@Composable (LaunchApp,Modifier)->Unit
 ){
  val state=session?.state?:RadioState()
  val ready=AudioCenterPolicy.ready(state)
  val audible=AudioCenterPolicy.activity(state)
  val scheme=MaterialTheme.colorScheme
- val waveStatus=AudioCenterPolicy.availability(waveInstalled,true,waveApp!=null,waveState.connected,true)
- val fmStatus=AudioCenterPolicy.availability(fmApp!=null,fmConfigured,fmState?.verified==true,fmState?.connected==true,false)
+ val sources=AudioHubRegistry.snapshot(waveInstalled,waveApp!=null,waveState,
+  fmApp!=null,fmConfigured,linkInstalled,waveApp!=null&&activeId==waveApp.pkg,
+  fmApp!=null&&activeId==fmApp.pkg)
  Column(Modifier.fillMaxSize().testTag("audio_center"),verticalArrangement=Arrangement.spacedBy(8.dp)){
   AudioHeading(R.string.gt_audio_label)
   Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom=6.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
@@ -116,14 +117,31 @@ import kotlin.math.*
       // One common height for the entire grid, not a per-row intrinsic height.
       val tileHeight=maxOf(74.dp,with(density){(16.sp.toDp()+14.sp.toDp())*lines.toFloat()+20.dp})
       Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
-       val tiles=listOf(
-        AudioTileData(R.drawable.ic_audio_internet,R.string.audio_internet,waveStatus.label(),waveApp!=null&&activeId==waveApp.pkg,waveApp!=null,onWave),
-        AudioTileData(R.drawable.ic_audio_fm,R.string.fm_radio,fmStatus.label(),fmApp!=null&&activeId==fmApp.pkg,true,onFm),
-        AudioTileData(R.drawable.ic_audio_bluetooth,R.string.audio_bluetooth,stringResource(if(linkInstalled)R.string.audio_tile_link else R.string.audio_app_missing),false,true,onBluetooth),
-        AudioTileData(R.drawable.ic_audio_usb,R.string.audio_usb,AudioAvailability.NOT_INTEGRATED.label(),false,true,onUsb),
-        AudioTileData(R.drawable.ic_audio_storage,R.string.audio_internal,AudioAvailability.NOT_INTEGRATED.label(),false,true,onInternal),
-        AudioTileData(R.drawable.ic_quick_music,R.string.audio_external_apps,if(externalApps.isEmpty())AudioAvailability.NOT_CONFIGURED.label() else stringResource(R.string.audio_count,externalApps.size),externalApps.any{it.pkg==activeId},true,onExternal)
-       )
+       val tiles=sources.map{tile->
+        val (icon,title)=when(tile.source){
+         AudioHubSource.AM_FM->R.drawable.ic_audio_fm to R.string.audio_am_fm
+         AudioHubSource.DAB_PLUS->R.drawable.ic_audio_fm to R.string.audio_dab
+         AudioHubSource.INTERNET->R.drawable.ic_audio_internet to R.string.audio_internet
+         AudioHubSource.INTERNAL->R.drawable.ic_audio_storage to R.string.audio_internal
+         AudioHubSource.USB->R.drawable.ic_audio_usb to R.string.audio_usb
+         AudioHubSource.BLUETOOTH->R.drawable.ic_audio_bluetooth to R.string.audio_bluetooth
+        }
+        val action=when(tile.route){
+         AudioHubRoute.WAVE_SESSION->onWave
+         AudioHubRoute.LEGACY_FM,AudioHubRoute.FM_SETUP->onFm
+         AudioHubRoute.LINK_DIAGNOSTICS->onBluetooth
+         AudioHubRoute.UNAVAILABLE->when(tile.source){
+          AudioHubSource.DAB_PLUS->onDab
+          AudioHubSource.INTERNAL->onInternal
+          AudioHubSource.USB->onUsb
+          AudioHubSource.BLUETOOTH->onBluetooth
+          else->({ })
+         }
+        }
+        val status=if(tile.route==AudioHubRoute.LEGACY_FM)stringResource(R.string.audio_fm_transitional) else tile.availability.label()
+        AudioTileData(icon,title,status,tile.selected,
+         tile.source!=AudioHubSource.INTERNET||tile.route==AudioHubRoute.WAVE_SESSION,action)
+       }
        for(group in tiles.chunked(columns)){
         Row(Modifier.fillMaxWidth().height(tileHeight),horizontalArrangement=Arrangement.spacedBy(7.dp)){
          group.forEach{AudioSourceTile(it,Modifier.weight(1f).fillMaxHeight())}
@@ -131,6 +149,10 @@ import kotlin.math.*
        }
       }
      }
+     // External apps are secondary, outside the fixed six-source grid.
+     val externalStatus=if(externalApps.isEmpty())AudioAvailability.NOT_CONFIGURED.label() else stringResource(R.string.audio_count,externalApps.size)
+     AudioSourceTile(AudioTileData(R.drawable.ic_quick_music,R.string.audio_external_apps,externalStatus,
+      externalApps.any{it.pkg==activeId},true,onExternal),Modifier.fillMaxWidth().testTag("audio_external_secondary"))
     }
    }
   }

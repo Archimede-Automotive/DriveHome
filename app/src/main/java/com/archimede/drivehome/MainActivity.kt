@@ -372,7 +372,7 @@ class MainActivity : ComponentActivity() {
    if(audioBluetooth)AlertDialog(onDismissRequest={audioBluetooth=false},title={Text(stringResource(R.string.audio_bluetooth))},text={Text(stringResource(if(linkApp!=null)R.string.audio_bluetooth_note else R.string.audio_bluetooth_missing))},
     confirmButton={TextButton(onClick={audioBluetooth=false;linkApp?.let{launch(it)}}){Text(stringResource(if(linkApp!=null)R.string.audio_open_link else R.string.gt_done))}},
     dismissButton={if(linkApp!=null)TextButton(onClick={audioBluetooth=false}){Text(stringResource(android.R.string.cancel))}})
-   audioLocal?.let{label->AlertDialog(onDismissRequest={audioLocal=null},title={Text(stringResource(label))},text={Text(stringResource(R.string.audio_local_note))},confirmButton={TextButton(onClick={audioLocal=null;publicPicker=true}){Text(stringResource(R.string.audio_add_source))}},dismissButton={TextButton(onClick={audioLocal=null}){Text(stringResource(R.string.gt_done))}})}
+   audioLocal?.let{label->AlertDialog(onDismissRequest={audioLocal=null},title={Text(stringResource(label))},text={Text(stringResource(if(label==R.string.audio_dab)R.string.audio_dab_pending else R.string.audio_local_note))},confirmButton={TextButton(onClick={audioLocal=null}){Text(stringResource(R.string.gt_done))}})}
    if(publicPicker)AlertDialog(onDismissRequest={publicPicker=false},title={Text(stringResource(R.string.audio_add_source))},text={
     var query by remember{mutableStateOf("")}
     Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -612,10 +612,10 @@ class MainActivity : ComponentActivity() {
        3 -> AudioCenter(
         activeApp=activeApp,session=activeApp?.let{sessions[it.pkg]},otherAudible=otherAudible.map{it.label},
         waveApp=waveApp,waveInstalled=waveInstalled,waveState=radioSession.state,
-        fmApp=fmApp,fmConfigured=fmId.isNotBlank()&&fmSigner!=null,fmState=fmApp?.let{sessions[it.pkg]?.state},
+        fmApp=fmApp,fmConfigured=fmId.isNotBlank()&&fmSigner!=null,
         linkInstalled=linkApp!=null,externalApps=externalAudioApps,activeId=activeId,
         onWave={waveApp?.let(selectAudioApp)},onFm={if(fmApp!=null)selectAudioApp(fmApp) else fmPicker=true},
-        onBluetooth={audioBluetooth=true},onUsb={audioLocal=R.string.audio_usb},onInternal={audioLocal=R.string.audio_internal},
+        onBluetooth={audioBluetooth=true},onUsb={audioLocal=R.string.audio_usb},onInternal={audioLocal=R.string.audio_internal},onDab={audioLocal=R.string.audio_dab},
         onExternal={audioApps=true},onManage={audioManage=true},onOpen={activeApp?.let{launch(it)}},
         appIcon={app,modifier->AppIcon(app,modifier)}
        )

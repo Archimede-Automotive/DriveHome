@@ -256,7 +256,11 @@
     <string name="audio_bluetooth_missing">DriveLink non disponibile. Ricezione audio dal telefono e comandi richiedono un servizio compatibile dell’autoradio.</string>
     <string name="audio_bluetooth_note">DriveLink offre diagnostica Bluetooth. Ricezione audio dal telefono e controllo AVRCP non verificati sull’autoradio. Apri DriveLink esplicitamente.</string>
     <string name="audio_open_link">Apri DriveLink</string>
-    <string name="audio_local_note">Nessun lettore locale nativo o accesso USB/memoria verificato in DriveHome. Puoi autorizzare un lettore esterno compatibile; la libreria reale resta nella sua app.</string>
+    <string name="audio_local_note">Il lettore proprietario DriveRadio per memoria interna e USB non è ancora integrato. Nessun accesso ai file.</string>
+    <string name="audio_am_fm">Radio AM/FM</string>
+    <string name="audio_dab">Radio DAB+</string>
+    <string name="audio_dab_pending">L’integrazione DAB+ di DriveRadio non è ancora disponibile. Il ricevitore deve essere verificato.</string>
+    <string name="audio_fm_transitional">FM originale · tuner da verificare</string>
     <string name="audio_no_source">Nessuna sorgente disponibile</string>
     <string name="audio_status_playing">In riproduzione</string>
     <string name="audio_status_waiting">Riproduzione richiesta · in attesa</string>
