@@ -101,6 +101,8 @@ jobs:
           if [[ "$GITHUB_REF" == "refs/heads/feature/drivehome-0.5.34-dev" ]]; then
             [[ "$version" == "0.5.34-dev" ]]
             grep -Eq 'versionCode = 62;' app/build.gradle.kts
+            [[ "$(git rev-parse HEAD^)" == "981c8d5ed4a0ff725efa6cc6af3fb672c69e9dcd" ]]
+            [[ "$(git diff --name-only HEAD^ HEAD)" == ".github/workflows/android.yml" ]]
           else
             [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+){0,2}$ ]]
           fi
@@ -199,7 +201,7 @@ jobs:
           sha256sum -c "DriveHome-$VERSION-test.apk.sha256"
           gh release create "v$VERSION" "DriveHome-$VERSION-test.apk" "DriveHome-$VERSION-test.apk.sha256" --target "$sha" --title "DriveHome $VERSION – Test" --notes "$notes" --prerelease
       - name: Mirror verified latest APK to private Google Drive
-        if: steps.publish_release.outcome == 'success'
+        if: steps.publish_release.outcome == 'success' && github.ref != 'refs/heads/feature/drivehome-0.5.34-dev'
         env:
           GH_TOKEN: ${{ github.token }}
           AUTOMOTIVE_DRIVE_CONFIG: ${{ secrets.AUTOMOTIVE_DRIVE_CONFIG }}
