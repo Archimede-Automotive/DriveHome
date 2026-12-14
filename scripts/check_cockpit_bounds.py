@@ -31,8 +31,8 @@ assert gauge[3] <= nav[1], ("gauge overlaps navigation",gauge,nav)
 if orientation == "0":
     # This gate is enabled by the corrected Home candidate. A fitted tag means
     # actual measured scroll range is zero, not just disabled gesture handling.
-    if any(n.get("resource-id", "").rsplit("/", 1)[-1].startswith("home_portrait_") for n in nodes):
-        get("home_portrait_fitted")
+    get("home_portrait_fitted")
+    assert not any(n.get("resource-id", "").rsplit("/", 1)[-1] in ("home_drive_radio", "home_drive_link") for n in nodes), "Unexpected Home shortcuts"
     assert (dock[3]-dock[1])/scale >= 64, ("dock clipped",dock)
     ratio=(gauge[3]-gauge[1])/(gauge[2]-gauge[0])
     assert 0.39 <= ratio <= 0.65, ("gauge proportions",ratio)
