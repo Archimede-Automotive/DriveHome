@@ -32,6 +32,12 @@ jobs:
           nproc
           free -m
           sdkmanager --install 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'
+          # QEMU dynamically links PulseAudio even with -noaudio.
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libpulse0
+          qemu="$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64"
+          ldd "$qemu" | grep 'not found' || true
+          "$ANDROID_HOME/emulator/emulator" -version
       - name: Boot two clean AVDs sequentially with bounded health checks
         shell: bash
         run: |
