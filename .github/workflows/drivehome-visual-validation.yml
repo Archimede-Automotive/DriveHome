@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ccb090b7af635ecc3a4734008116c391bd61b11f
+          ref: 87933a2f14f66a2a22d354fd20474f6d70b346a6
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -24,8 +24,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build debug APK for visual test only
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+      - name: Test, lint and build corrected debug APK
+        run: gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon --stacktrace
       - name: Prepare validated emulator environment
         shell: bash
         run: |
