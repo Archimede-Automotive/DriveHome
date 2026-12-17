@@ -923,8 +923,11 @@ class MainActivity : ComponentActivity() {
   FiestaPanel(Modifier.testTag("media_panel"),corner=12.dp,emphasized=true) {
    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=6.dp)){
     val showStop=state.verified&&state.connected&&state.canStop
-    val inline=maxWidth>=(if(showStop) 340.dp else 280.dp)&&LocalDensity.current.fontScale<=1.15f
+    // Four 48dp transport controls plus 8dp spacing leave at least 104dp for source info.
+    val inline=maxWidth>=(if(showStop) 304.dp else 280.dp)&&LocalDensity.current.fontScale<=1.15f
     val ready=state.verified&&state.connected
+    val openEmpty=ready&&state.title.isNullOrBlank()&&!state.canPlay&&!state.canPause
+    val openLabel=stringResource(R.string.open_external_app)
     val status=when{
      peer==null&&!ready->stringResource(R.string.gt_audio_external)
      !state.verified->stringResource(R.string.gt_audio_unverified)
@@ -932,14 +935,15 @@ class MainActivity : ComponentActivity() {
      else->null
     }
     val info:@Composable (Modifier)->Unit={mod->
-     Row(mod.heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+     // Open an empty connected source from its existing information tile, not a second row.
+     Row(mod.heightIn(min=48.dp).then(if(openEmpty)Modifier.clickable(role=Role.Button,onClickLabel=openLabel,onClick=onOpen)else Modifier),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
       val artwork=state.artwork
       if(artwork!=null&&ready)Image(artwork.asImageBitmap(),contentDescription=null,modifier=Modifier.size(40.dp))
       else AppIcon(radio,Modifier.size(40.dp))
       Column(Modifier.weight(1f)){
        Text(sourceName,fontSize=14.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black,color=MaterialTheme.colorScheme.onSurface,maxLines=1,overflow=TextOverflow.Ellipsis)
        if(ready)Text(state.title?:stringResource(if(peer==AudioPeer.WAVE)R.string.no_station else R.string.gt_no_track),style=MaterialTheme.typography.titleSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
-       val secondary=if(ready)state.subtitle else status
+       val secondary=if(openEmpty)state.subtitle?.takeIf{it.isNotBlank()}?:openLabel else if(ready)state.subtitle else status
        if(!secondary.isNullOrBlank())Text(secondary,style=MaterialTheme.typography.labelSmall,maxLines=if(ready)1 else 2,overflow=TextOverflow.Ellipsis,color=MaterialTheme.colorScheme.onSurfaceVariant)
       }
      }
@@ -964,7 +968,7 @@ class MainActivity : ComponentActivity() {
       if(ready)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){controls()}
      }
      // The approved compact player has no decorative waveform.
-     if((!ready&&!inline)||(ready&&state.title.isNullOrBlank()&&!state.canPlay&&!state.canPause))TextButton(onClick=onOpen,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.open_external_app))}
+     if(!ready&&!inline)TextButton(onClick=onOpen,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.open_external_app))}
     }
    }
   }
