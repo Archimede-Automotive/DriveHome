@@ -47,6 +47,8 @@ jobs:
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           avd=drivehome-qa
           pid=
+          logcat_pid=
+          guest_log="$RUNNER_TEMP/drivehome-guest.log"
           log="$RUNNER_TEMP/drivehome-emulator.log"
           serial=emulator-5554
           host_state() {
@@ -59,6 +61,7 @@ jobs:
             timeout 5s sudo -n dmesg 2>/dev/null | grep -Ei 'oom|out of memory|killed process|segfault|qemu|emulator' | tail -n 20 || true
           }
           cleanup() {
+            if [[ -n "$logcat_pid" ]]; then kill "$logcat_pid" 2>/dev/null || true; wait "$logcat_pid" 2>/dev/null || true; fi
             if [[ -n "$pid" ]]; then
               timeout 8s adb -s "$serial" emu kill >/dev/null 2>&1 || true
               kill "$pid" 2>/dev/null || true
@@ -75,6 +78,7 @@ jobs:
             if [[ "$rc" != 0 ]]; then
               host_state
               if [[ -f "$log" ]]; then tail -n 200 "$log"; fi
+              if [[ -f "$guest_log" ]]; then tail -n 180 "$guest_log"; fi
             fi
             cleanup
             exit "$rc"
@@ -98,7 +102,7 @@ jobs:
           config="$ANDROID_AVD_HOME/$avd.avd/config.ini"
           sed -i '/^disk.dataPartition.size=/d; /^hw.cpu.ncore=/d' "$config"
           printf '\ndisk.dataPartition.size=3G\nhw.cpu.ncore=2\n' >> "$config"
-          emulator -avd "$avd" -port 5554 -cores 2 -memory 2048 -partition-size 3072 -no-window -gpu swiftshader_indirect -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none > "$log" 2>&1 &
+          emulator -avd "$avd" -port 5554 -cores 2 -memory 2048 -partition-size 3072 -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none > "$log" 2>&1 &
           pid=$!
           ready=0
           deadline=$((SECONDS+180))
@@ -116,6 +120,8 @@ jobs:
           done
           export ANDROID_SERIAL="$serial"
           export VISUAL_ATTEMPT=isolated
+          adb -s "$serial" logcat -v threadtime -s AndroidRuntime ActivityManager SurfaceFlinger OpenGLRenderer DEBUG > "$guest_log" 2>&1 &
+          logcat_pid=$!
           bash scripts/capture_cockpit.sh app/build/outputs/apk/debug/app-debug.apk
           live
           evidence=visual-evidence/isolated
