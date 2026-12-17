@@ -1,4 +1,4 @@
-name: DriveHome isolated visual validation
+name: DriveHome objective layout and technical validation
 on:
   push:
     branches: [diagnostics/emulator-bootstrap-20261217]
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 87933a2f14f66a2a22d354fd20474f6d70b346a6
+          ref: 8019e489b7e6ecb09ee24f7f128260c7be319449
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -24,8 +24,25 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Test offline road data generator
+        run: python3 -m unittest discover -s scripts -p 'test_road_limits.py'
+      - name: Verify pinned DriveRoad source snapshot
+        run: python3 scripts/verify_driveroad_source.py
       - name: Test, lint and build corrected debug APK
         run: gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon --stacktrace
+      - name: Check APK for sensitive access
+        shell: bash
+        run: |
+          set -euo pipefail
+          aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          "$aapt" dump xmltree app/build/outputs/apk/debug/app-debug.apk AndroidManifest.xml > "$RUNNER_TEMP/drivehome-manifest.txt"
+          if grep -Ei 'android.permission.INTERNET|NotificationListenerService|BIND_NOTIFICATION_LISTENER_SERVICE|MEDIA_CONTENT_CONTROL|READ_SMS|RECEIVE_SMS|READ_CONTACTS|READ_CALL_LOG|BIND_ACCESSIBILITY_SERVICE|QUERY_ALL_PACKAGES|SYSTEM_ALERT_WINDOW|ACCESS_BACKGROUND_LOCATION|permission.AD_ID|ACCESS_ADSERVICES_|ACTIVITY_RECOGNITION|READ_EXTERNAL_STORAGE|MANAGE_EXTERNAL_STORAGE' "$RUNNER_TEMP/drivehome-manifest.txt"; then
+            echo "::error::Unexpected sensitive capability in APK"
+            exit 1
+          fi
+      - name: Verify launcher-only APK contents
+        run: |
+          python3 scripts/verify_launcher_apk.py app/build/outputs/apk/debug/app-debug.apk
       - name: Prepare validated emulator environment
         shell: bash
         run: |
@@ -38,7 +55,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libpulse0
           "$ANDROID_HOME/emulator/emulator" -version
-      - name: Validate three actual DriveHome profiles
+      - name: Verify measured scroll range and objective bounds
         shell: bash
         run: |
           set -euo pipefail
@@ -147,6 +164,39 @@ jobs:
           new_args = '"$mode" "$CI_AUDIO_SIGNER" "$component" | adb shell'
           assert src.count(old_args) == 1
           src = src.replace(old_args, new_args)
+          # Read the actual measured range from the current app process; no missing-tag PASS.
+          call = 'python3 scripts/check_cockpit_bounds.py "$xml" "$density" "$orientation"'
+          assert src.count(call) == 1
+          replacement = '''local range_file="$evidence/$label-scroll.txt"
+            if [[ "$orientation" == 0 ]]; then
+              local app_pid
+              app_pid=$(adb_limit 8s shell pidof "$pkg" | tr -d '\\r')
+              [[ "$app_pid" =~ ^[0-9]+$ ]]
+              adb_limit 10s logcat -d --pid="$app_pid" -s DriveHomeLayout:I > "$range_file"
+            fi
+            python3 scripts/check_cockpit_bounds.py "$xml" "$density" "$orientation" "$range_file"'''
+          src = src.replace(call, replacement)
+          checker = pathlib.Path("scripts/check_cockpit_bounds.py")
+          checks = checker.read_text()
+          old_args = 'path, density, orientation = sys.argv[1:]'
+          assert checks.count(old_args) == 1
+          checks = checks.replace(old_args, 'path, density, orientation, range_file = sys.argv[1:]')
+          old_gate = '    get("home_portrait_fitted")'
+          assert checks.count(old_gate) == 1
+          new_gate = '''    # Independent runtime measurement replaces only the accessibility-tag proxy.
+              import pathlib
+              samples = re.findall(r"portraitScrollMaxPx=(\\d+)", pathlib.Path(range_file).read_text())
+              assert samples, "No measured scroll range from the current process"
+              actual_range = int(samples[-1])
+              assert actual_range != 2147483647, "Scroll range not measured yet"
+              tags = [n.get("resource-id", "").rsplit("/", 1)[-1] for n in nodes]
+              print("Measured portrait scroll range px:", actual_range, "fitted tags:", tags.count("home_portrait_fitted"), "unfitted tags:", tags.count("home_portrait_unfitted"), flush=True)
+              assert actual_range == 0, ("real portrait scroll overflow px", actual_range)'''
+          # Python triple-quoted block retains source indentation exactly.
+          new_gate = new_gate.splitlines()[0] + "\n" + "\n".join(line[10:] for line in new_gate.splitlines()[1:])
+          checks = checks.replace(old_gate, new_gate)
+          compile(checks, str(checker), "exec")
+          checker.write_text(checks)
           pathlib.Path(sys.argv[1]).write_text(src)
           PY
           bash -n "$RUNNER_TEMP/capture-cockpit-fixture.sh"
