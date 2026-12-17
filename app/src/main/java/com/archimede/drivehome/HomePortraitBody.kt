@@ -7,6 +7,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.collect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.SubcomposeLayout
@@ -24,6 +27,15 @@ import androidx.compose.ui.unit.Dp
  */
 @Composable internal fun Modifier.homeOverflowScroll(reportPortraitFit:Boolean=false):Modifier{
  val state=rememberScrollState()
+ // Debug-only measurement: actual scroll range, independent of accessibility node export.
+ // No content, coordinates, identifiers or user data are logged.
+ if(reportPortraitFit && BuildConfig.DEBUG){
+  LaunchedEffect(state){
+   snapshotFlow{state.maxValue}.collect{range->
+    android.util.Log.i("DriveHomeLayout", "portraitScrollMaxPx=$range")
+   }
+  }
+ }
  // Report the real measured range for emulator QA, without modifying appearance.
  val tagged=if(reportPortraitFit)testTag(if(state.maxValue==0)"home_portrait_fitted" else "home_portrait_unfitted") else this
  return tagged.verticalScroll(state,enabled=CockpitLayoutPolicy.homeCanScroll(state.maxValue))
