@@ -102,7 +102,7 @@ jobs:
           config="$ANDROID_AVD_HOME/$avd.avd/config.ini"
           sed -i '/^disk.dataPartition.size=/d; /^hw.cpu.ncore=/d' "$config"
           printf '\ndisk.dataPartition.size=3G\nhw.cpu.ncore=2\n' >> "$config"
-          emulator -avd "$avd" -port 5554 -cores 2 -memory 2048 -partition-size 3072 -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none > "$log" 2>&1 &
+          emulator -avd "$avd" -port 5554 -cores 2 -memory 2048 -partition-size 3072 -no-window -gpu lavapipe -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none > "$log" 2>&1 &
           pid=$!
           ready=0
           deadline=$((SECONDS+180))
