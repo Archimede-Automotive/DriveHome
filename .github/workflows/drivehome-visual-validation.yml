@@ -122,7 +122,35 @@ jobs:
           export VISUAL_ATTEMPT=isolated
           adb -s "$serial" logcat -v threadtime -s AndroidRuntime ActivityManager SurfaceFlinger OpenGLRenderer DEBUG > "$guest_log" 2>&1 &
           logcat_pid=$!
-          bash scripts/capture_cockpit.sh app/build/outputs/apk/debug/app-debug.apk
+          # Real, checksum-pinned audio player, installed only on disposable CI AVD.
+          audio_apk="$RUNNER_TEMP/auxio-v4.1.5.apk"
+          curl --fail --location --retry 2 --max-time 120 -o "$audio_apk" 'https://github.com/OxygenCobalt/Auxio/releases/download/v4.1.5/Auxio_v4.1.5.apk'
+          printf '%s  %s\n' 'ec3ec539aaac978283d3512af01ce26276959e75e831666231070ce9eb8a7b72' "$audio_apk" | sha256sum -c -
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/aapt" dump badging "$audio_apk" > "$RUNNER_TEMP/audio-badging.txt"
+          grep -q "^package: name='org.oxycblt.auxio'" "$RUNNER_TEMP/audio-badging.txt"
+          "$tools/apksigner" verify --print-certs "$audio_apk" > "$RUNNER_TEMP/audio-cert.txt"
+          mapfile -t signers < <(sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p' "$RUNNER_TEMP/audio-cert.txt")
+          [[ "${#signers[@]}" == 1 && "${signers[0]}" =~ ^[a-f0-9]{64}$ ]]
+          export CI_AUDIO_SIGNER="${signers[0]}"
+          timeout 120s adb -s "$serial" install -r "$audio_apk"
+          timeout 10s adb -s "$serial" shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER org.oxycblt.auxio | grep -q 'org.oxycblt.auxio/'
+          # Correct the outdated fixture only; keep every original bounds assertion.
+          python3 - "$RUNNER_TEMP/capture-cockpit-fixture.sh" <<'PY'
+          import pathlib, sys
+          src = pathlib.Path("scripts/capture_cockpit.sh").read_text()
+          old = '<string name="oem_fm_component">%s</string>'
+          new = '<string name="selected_audio_package">org.oxycblt.auxio</string><set name="public_audio_approvals"><string>org.oxycblt.auxio|%s</string></set>'
+          assert src.count(old) == 1
+          src = src.replace(old, new)
+          old_args = '"$mode" "$component" "$component" | adb shell'
+          new_args = '"$mode" "$CI_AUDIO_SIGNER" "$component" | adb shell'
+          assert src.count(old_args) == 1
+          src = src.replace(old_args, new_args)
+          pathlib.Path(sys.argv[1]).write_text(src)
+          PY
+          bash -n "$RUNNER_TEMP/capture-cockpit-fixture.sh"
+          bash "$RUNNER_TEMP/capture-cockpit-fixture.sh" app/build/outputs/apk/debug/app-debug.apk
           live
           evidence=visual-evidence/isolated
           [[ "$(cat "$evidence/complete")" == "dark-360 light-393 dark-landscape" ]]
