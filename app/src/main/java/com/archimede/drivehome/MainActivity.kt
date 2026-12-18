@@ -598,8 +598,8 @@ class MainActivity : ComponentActivity() {
            if(showFavoriteStrip)favoritesBody()
           }
          }else {
-          // Derive the gauge budget from the exact padded viewport, not a second dp subtraction.
-          BoxWithConstraints(Modifier.fillMaxSize().padding(bottom=8.dp)){
+          // Reserve the bottom margin inside HomePortraitBody so it can yield to measured content.
+          BoxWithConstraints(Modifier.fillMaxSize()){
            val viewport=maxHeight
            Box(Modifier.fillMaxSize().homeOverflowScroll(reportPortraitFit=true)){
             HomePortraitBody(viewport,if(homeWidget)8.dp else 4.dp,gps={gpsBody(it)}){
