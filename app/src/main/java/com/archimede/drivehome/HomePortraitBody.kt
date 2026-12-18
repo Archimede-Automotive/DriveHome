@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /** Disable the stretch/glow on Home only (Compose Foundation 1.7 API). */
 @OptIn(ExperimentalFoundationApi::class)
@@ -51,10 +52,17 @@ import androidx.compose.ui.unit.Dp
    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(gap),content=content)
   }.single().measure(loose)
   val spacing=gap.roundToPx()
-  val available=(viewport.roundToPx()-rest.height-spacing).coerceAtLeast(0).toDp()
+  // Preserve the approved 8dp bottom breathing room whenever it fits.
+  // The decorative margin, unlike the controls or dial, may yield to actual content.
+  val viewportPx=viewport.roundToPx()
+  val preferredBottomPadding=8.dp.roundToPx()
+  val available=(viewportPx-rest.height-spacing-preferredBottomPadding).coerceAtLeast(0).toDp()
   val panel=subcompose("home_gps"){gps(available)}.single().measure(loose)
   val actualGap=if(panel.height>0)spacing else 0
-  layout(constraints.maxWidth,panel.height+actualGap+rest.height){
+  val contentHeight=panel.height+actualGap+rest.height
+  val bottomPadding=(viewportPx-contentHeight).coerceIn(0,preferredBottomPadding)
+  // Never clip or shrink functional content: real overflow still enables accessible scroll.
+  layout(constraints.maxWidth,contentHeight+bottomPadding){
    panel.placeRelative(0,0)
    rest.placeRelative(0,panel.height+actualGap)
   }
