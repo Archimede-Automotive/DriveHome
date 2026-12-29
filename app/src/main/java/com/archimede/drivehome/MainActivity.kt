@@ -425,7 +425,7 @@ class MainActivity : ComponentActivity() {
          if(selected)saveApproval(approvedAudio-app.pkg)
          else installedSigner(this@MainActivity,app.pkg)?.let{signer->saveApproval(approvedAudio+(app.pkg to signer))}
         },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-         AppIcon(app,Modifier.size(if(expanded)38.dp else 32.dp));Column(Modifier.weight(1f)){Text(app.label);Text(app.pkg,style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)}
+         AppIcon(app,Modifier.size(32.dp));Column(Modifier.weight(1f)){Text(app.label);Text(app.pkg,style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)}
          Checkbox(checked=selected,onCheckedChange=null,enabled=enabled)
         }
         TextButton(onClick={publicPicker=false;mediaInspection=app}){Text(stringResource(R.string.audio_inspect))}
