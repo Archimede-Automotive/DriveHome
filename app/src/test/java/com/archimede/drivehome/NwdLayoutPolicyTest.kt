@@ -9,6 +9,9 @@ class NwdLayoutPolicyTest{
  }
  @Test fun compactSearchUsesWidthWithoutShrinkingTouchTargets(){
   assertTrue(CockpitLayoutPolicy.compactWideHome(748f,580f,1f,false))
+  val preferred=CockpitLayoutPolicy.gaugeHeight(580,true,true,false,false,1f,748f)
+  assertTrue(preferred>=292)
+  assertEquals(304f,CockpitLayoutPolicy.fitHomeGaugeHeight(preferred.toFloat(),304f,1f),.1f)
   assertFalse(CockpitLayoutPolicy.compactWideHome(748f,700f,1f,false))
   assertFalse(CockpitLayoutPolicy.compactWideHome(360f,580f,1f,false))
   assertFalse(CockpitLayoutPolicy.compactWideHome(748f,580f,1.3f,false))

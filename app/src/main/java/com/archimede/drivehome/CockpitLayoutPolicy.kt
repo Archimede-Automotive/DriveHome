@@ -36,6 +36,10 @@ internal object CockpitLayoutPolicy {
    else -> .49f
   }
   val target=(width*ratio).toInt().coerceIn(floor,if(width>=600f)400 else 320)
+  // Portrait Home measures all controls before fitting the gauge. In the compact wide
+  // layout the old fixed reserve double-counts the ODO row that shares the shortcut row.
+  // Use the responsive target; fitHomeGaugeHeight still clamps to measured available space.
+  if(h>=500 && compactWideHome(width,h.toFloat(),fontScale,wide))return target
   return (h-reserved).coerceIn(floor,target)
  }
 
