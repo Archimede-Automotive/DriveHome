@@ -569,12 +569,20 @@ class MainActivity : ComponentActivity() {
         val gpsBody:@Composable (Dp?)->Unit={budget->
          HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null;courseTracker.clear();gpsCourse=null;tripSession.disconnect()},onTripFix=tripFix,gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,onLimitStatus={lastRoadStatus=it},shadowEnabled=roadShadowEnabled,onShadowComparison={if(roadShadowEnabled)roadShadowStats=roadShadowStats.record(it)},sharedEnabled=roadSharedEnabled,onSharedSample={a,b,c,d->if(roadSharedEnabled)roadSharedStats=roadSharedStats.add(a,b,c,d)},panelBudget=budget,onDiagnostic={gpsDiagnostic=it})
         }
-        val searchBody:@Composable ()->Unit={
-          Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=2.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
+        val compactSearch=CockpitLayoutPolicy.compactWideHome(maxWidth.value,maxHeight.value,fontScale,landscape)
+        val odoBody:@Composable (Modifier)->Unit={modifier->
+          Row(modifier.padding(horizontal=8.dp,vertical=2.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
            Text(stringResource(R.string.odo_label),fontSize=11.sp,fontWeight=FontWeight.Bold,color=muted)
            Spacer(Modifier.width(8.dp))
            Text(tripReading.odoMetres?.let{stringResource(R.string.odo_estimate,(it/1000).toLong())}?:stringResource(R.string.odo_unset),fontSize=15.sp,fontWeight=FontWeight.Bold,maxLines=1)
           }
+        }
+        val placesBody:@Composable (Modifier)->Unit={modifier->
+         CockpitPlacesPanel(navigate,addressBook,recent,
+          currentPosition={currentFix?.takeIf{gpsEnabled && androidx.core.content.ContextCompat.checkSelfPermission(this@MainActivity,android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED}?.let{fix->DestinationLaunchPolicy.position(fix.latitude,fix.longitude,(android.os.SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,fix.accuracy)}},modifier=modifier)
+        }
+        val searchBody:@Composable ()->Unit={
+         if(!compactSearch)odoBody(Modifier.fillMaxWidth())
          val selected=navApps.firstOrNull{it.pkg==quickNavigator}
          GtNavigateShell{
           val chevronColor=MaterialTheme.colorScheme.onSurface
@@ -598,8 +606,9 @@ class MainActivity : ComponentActivity() {
            }
           }
          }
-         CockpitPlacesPanel(navigate,addressBook,recent,
-          currentPosition={currentFix?.takeIf{gpsEnabled && androidx.core.content.ContextCompat.checkSelfPermission(this@MainActivity,android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED}?.let{fix->DestinationLaunchPolicy.position(fix.latitude,fix.longitude,(android.os.SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,fix.accuracy)}})
+         if(compactSearch)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+          odoBody(Modifier.weight(.28f));placesBody(Modifier.weight(.72f))
+         }else placesBody(Modifier.fillMaxWidth())
         }
         val mapBody:@Composable ()->Unit={
          FiestaPanel(corner=18.dp){
@@ -630,7 +639,7 @@ class MainActivity : ComponentActivity() {
           BoxWithConstraints(Modifier.fillMaxSize()){
            val viewport=maxHeight
            Box(Modifier.fillMaxSize().homeOverflowScroll(reportPortraitFit=true)){
-            HomePortraitBody(viewport,if(homeWidget)8.dp else 4.dp,gps={gpsBody(it)}){
+            HomePortraitBody(viewport,if(homeWidget)8.dp else 4.dp,gps={gpsBody(it)},decorativeBottom=if(compactSearch)2.dp else 8.dp){
              searchBody();if(homeWidget)mapBody()
              if(displayMedia)mediaBody()
              if(showFavoriteStrip)favoritesBody()

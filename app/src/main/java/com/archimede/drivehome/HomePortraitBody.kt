@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.dp
 /** Measure real controls, metadata and optional widget before sizing the instrument.
  * Keep their natural/touch sizes; outer scroll is only a short-window fallback.
  */
-@Composable internal fun HomePortraitBody(viewport:Dp,gap:Dp,gps:@Composable (Dp)->Unit,content:@Composable ColumnScope.()->Unit){
+@Composable internal fun HomePortraitBody(viewport:Dp,gap:Dp,gps:@Composable (Dp)->Unit,decorativeBottom:Dp=8.dp,content:@Composable ColumnScope.()->Unit){
  SubcomposeLayout(Modifier.fillMaxWidth()){constraints->
   val loose=constraints.copy(minHeight=0,maxHeight=Constraints.Infinity)
   val rest=subcompose("home_controls"){
@@ -55,7 +55,7 @@ import androidx.compose.ui.unit.dp
   // Preserve the approved 8dp bottom breathing room whenever it fits.
   // The decorative margin, unlike the controls or dial, may yield to actual content.
   val viewportPx=viewport.roundToPx()
-  val preferredBottomPadding=8.dp.roundToPx()
+  val preferredBottomPadding=decorativeBottom.roundToPx()
   val available=(viewportPx-rest.height-spacing-preferredBottomPadding).coerceAtLeast(0).toDp()
   val panel=subcompose("home_gps"){gps(available)}.single().measure(loose)
   val actualGap=if(panel.height>0)spacing else 0

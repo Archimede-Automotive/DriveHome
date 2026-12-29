@@ -2,6 +2,8 @@ package com.archimede.drivehome
 
 /** Automatic fill or explicit widget height; provider minimum always respected. */
 internal object CockpitLayoutPolicy {
+ // Combine the ODO label and shortcut row only at wide, height-constrained normal font sizes.
+ fun compactWideHome(width:Float,height:Float,fontScale:Float,landscape:Boolean)=!landscape&&width>=600f&&height<650f&&fontScale<=1.15f
  // ScrollState uses MAX_VALUE until its first real measurement.
  fun homeCanScroll(maxScrollPx:Int):Boolean=maxScrollPx in 1 until Int.MAX_VALUE
  // Reserve road-sign clearance even when no limit is displayed.

@@ -89,7 +89,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-@Composable internal fun CockpitPlacesPanel(onNavigate:(String)->Unit,book:CockpitAddressBook,recent:List<String>,currentPosition:()->String?){
+@Composable internal fun CockpitPlacesPanel(onNavigate:(String)->Unit,book:CockpitAddressBook,recent:List<String>,modifier:Modifier=Modifier.fillMaxWidth(),currentPosition:()->String?){
  var places by remember(book){mutableStateOf(book.load().getOrNull())}
  var dialog by remember{mutableStateOf("")}
  var draft by remember{mutableStateOf("")}
@@ -99,7 +99,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
  var positionUnavailable by remember{mutableStateOf(false)}
  val save:(CockpitPlaces)->Boolean={next->val ok=book.save(next);if(ok)places=next;error=!ok;ok}
  val show:(String)->Unit={type->dialog=type;error=false;positionUnavailable=false;nameDraft="";editingFavorite=null;draft=when(type){"home"->places?.home.orEmpty();"work"->places?.work.orEmpty();else->""}}
- Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+ Row(modifier,horizontalArrangement=Arrangement.spacedBy(4.dp)){
   val chips=listOf(Triple("home",R.string.cockpit_home,R.drawable.ic_place_home),Triple("work",R.string.cockpit_work,R.drawable.ic_place_work),Triple("favorites",R.string.cockpit_favorites,R.drawable.ic_place_star))
   chips.forEach{(kind,label,icon)->
    val editLabel=stringResource(R.string.cockpit_edit)
