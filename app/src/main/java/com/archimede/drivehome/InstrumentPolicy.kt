@@ -9,6 +9,8 @@ internal object InstrumentPolicy {
   if(cached||mock||ageMs !in 0L until SPEED_MAX_AGE_MS || speedMps==null ||
    !speedMps.isFinite() || speedMps<0f || speedMps>100f)return null
   if(speedAccuracyMps!=null && (!speedAccuracyMps.isFinite() || speedAccuracyMps<0f || speedAccuracyMps>2f))return null
+  // Do not display low-speed noise indistinguishable from standstill at known uncertainty.
+  if(speedMps<=1f && speedAccuracyMps!=null && speedMps<=speedAccuracyMps)return 0
   return (speedMps*3.6f).roundToInt()
  }
 }

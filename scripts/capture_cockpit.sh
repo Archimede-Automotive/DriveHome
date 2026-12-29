@@ -125,7 +125,9 @@ capture() {
 capture DARK 1080x2340 0 480 dark-360
 capture LIGHT 1080x2340 0 440 light-393
 capture DARK 1080x1920 1 320 dark-landscape
+capture DARK 768x1024 0 160 nwd-portrait
+capture LIGHT 768x904 0 160 nwd-compact
 adb shell wm size reset
 adb shell wm density reset
-# This sentinel is written only after all three actual UI checks succeeded.
-printf "%s\n" "dark-360 light-393 dark-landscape" > "$evidence/complete"
+# This sentinel is written only after all five actual UI checks succeeded.
+printf "%s\n" "dark-360 light-393 dark-landscape nwd-portrait nwd-compact" > "$evidence/complete"

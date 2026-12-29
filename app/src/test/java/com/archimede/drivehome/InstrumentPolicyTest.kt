@@ -9,6 +9,11 @@ class InstrumentPolicyTest {
   assertEquals(0,InstrumentPolicy.speedKmh(0f,0L,0.1f))
   assertEquals(36,InstrumentPolicy.speedKmh(10f,2999L,null))
  }
+ @Test fun stationaryUncertaintyDoesNotProduceCreepingSpeed(){
+  assertEquals(0,InstrumentPolicy.speedKmh(.85f,100L,1f))
+  assertEquals(3,InstrumentPolicy.speedKmh(.85f,100L,.1f))
+  assertEquals(3,InstrumentPolicy.speedKmh(.85f,100L,null))
+ }
  @Test fun cachedAndMockSpeedAreNeverShown(){
   assertNull(InstrumentPolicy.speedKmh(20f,100L,.5f,cached=true))
   assertNull(InstrumentPolicy.speedKmh(20f,100L,.5f,mock=true))

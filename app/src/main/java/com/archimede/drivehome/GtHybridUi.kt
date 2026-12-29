@@ -179,7 +179,7 @@ import kotlin.math.sin
    }
    val paint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{
     color=scheme.onSurface.toArgb()
-    textSize=9.sp.toPx()
+    textSize=(r/density*.070f).coerceIn(9f,15f).sp.toPx()
     typeface=android.graphics.Typeface.create("sans-serif-condensed",android.graphics.Typeface.BOLD_ITALIC)
     textAlign=android.graphics.Paint.Align.CENTER
    }
@@ -210,7 +210,8 @@ import kotlin.math.sin
 @Composable internal fun GtNavigateShell(content:@Composable ColumnScope.()->Unit){
  val scheme=MaterialTheme.colorScheme
  val dark=scheme.background.red<.5f
- Box(Modifier.fillMaxWidth()){
+ BoxWithConstraints(Modifier.fillMaxWidth()){
+  val sideInset=(maxWidth*.16f).coerceAtLeast(32.dp)
   Canvas(Modifier.matchParentSize()){
    val w=size.width;val h=size.height
    val frame=Path().apply{moveTo(w*.16f,2.dp.toPx());lineTo(w*.84f,2.dp.toPx());lineTo(w*.94f,h-2.dp.toPx());lineTo(w*.06f,h-2.dp.toPx());close()}
@@ -226,6 +227,6 @@ import kotlin.math.sin
     }
    }
   }
-  Column(Modifier.fillMaxWidth().padding(horizontal=46.dp),content=content)
+  Column(Modifier.fillMaxWidth().padding(horizontal=sideInset),content=content)
  }
 }

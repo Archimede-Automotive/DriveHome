@@ -138,7 +138,7 @@ private fun duration(ms:Long):String {
    }
    if(degrees!=null){
     rotate(CompassPresentation.needle(degrees,rotating).toFloat(),c){
-     val tip=Path().apply{moveTo(c.x,c.y-r*.80f);lineTo(c.x-r*.25f,c.y+r*.08f);lineTo(c.x+r*.25f,c.y+r*.08f);close()}
+     val tip=Path().apply{moveTo(c.x,c.y-r*.80f);lineTo(c.x-r*.29f,c.y+r*.08f);lineTo(c.x+r*.29f,c.y+r*.08f);close()}
      val tail=Path().apply{moveTo(c.x,c.y+r*.74f);lineTo(c.x-r*.25f,c.y+r*.08f);lineTo(c.x+r*.25f,c.y+r*.08f);close()}
      if(dark)drawPath(tip,red.copy(alpha=.24f),style=Stroke(5.dp.toPx(),cap=StrokeCap.Round))
      drawPath(tail,Brush.verticalGradient(listOf(Color(0xFFF4F5F7),Color(0xFF777D86)),c.y,c.y+r))
@@ -188,8 +188,8 @@ private fun duration(ms:Long):String {
   }
  }
 }
-@Composable internal fun TripCockpitHeader(reading:TripReading,selected:Int,onSelect:(Int)->Unit,onReset:(Int)->Unit,mode:Int,nowElapsed:Long,magnetic:MagneticHeading?=null,showHybrid:Boolean=true,rotatingCompass:Boolean=false){
- val heading=reading.headingAt(nowElapsed)
+@Composable internal fun TripCockpitHeader(reading:TripReading,selected:Int,onSelect:(Int)->Unit,onReset:(Int)->Unit,mode:Int,nowElapsed:Long,magnetic:MagneticHeading?=null,showHybrid:Boolean=true,rotatingCompass:Boolean=false,gpsHeading:TripHeading?=null){
+ val heading=gpsHeading?.takeIf{nowElapsed-it.elapsedMs in 0L until InstrumentPolicy.SPEED_MAX_AGE_MS}
  val magneticFresh=magnetic?.takeIf{it.fresh(nowElapsed)}
  val scale=LocalDensity.current.fontScale
  BoxWithConstraints(Modifier.fillMaxWidth().testTag("travel_header").padding(vertical=3.dp)){

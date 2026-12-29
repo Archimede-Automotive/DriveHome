@@ -15,7 +15,7 @@ internal object CockpitLayoutPolicy {
  // Reclaim the former single-line status area and its padding, without stretching
  // the approved GT dial indefinitely or exceeding the actual measured viewport.
  fun fitHomeGaugeHeight(preferred:Float,budget:Float,fontScale:Float):Float=
-  fitGaugeHeight((preferred+24f).coerceAtMost(320f),budget,0f,fontScale)
+  fitGaugeHeight((preferred+24f).coerceAtMost(if(preferred>320f)420f else 320f),budget,0f,fontScale)
 
  /** Allocate the visible dashboard, not hidden panels. Keep scroll as the small-screen fallback. */
  fun gaugeHeight(height:Int,media:Boolean,favorites:Boolean,widget:Boolean,wide:Boolean,fontScale:Float,width:Float=360f):Int {
@@ -33,7 +33,7 @@ internal object CockpitLayoutPolicy {
    !media -> .56f
    else -> .49f
   }
-  val target=(width*ratio).toInt().coerceIn(floor,320)
+  val target=(width*ratio).toInt().coerceIn(floor,if(width>=600f)400 else 320)
   return (h-reserved).coerceIn(floor,target)
  }
 

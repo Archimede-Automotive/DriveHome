@@ -103,6 +103,19 @@ class MainActivity : ComponentActivity() {
   try { startActivity(intent) } catch (_: ActivityNotFoundException) { Toast.makeText(this,error,Toast.LENGTH_SHORT).show() }
   catch (_: SecurityException) { Toast.makeText(this,error,Toast.LENGTH_SHORT).show() }
  }
+ private fun tryOpenPhone(intent:Intent?):Boolean {
+  if(intent==null)return false
+  return try { startActivity(intent);true }
+  catch(_:ActivityNotFoundException){false}
+  catch(_:SecurityException){false}
+ }
+ private fun openPhone(){
+  // Prefer the actual public OEM phone activity. No call, service, broadcast or new permission.
+  val pkg="com.nwd.android.phone"
+  if(tryOpenPhone(packageManager.getLaunchIntentForPackage(pkg)))return
+  if(tryOpenPhone(Intent(Intent.ACTION_DIAL).setPackage(pkg)))return
+  open(Intent(Intent.ACTION_DIAL))
+ }
  private fun launch(app: LaunchApp) {
   try {
    startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.component))
@@ -197,18 +210,23 @@ class MainActivity : ComponentActivity() {
   var rotatingCompass by remember{mutableStateOf(prefs.getBoolean("compass_rotating_dial",false))}
   val setTripMode:(Int)->Unit={tripHeaderMode=it;prefs.edit().putInt("trip_header_mode",it).apply()}
   LaunchedEffect(Unit){if(prefs.contains("weather_opt_in_v1"))prefs.edit().remove("weather_opt_in_v1").apply()}
+  val courseTracker=remember{GpsCourseTracker()}
+  var gpsCourse by remember{mutableStateOf<TripHeading?>(null)}
   val tripFix:(android.location.Location?)->Unit={fix->
-   if(fix==null)tripSession.disconnect()else tripSession.accept(
-    TripFix(fix.elapsedRealtimeNanos/1_000_000L,fix.accuracy.toDouble(),
+   if(fix==null){courseTracker.clear();gpsCourse=null;tripSession.disconnect()}else {
+    val sample=TripFix(fix.elapsedRealtimeNanos/1_000_000L,fix.accuracy.toDouble(),
      if(fix.hasSpeed())fix.speed.toDouble()else null,
      if(fix.hasSpeedAccuracy())fix.speedAccuracyMetersPerSecond.toDouble()else null,
      if(fix.hasBearing())fix.bearing.toDouble()else null,
-     if(fix.hasBearingAccuracy())fix.bearingAccuracyDegrees.toDouble()else null),
-    android.os.SystemClock.elapsedRealtime())
+     if(fix.hasBearingAccuracy())fix.bearingAccuracyDegrees.toDouble()else null)
+    val elapsed=android.os.SystemClock.elapsedRealtime()
+    gpsCourse=courseTracker.accept(sample,elapsed)
+    tripSession.accept(sample,elapsed)
+   }
   }
   var solarDay by remember { mutableStateOf<SolarDay?>(null) }
   var solarMinute by remember { mutableLongStateOf(Long.MIN_VALUE) }
-  val setGpsEnabled:(Boolean)->Unit={if(gpsEnabled!=it)gpsDiagnostic=null;gpsEnabled=it;if(!it){solarDay=null;solarMinute=Long.MIN_VALUE;currentFix=null;tripSession.disconnect()};prefs.edit().putBoolean("gps_enabled",it).apply()}
+  val setGpsEnabled:(Boolean)->Unit={if(gpsEnabled!=it)gpsDiagnostic=null;gpsEnabled=it;if(!it){solarDay=null;solarMinute=Long.MIN_VALUE;currentFix=null;courseTracker.clear();gpsCourse=null;tripSession.disconnect()};prefs.edit().putBoolean("gps_enabled",it).apply()}
   val setProvider:(Int)->Unit={ provider ->
    tripSession.disconnect();gpsDiagnostic=null;assistedGps=provider==1;googleGps=provider==2
    prefs.edit().putBoolean("assisted_gps",assistedGps).putBoolean("google_gps",googleGps).apply()
@@ -299,7 +317,7 @@ class MainActivity : ComponentActivity() {
   // Selection never sends a transport command or launches another activity.
   val selectAudioApp:(LaunchApp)->Unit={app->selectSource(app.pkg)}
 
-  val quickPhone:()->Unit={open(Intent(Intent.ACTION_DIAL))}
+  val quickPhone:()->Unit={openPhone()}
   val quickVehicle:()->Unit={vehicleInfo=true}
 
   var favoriteOnly by rememberSaveable { mutableStateOf(false) }
@@ -407,7 +425,7 @@ class MainActivity : ComponentActivity() {
          if(selected)saveApproval(approvedAudio-app.pkg)
          else installedSigner(this@MainActivity,app.pkg)?.let{signer->saveApproval(approvedAudio+(app.pkg to signer))}
         },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-         AppIcon(app,Modifier.size(32.dp));Column(Modifier.weight(1f)){Text(app.label);Text(app.pkg,style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)}
+         AppIcon(app,Modifier.size(if(expanded)38.dp else 32.dp));Column(Modifier.weight(1f)){Text(app.label);Text(app.pkg,style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)}
          Checkbox(checked=selected,onCheckedChange=null,enabled=enabled)
         }
         TextButton(onClick={publicPicker=false;mediaInspection=app}){Text(stringResource(R.string.audio_inspect))}
@@ -520,13 +538,13 @@ class MainActivity : ComponentActivity() {
     confirmButton={TextButton(onClick={setProvider(if(consent==2)1 else 2);consent=0}){Text(stringResource(R.string.consent_enable))}},
     dismissButton={TextButton(onClick={consent=0}){Text(stringResource(android.R.string.cancel))}})
    Surface(Modifier.fillMaxSize().semantics{testTagsAsResourceId=true},color=bg) {
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(dark)listOf(Color.Black,Color(0xFF050507),Color.Black) else listOf(Color(0xFFF1F3F6),Color(0xFFE1E5EA)))).systemBarsPadding().imePadding().padding(horizontal=10.dp)) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(dark)listOf(Color.Black,Color(0xFF050507),Color.Black) else listOf(Color(0xFFF1F3F6),Color(0xFFE1E5EA)))).safeDrawingPadding().padding(horizontal=10.dp)) {
      if(page==0){
       GtBrandStrip(vehicleName,showVehicleName)
       if(showRoadCredit&&showRoadLimit)Text("© OpenStreetMap contributors · ODbL",style=MaterialTheme.typography.labelMedium,color=muted)
       TripCockpitHeader(tripReading,tripSelected,{tripSelected=it},
        {if(!tripSession.reset(it))tripMessage=R.string.trip_storage_error},tripHeaderMode,
-       android.os.SystemClock.elapsedRealtime(),magneticHeading,showHybrid,rotatingCompass)
+       android.os.SystemClock.elapsedRealtime(),magneticHeading,showHybrid,rotatingCompass,gpsCourse)
        if(tripSession.storageError)Text(stringResource(R.string.trip_storage_error),color=accent,style=MaterialTheme.typography.labelSmall)
      }else if(page!=3){
       Row(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(vertical=6.dp),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically){
@@ -549,7 +567,7 @@ class MainActivity : ComponentActivity() {
         val gaugeHeight=CockpitLayoutPolicy.gaugeHeight(maxHeight.value.toInt(),displayMedia,showFavoriteStrip,homeWidget,wide,fontScale,maxWidth.value).dp
         val rightPanels=displayMedia||showFavoriteStrip
         val gpsBody:@Composable (Dp?)->Unit={budget->
-         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null;tripSession.disconnect()},onTripFix=tripFix,gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,onLimitStatus={lastRoadStatus=it},shadowEnabled=roadShadowEnabled,onShadowComparison={if(roadShadowEnabled)roadShadowStats=roadShadowStats.record(it)},sharedEnabled=roadSharedEnabled,onSharedSample={a,b,c,d->if(roadSharedEnabled)roadSharedStats=roadSharedStats.add(a,b,c,d)},panelBudget=budget,onDiagnostic={gpsDiagnostic=it})
+         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null;courseTracker.clear();gpsCourse=null;tripSession.disconnect()},onTripFix=tripFix,gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,onLimitStatus={lastRoadStatus=it},shadowEnabled=roadShadowEnabled,onShadowComparison={if(roadShadowEnabled)roadShadowStats=roadShadowStats.record(it)},sharedEnabled=roadSharedEnabled,onSharedSample={a,b,c,d->if(roadSharedEnabled)roadSharedStats=roadSharedStats.add(a,b,c,d)},panelBudget=budget,onDiagnostic={gpsDiagnostic=it})
         }
         val searchBody:@Composable ()->Unit={
           Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=2.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
@@ -559,15 +577,25 @@ class MainActivity : ComponentActivity() {
           }
          val selected=navApps.firstOrNull{it.pkg==quickNavigator}
          GtNavigateShell{
+          val chevronColor=MaterialTheme.colorScheme.onSurface
           Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("navigate_action").clickable(role=Role.Button,onClick={navigate("")}).padding(horizontal=4.dp,vertical=4.dp),
-           verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
-           if(selected!=null)AppIcon(selected,Modifier.size(30.dp))
-           else Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(30.dp))
+           verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+           Box(Modifier.size(32.dp),contentAlignment=Alignment.Center){
+            if(selected!=null)AppIcon(selected,Modifier.size(28.dp))
+            else Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(28.dp))
+           }
            Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){
             Text(stringResource(R.string.quick_navigation),fontSize=25.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black,maxLines=1)
             Text(selected?.label?:stringResource(R.string.launcher_ask_navigator),style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center)
            }
-           Text("›",fontSize=26.sp,color=MaterialTheme.colorScheme.onSurface)
+           Box(Modifier.size(32.dp),contentAlignment=Alignment.Center){
+            Canvas(Modifier.size(18.dp)){
+             val c=size.height*.5f
+             val x=size.width*.35f
+             drawLine(chevronColor,androidx.compose.ui.geometry.Offset(x,c-size.height*.28f),androidx.compose.ui.geometry.Offset(size.width*.72f,c),2.dp.toPx(),androidx.compose.ui.graphics.StrokeCap.Round)
+             drawLine(chevronColor,androidx.compose.ui.geometry.Offset(size.width*.72f,c),androidx.compose.ui.geometry.Offset(x,c+size.height*.28f),2.dp.toPx(),androidx.compose.ui.graphics.StrokeCap.Round)
+            }
+           }
           }
          }
          CockpitPlacesPanel(navigate,addressBook,recent,
@@ -790,7 +818,7 @@ class MainActivity : ComponentActivity() {
       }
      }
      }
-     CockpitDock(page,{page=it},if(homeActions)openAudio else null,if(homeActions)quickPhone else null,musicLabel=R.string.gt_media_label)
+     CockpitDock(page,{if(it==1)favoriteOnly=false;page=it},if(homeActions)openAudio else null,if(homeActions)quickPhone else null,musicLabel=R.string.gt_media_label)
 
       if(odoEdit)AlertDialog(onDismissRequest={odoEdit=false},title={Text(stringResource(R.string.odo_calibrate))},
        text={Column{
@@ -865,7 +893,8 @@ class MainActivity : ComponentActivity() {
     Text(stringResource(R.string.favorites),fontSize=15.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black)
    }
    BoxWithConstraints(Modifier.fillMaxWidth()){
-    val tileWidth=((maxWidth-5.dp*4)/5).coerceIn(64.dp,96.dp)
+    val expanded=maxWidth>=600.dp && LocalDensity.current.fontScale<=1.15f
+    val tileWidth=((maxWidth-5.dp*4)/5).coerceIn(64.dp,if(expanded)124.dp else 96.dp)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
      androidx.compose.foundation.lazy.LazyRow(Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(5.dp)){
       items(favorites+suggestions,key={it.id}){app->
@@ -876,7 +905,7 @@ class MainActivity : ComponentActivity() {
          .combinedClickable(onClick={launch(app)},onLongClick=if(suggested)({menu=true})else null).padding(3.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
          AppIcon(app,Modifier.size(32.dp))
          Spacer(Modifier.height(3.dp))
-         Text(app.label,fontSize=10.sp,lineHeight=12.sp,maxLines=1,softWrap=false,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center)
+         Text(app.label,fontSize=if(expanded)12.sp else 10.sp,lineHeight=if(expanded)14.sp else 12.sp,maxLines=1,softWrap=false,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center)
         }
         DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
          DropdownMenuItem(text={Text(stringResource(R.string.add_favorite))},onClick={menu=false;onAdd(app)})
@@ -885,7 +914,7 @@ class MainActivity : ComponentActivity() {
        }
       }
      }
-     FiestaPanel(Modifier.width(58.dp),corner=11.dp){
+     FiestaPanel(Modifier.width(if(expanded)74.dp else 58.dp),corner=11.dp){
       Column(Modifier.fillMaxWidth().heightIn(min=64.dp).testTag("favorite_more").clickable(onClick=onAll).padding(3.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
        Canvas(Modifier.size(26.dp)){
         for(x in 0..2)for(y in 0..2)drawCircle(scheme.onSurface,2.dp.toPx(),androidx.compose.ui.geometry.Offset(size.width*(.2f+.3f*x),size.height*(.2f+.3f*y)))

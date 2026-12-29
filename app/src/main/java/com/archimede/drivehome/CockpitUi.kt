@@ -201,7 +201,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
      Spacer(Modifier.height(3.dp))
      val itemColor=if(selected&&dark)Color.White else if(selected)scheme.primary else scheme.onSurface
      Icon(painterResource(drawable),contentDescription=null,modifier=Modifier.size(25.dp),tint=itemColor)
-     Spacer(Modifier.height(3.dp));Text(stringResource(label),fontSize=if(items.size>3)10.sp else 12.sp,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=if(selected)FontWeight.Bold else FontWeight.Medium,color=itemColor)
+     Spacer(Modifier.height(3.dp));Text(stringResource(label),fontSize=if(items.size>3)11.sp else 12.sp,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=if(selected)FontWeight.Bold else FontWeight.Medium,color=itemColor)
     }
    }
   }
