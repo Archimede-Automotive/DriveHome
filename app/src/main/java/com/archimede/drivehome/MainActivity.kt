@@ -132,11 +132,17 @@ class MainActivity : ComponentActivity() {
    val doorProvider=remember{DoorStatusProvider()}
    var doors by remember{mutableStateOf(doorProvider.read())}
    DisposableEffect(Unit){
+    val doorIpc=DriveCanDoorIpc(this@MainActivity,doorProvider){doors=it}
     val lifecycleObserver=androidx.lifecycle.LifecycleEventObserver{_,event->
-     if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP){doorProvider.disableSimulation();doors=doorProvider.read()}
+     when(event){
+      androidx.lifecycle.Lifecycle.Event.ON_START -> doorIpc.start()
+      androidx.lifecycle.Lifecycle.Event.ON_STOP -> {doorProvider.disableSimulation();doorIpc.stop()}
+      else -> Unit
+     }
     }
     lifecycle.addObserver(lifecycleObserver)
-    onDispose{lifecycle.removeObserver(lifecycleObserver);doorProvider.disableSimulation()}
+    if(lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))doorIpc.start()
+    onDispose{lifecycle.removeObserver(lifecycleObserver);doorProvider.disableSimulation();doorIpc.close()}
    }
    var vehicleName by remember{mutableStateOf(GtDialPolicy.vehicleLabel(prefs.getString("gt_vehicle_name","Ford Fiesta VI").orEmpty()))}
   var showVehicleName by remember{mutableStateOf(prefs.getBoolean("gt_vehicle_visible",true))}
@@ -781,12 +787,12 @@ class MainActivity : ComponentActivity() {
           Text("Simulatore portiere — solo test a veicolo fermo",fontWeight=FontWeight.Bold)
           Row(verticalAlignment=Alignment.CenterVertically){
            Text("Modalità simulazione",Modifier.weight(1f))
-           Switch(checked=doors.source==DoorSource.SIMULATION,onCheckedChange={if(it)doorProvider.enableSimulation()else doorProvider.disableSimulation();doors=doorProvider.read()})
+           Switch(checked=doors.source==DoorSource.SIMULATION,onCheckedChange={if(it)doorProvider.enableSimulation()else doorProvider.disableSimulation();doors=doorProvider.read(android.os.SystemClock.elapsedRealtime())})
           }
           if(doors.source==DoorSource.SIMULATION)FiestaDoor.entries.forEach{door->
            Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
             Text(door.label,Modifier.weight(1f))
-            Switch(checked=door in doors.opened,onCheckedChange={doorProvider.setOpen(door,it);doors=doorProvider.read()})
+            Switch(checked=door in doors.opened,onCheckedChange={doorProvider.setOpen(door,it);doors=doorProvider.read(android.os.SystemClock.elapsedRealtime())})
            }
           }
          }

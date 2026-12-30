@@ -5,7 +5,7 @@ android {
  defaultConfig { applicationId = "com.archimede.drivehome"; minSdk = 26; targetSdk = 35; versionCode = 68; versionName = "0.6.0-dev" }
  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
  kotlinOptions { jvmTarget = "17" }
- buildFeatures { compose = true; buildConfig = true }
+ buildFeatures { aidl = true; compose = true; buildConfig = true }
 }
 dependencies {
  implementation(platform("androidx.compose:compose-bom:2024.12.01"))

@@ -11,6 +11,7 @@ class DriveCanPeerGateTest {
   assertTrue(check());assertFalse(check(expected=null));assertFalse(check(actual="b".repeat(64)))
   assertFalse(check(packages=listOf(DriveCanPeerGate.PACKAGE,"other")));assertFalse(check(serviceUid=124))
   assertFalse(check(endpoint="wrong"));assertFalse(check(exported=false));assertFalse(check(enabled=false))
-  assertNull(DriveCanPeerGate.approvedSigner)
+  assertEquals(com.archimede.vehicle.ipc.CAN_CERT,DriveCanPeerGate.approvedSigner)
+  assertFalse(com.archimede.vehicle.ipc.matchesPeer(123,123,listOf(DriveCanPeerGate.PACKAGE),true,DriveCanPeerGate.PACKAGE,listOf(com.archimede.vehicle.ipc.CAN_CERT),com.archimede.vehicle.ipc.CAN_CERT))
  }
 }
