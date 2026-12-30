@@ -41,6 +41,7 @@ private val DoorAlert = Color(0xFFFF2A2A)
                     FiestaDoor.REAR_LEFT -> listOf(.225f, .62f, .10f, .16f)
                     FiestaDoor.REAR_RIGHT -> listOf(.675f, .62f, .10f, .16f)
                     FiestaDoor.HATCH -> listOf(.28f, .80f, .44f, .10f)
+                    FiestaDoor.HOOD -> listOf(.28f, .09f, .44f, .14f)
                 }
                 drawRoundRect(DoorAlert.copy(alpha = .30f), Offset(x*w,y*h), Size(ww*w,hh*h),
                     androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
@@ -80,12 +81,14 @@ private val DoorAlert = Color(0xFFFF2A2A)
                 }
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
                     alerts.forEach { door ->
-                        Text(door.label.uppercase() + if(door == FiestaDoor.HATCH) " APERTO" else " APERTA",
+                        Text(door.label.uppercase() + if(door == FiestaDoor.HATCH || door == FiestaDoor.HOOD) " APERTO" else " APERTA",
                             color=MaterialTheme.colorScheme.onSurface,fontSize=11.sp,lineHeight=12.sp,
                             fontWeight=FontWeight.Bold,modifier=Modifier.fillMaxWidth()
                                 .border(1.dp,DoorAlert,shape).background(DoorAlert.copy(alpha=.10f),shape)
                                 .padding(4.dp).testTag("door_alert_"+door.name.lowercase()))
                     }
+                    if (snapshot.hasUnknown) Text("Altri stati non disponibili",
+                        fontSize=10.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

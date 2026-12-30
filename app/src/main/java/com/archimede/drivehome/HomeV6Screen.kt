@@ -16,6 +16,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.rotate
+import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -52,13 +54,14 @@ import kotlin.math.sin
 
 /** Real route/map data is not exposed by the current DriveNav APK.
  * This intentionally renders availability and verified launch actions, never fabricated cartography. */
-@Composable internal fun V6NavigationCard(modifier: Modifier, navigate: ()->Unit, places:@Composable ()->Unit) {
+@Composable internal fun V6NavigationCard(modifier: Modifier, navigate: ()->Unit, course: TripHeading?, places:@Composable ()->Unit) {
     V6Card(modifier.testTag("v6_navigation_card")) {
         Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center,
             horizontalAlignment=Alignment.CenterHorizontally) {
             Text("DriveNav",fontSize=20.sp,fontWeight=FontWeight.Bold)
             Text("Anteprima mappa non disponibile",color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=13.sp)
-            Spacer(Modifier.height(8.dp))
+            V6GpsCourse(course)
+            Spacer(Modifier.height(4.dp))
             places()
             OutlinedButton(onClick=navigate,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("navigate_action")) {
                 Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=null,modifier=Modifier.size(24.dp))
@@ -127,5 +130,38 @@ import kotlin.math.sin
             text={Text("Azzerare il contatore parziale selezionato?")},
             confirmButton={TextButton(onClick={onReset(index);reset=null}){Text("Azzera")}},
             dismissButton={TextButton(onClick={reset=null}){Text("Annulla")}})
+    }
+}
+
+/** GPS course is not magnetic orientation. Never draw an arrow for unknown or stale data. */
+@Composable private fun V6GpsCourse(course: TripHeading?) {
+    var now by remember(course) { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
+    LaunchedEffect(course) {
+        if (course != null) {
+            val remaining = InstrumentPolicy.SPEED_MAX_AGE_MS - (now - course.elapsedMs)
+            if (remaining > 0) delay(remaining)
+            now = android.os.SystemClock.elapsedRealtime()
+        }
+    }
+    val valid = course?.takeIf {
+        it.degrees.isFinite() && it.degrees >= 0.0 && it.degrees < 360.0 &&
+            it.elapsedMs > 0L && now - it.elapsedMs in 0L until InstrumentPolicy.SPEED_MAX_AGE_MS
+    }
+    if (valid != null) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            val ink = MaterialTheme.colorScheme.primary
+            Canvas(Modifier.size(20.dp).rotate(valid.degrees.toFloat())) {
+                val arrow = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(size.width*.5f, size.height*.08f)
+                    lineTo(size.width*.18f, size.height*.88f)
+                    lineTo(size.width*.5f, size.height*.66f)
+                    lineTo(size.width*.82f, size.height*.88f)
+                    close()
+                }
+                drawPath(arrow, ink)
+            }
+            Text("Direzione GPS "+valid.degrees.toInt()+"°",fontSize=12.sp,
+                modifier=Modifier.testTag("v6_valid_course"))
+        }
     }
 }
