@@ -312,4 +312,4 @@
     <string name="media_shuffle_off">Casuale: no</string>
     <string name="media_shuffle_unavailable">Casuale non disp.</string>
     <string name="media_radio_transition">Provider radio disponibili sul dispositivo. DriveDAB/DriveRadio e DriveWave restano separati durante la migrazione. Il percorso FM originale è transitorio e il controllo del tuner non è verificato.</string>
-</resources>
+<string name="home_favorites_limit">Massimo cinque preferiti. Rimuovi prima un preferito salvato.</string><string name="home_favorite_empty">Libero</string></resources>

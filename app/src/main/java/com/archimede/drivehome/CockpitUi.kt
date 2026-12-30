@@ -89,7 +89,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-@Composable internal fun CockpitPlacesPanel(onNavigate:(String)->Unit,book:CockpitAddressBook,recent:List<String>,modifier:Modifier=Modifier.fillMaxWidth(),currentPosition:()->String?){
+@Composable internal fun CockpitPlacesPanel(onNavigate:(String)->Unit,book:CockpitAddressBook,recent:List<String>,modifier:Modifier=Modifier.fillMaxWidth(),savedDestinationsOnly:Boolean=false,currentPosition:()->String?){
  var places by remember(book){mutableStateOf(book.load().getOrNull())}
  var dialog by remember{mutableStateOf("")}
  var draft by remember{mutableStateOf("")}
@@ -100,7 +100,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
  val save:(CockpitPlaces)->Boolean={next->val ok=book.save(next);if(ok)places=next;error=!ok;ok}
  val show:(String)->Unit={type->dialog=type;error=false;positionUnavailable=false;nameDraft="";editingFavorite=null;draft=when(type){"home"->places?.home.orEmpty();"work"->places?.work.orEmpty();else->""}}
  Row(modifier,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-  val chips=listOf(Triple("home",R.string.cockpit_home,R.drawable.ic_place_home),Triple("work",R.string.cockpit_work,R.drawable.ic_place_work),Triple("favorites",R.string.cockpit_favorites,R.drawable.ic_place_star))
+  val chips=if(savedDestinationsOnly)listOf(Triple("favorites",R.string.cockpit_favorites,R.drawable.ic_place_star)) else listOf(Triple("home",R.string.cockpit_home,R.drawable.ic_place_home),Triple("work",R.string.cockpit_work,R.drawable.ic_place_work))
   chips.forEach{(kind,label,icon)->
    val editLabel=stringResource(R.string.cockpit_edit)
    FiestaPanel(Modifier.weight(1f),corner=16.dp){
@@ -179,7 +179,16 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
  val fill=if(dark&&enabled)Brush.radialGradient(listOf(Color(0xFF08090B),Color(0xFF17090D),accent.copy(alpha=.55f)))else Brush.verticalGradient(listOf(accent.copy(alpha=if(enabled).12f else .04f),Color.Transparent))
  Box(Modifier.size(48.dp).clip(shape).background(fill)
   .border(if(enabled)2.dp else 1.dp,accent.copy(alpha=if(enabled)1f else 0.22f),shape).clickable(enabled=enabled,role=Role.Button,onClick=onClick).semantics{contentDescription=label},contentAlignment=Alignment.Center){
-  Text(if(playing)"Ⅱ" else "▶",fontSize=22.sp,color=if(enabled)MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=0.5f))
+  val ink=if(enabled)MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=0.5f)
+  Canvas(Modifier.size(24.dp)){
+   val w=size.width;val h=size.height
+   if(playing){
+    drawRect(ink,Offset(w*.25f,h*.20f),androidx.compose.ui.geometry.Size(w*.18f,h*.60f))
+    drawRect(ink,Offset(w*.57f,h*.20f),androidx.compose.ui.geometry.Size(w*.18f,h*.60f))
+   }else{
+    drawPath(Path().apply{moveTo(w*.34f,h*.20f);lineTo(w*.82f,h*.50f);lineTo(w*.34f,h*.80f);close()},ink)
+   }
+  }
  }
 }
 

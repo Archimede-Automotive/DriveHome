@@ -112,11 +112,11 @@ private fun duration(ms:Long):String {
   content()
  }
 }
-@Composable private fun CompassDial(degrees:Double?,rotating:Boolean,modifier:Modifier=Modifier){
+@Composable private fun CompassDial(degrees:Double?,rotating:Boolean,modifier:Modifier=Modifier,diameter:androidx.compose.ui.unit.Dp=88.dp){
  val scheme=MaterialTheme.colorScheme
  val dark=scheme.background.red<.5f
  val red=scheme.primary
- Box(modifier.size(88.dp),contentAlignment=Alignment.Center){
+ Box(modifier.size(diameter),contentAlignment=Alignment.Center){
   Canvas(Modifier.matchParentSize()){
    val c=Offset(size.width/2,size.height/2)
    val r=size.minDimension*.41f
@@ -158,7 +158,7 @@ private fun duration(ms:Long):String {
   for(i in cardinals.indices){
    val angle=Math.toRadians(CompassPresentation.cardinal(i,degrees,rotating))
    Text(stringResource(cardinals[i]),Modifier.align(Alignment.Center).offset(
-    x=(37.0*sin(angle)).dp,y=(-37.0*cos(angle)).dp
+    x=(diameter.value*.42*sin(angle)).dp,y=(-diameter.value*.42*cos(angle)).dp
    ),fontSize=11.sp,fontWeight=FontWeight.Bold,color=if(i==0&&rotating&&degrees!=null)red else scheme.onSurface)
   }
  }
@@ -177,7 +177,7 @@ private fun duration(ms:Long):String {
  BoxWithConstraints(modifier.testTag("compass_zone")){
   if(maxWidth>=150.dp&&LocalDensity.current.fontScale<=1.15f){
    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-    CompassDial(degrees,rotating)
+    CompassDial(degrees,rotating,diameter=(maxWidth*.47f).coerceIn(88.dp,108.dp))
     Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){words()}
    }
   }else{
