@@ -589,7 +589,7 @@ class MainActivity : ComponentActivity() {
            V6Header(gpsDiagnostic?.status==R.string.gps_active&&gpsDiagnostic?.cached==false,
             doors.source==DoorSource.SIMULATION,dark){mode=if(dark)ThemeMode.LIGHT else ThemeMode.DARK;prefs.edit().putString("theme",mode.name).apply()}
            if(tripSession.storageError)Text(stringResource(R.string.trip_storage_error),color=accent)
-           V6NavigationCard(Modifier.fillMaxWidth().height((viewport.value*.25f).coerceAtLeast(172f).dp),{navigate("")},gpsCourse){
+           V6NavigationCard(Modifier.fillMaxWidth().heightIn(min=(viewport.value*.23f).coerceAtLeast(172f).dp),{navigate("")},gpsCourse){
             CockpitPlacesPanel(navigate,addressBook,recent,currentPosition={currentFix?.takeIf{gpsEnabled}?.let{fix->DestinationLaunchPolicy.position(fix.latitude,fix.longitude,(android.os.SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,fix.accuracy)}})
            }
            HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,showSpeed,dark,
@@ -610,9 +610,10 @@ class MainActivity : ComponentActivity() {
             val offlineDefaults=listOfNotNull(
              apps.firstOrNull{it.pkg=="com.archimede.drivenav"},
              apps.firstOrNull{it.pkg=="com.archimede.drivewave"},
-             fmApp,
-             apps.firstOrNull{it.pkg=="com.archimede.drivemusic"},
-             apps.firstOrNull{it.label.equals("Car Setting",ignoreCase=true)}
+             resolveRole(EcosystemRole.LOCAL_MUSIC),
+             resolveRole(EcosystemRole.BLUETOOTH_MUSIC),
+             resolveRole(EcosystemRole.FILES),
+             apps.firstOrNull{it.pkg=="com.archimede.drivemusic"}
             ).filter{it.id !in hidden&&it.id !in excludedSuggestions&&favoriteApps.none{f->f.pkg==it.pkg}}.distinctBy{it.pkg}
             HomeFavoriteStrip(favoriteApps,offlineDefaults,onAll={favoriteOnly=false;page=1},
              onAdd={toggleFavorite(it)},onDismissSuggestion={app->excludedSuggestions=excludedSuggestions+app.id;prefs.edit().putStringSet("gt_suggested_excluded",excludedSuggestions).apply()})

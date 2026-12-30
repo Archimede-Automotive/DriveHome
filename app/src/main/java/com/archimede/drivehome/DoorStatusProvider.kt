@@ -14,11 +14,12 @@ internal const val DOOR_MAX_AGE_MS = 3500L
 internal data class DoorObservation(
     val support: DoorSupport = DoorSupport.UNKNOWN,
     val state: DoorState = DoorState.UNKNOWN,
-    val observedElapsedMs: Long = 0L
+    val observedElapsedMs: Long = 0L,
+    val continuous: Boolean = false
 ) {
     fun stateAt(now: Long): DoorState =
         if (support == DoorSupport.SUPPORTED && observedElapsedMs > 0L &&
-            now >= observedElapsedMs && now - observedElapsedMs <= DOOR_MAX_AGE_MS) state
+            now >= observedElapsedMs && (continuous || now - observedElapsedMs <= DOOR_MAX_AGE_MS)) state
         else DoorState.UNKNOWN
 }
 
@@ -44,41 +45,32 @@ internal data class DoorSnapshot(
 internal class DoorStatusProvider {
     internal class Session internal constructor()
     private var session: Session? = null
-    private var sequence = -1L
+    private var lastResponse = 0L
     private var real: Map<FiestaDoor, DoorObservation> = emptyMap()
     private var simulated: Set<FiestaDoor>? = null
 
     @Synchronized fun beginVerifiedSession(): Session {
         val next = Session()
         session = next
-        sequence = -1L
+        lastResponse = 0L
         real = emptyMap()
         simulated = null
         return next
     }
 
-    /** Full snapshot only: omitted fields invalidate previous observations. */
-    @Synchronized fun accept(handle: Session, version: Int, nextSequence: Long,
-        observations: Map<FiestaDoor, DoorObservation>, now: Long): Boolean {
-        if (handle !== session) return false
-        if (version != 1 || now <= 0L) {
-            disconnect(handle)
-            return false
-        }
-        if (nextSequence < 0 || nextSequence <= sequence) return false
-        sequence = nextSequence
-        real = observations.mapValues { (_, observation) ->
-            if (observation.observedElapsedMs > now) observation.copy(state = DoorState.UNKNOWN)
-            else observation
-        }
-        // Future or stale samples are unknown, even when the frame claims CLOSED.
+    /** V2 consumer already validated identity, generation, sequence and full payload.
+     * IPC response freshness is independent of observed vehicle sample age. */
+    @Synchronized fun accept(handle: Session, observations: Map<FiestaDoor, DoorObservation>, now: Long): Boolean {
+        if (handle !== session || now <= 0L || now < lastResponse) return false
+        lastResponse = now
+        real = observations.toMap()
         return true
     }
 
     @Synchronized fun disconnect(handle: Session) {
         if (handle !== session) return
         session = null
-        sequence = -1L
+        lastResponse = 0L
         real = emptyMap()
     }
 
@@ -93,7 +85,7 @@ internal class DoorStatusProvider {
         if (active != null) return DoorSnapshot(FiestaDoor.entries.associateWith {
             if (it in active) DoorState.OPEN else DoorState.CLOSED
         }, DoorSource.SIMULATION, FiestaDoor.entries.associateWith { DoorSupport.SUPPORTED })
-        if (session == null) return DoorSnapshot()
+        if (session == null || lastResponse <= 0L || now < lastResponse || now - lastResponse > DOOR_MAX_AGE_MS) return DoorSnapshot()
         return DoorSnapshot(FiestaDoor.entries.associateWith {
             real[it]?.stateAt(now) ?: DoorState.UNKNOWN
         }, DoorSource.AUTHENTICATED_DRIVECAN, real.mapValues { it.value.support })

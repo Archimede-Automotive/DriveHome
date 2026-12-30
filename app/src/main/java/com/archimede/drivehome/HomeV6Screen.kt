@@ -56,7 +56,7 @@ import kotlin.math.sin
  * This intentionally renders availability and verified launch actions, never fabricated cartography. */
 @Composable internal fun V6NavigationCard(modifier: Modifier, navigate: ()->Unit, course: TripHeading?, places:@Composable ()->Unit) {
     V6Card(modifier.testTag("v6_navigation_card")) {
-        Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center,
+        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.Center,
             horizontalAlignment=Alignment.CenterHorizontally) {
             Text("DriveNav",fontSize=20.sp,fontWeight=FontWeight.Bold)
             Text("Anteprima mappa non disponibile",color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=13.sp)
@@ -160,7 +160,7 @@ import kotlin.math.sin
                 }
                 drawPath(arrow, ink)
             }
-            Text("Direzione GPS "+valid.degrees.toInt()+"°",fontSize=12.sp,
+            Text("Direzione GPS "+listOf("N","NE","E","SE","S","SO","O","NO")[((valid.degrees+22.5)/45).toInt()%8]+" "+valid.degrees.toInt()+"°",fontSize=12.sp,
                 modifier=Modifier.testTag("v6_valid_course"))
         }
     }

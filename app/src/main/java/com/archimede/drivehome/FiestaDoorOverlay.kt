@@ -31,8 +31,11 @@ private val DoorAlert = Color(0xFFFF2A2A)
         Image(painterResource(R.drawable.fiesta_top_blue), "Fiesta vista dall'alto",
             Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
+            // Match ContentScale.Fit, including letterbox offsets on compact viewports.
+            val w = minOf(size.width, size.height * .75f)
+            val h = w / .75f
+            val ox = (size.width - w) / 2f
+            val oy = (size.height - h) / 2f
             val stroke = 3.dp.toPx()
             snapshot.opened.forEach { door ->
                 val (x, y, ww, hh) = when (door) {
@@ -43,9 +46,9 @@ private val DoorAlert = Color(0xFFFF2A2A)
                     FiestaDoor.HATCH -> listOf(.28f, .80f, .44f, .10f)
                     FiestaDoor.HOOD -> listOf(.28f, .09f, .44f, .14f)
                 }
-                drawRoundRect(DoorAlert.copy(alpha = .30f), Offset(x*w,y*h), Size(ww*w,hh*h),
+                drawRoundRect(DoorAlert.copy(alpha = .30f), Offset(ox+x*w,oy+y*h), Size(ww*w,hh*h),
                     androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
-                drawRoundRect(DoorAlert, Offset(x*w,y*h), Size(ww*w,hh*h),
+                drawRoundRect(DoorAlert, Offset(ox+x*w,oy+y*h), Size(ww*w,hh*h),
                     androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()), style=Stroke(stroke))
             }
         }

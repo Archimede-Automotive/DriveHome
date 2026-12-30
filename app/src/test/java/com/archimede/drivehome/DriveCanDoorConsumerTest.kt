@@ -2,45 +2,56 @@ package com.archimede.drivehome
 import org.junit.Assert.*
 import org.junit.Test
 class DriveCanDoorConsumerTest {
- private fun reading(source:String="NWD_G5_OEM", time:Long=1000)=
-  DriveCanDoorReading("HATCH","SUPPORTED","OPEN",source,time)
- private fun frame(seq:Long=1, session:String?="s1", status:String="AVAILABLE",
-  rows:List<DriveCanDoorReading> = listOf(reading()), version:Int=1)=
-  DriveCanDoorFrame(version,session,seq,status,rows)
- @Test fun compatibleNamesAndExpiry(){
-  val p=DoorStatusProvider();val c=DriveCanDoorConsumer(p)
-  assertTrue(c.receive(frame(),1000));assertEquals(listOf(FiestaDoor.HATCH),p.read(1000).opened)
-  assertFalse(c.receive(frame(),2000));assertTrue(p.read(4501).opened.isEmpty())
+ private fun frame(seq:Long=1, session:String="s1", cadence:String="PERIODIC",
+  continuity:String="UNVERIFIED", state:String="OPEN", stamp:Long=1000L,
+  connection:String="CONNECTED")=DoorWireV2(2,session,seq,connection,cadence,continuity,
+  FiestaDoor.entries.map{it.name}, List(6){if(it==4)"SUPPORTED" else "UNKNOWN"},
+  List(6){if(it==4)state else "UNKNOWN"}, List(6){if(it==4&&state!="UNKNOWN")"NWD_G5_OEM" else "NONE"},
+  List(6){if(it==4&&state!="UNKNOWN")stamp else 0L})
+ @Test fun repeatedPeriodicDoesNotRefreshSample(){
+  val p=DoorStatusProvider();val c=DriveCanDoorConsumer(p);val f=frame()
+  assertTrue(c.receive(f,1000));assertTrue(c.receive(f,4000))
+  assertEquals(listOf(FiestaDoor.HATCH),p.read(4000).opened)
+  assertTrue(p.read(4501).opened.isEmpty())
  }
- @Test fun sourceNoneAndFutureNeverBecomeReal(){
-  val p=DoorStatusProvider();val c=DriveCanDoorConsumer(p)
-  assertTrue(c.receive(frame(rows=listOf(reading("NONE"))),1000))
-  assertTrue(p.read(1000).opened.isEmpty())
-  assertTrue(c.receive(frame(2,rows=listOf(reading(time=4000))),1000))
-  assertTrue(p.read(4000).opened.isEmpty())
+ @Test fun verifiedEventRetainedOnlyWithLiveIpc(){
+  val p=DoorStatusProvider();val c=DriveCanDoorConsumer(p);val f=frame(cadence="EVENT_ON_CHANGE",continuity="VERIFIED")
+  assertTrue(c.receive(f,1000));assertTrue(c.receive(f,4000));assertTrue(c.receive(f,7000))
+  assertEquals(listOf(FiestaDoor.HATCH),p.read(8000).opened);assertTrue(p.read(10501).opened.isEmpty())
+  assertFalse(c.receive(f,10501))
  }
- @Test fun resetAndDisconnectAreFailClosed(){
+ @Test fun malformedReplayAndSameSequenceConflictFailClosed(){
   val p=DoorStatusProvider();val c=DriveCanDoorConsumer(p)
-  c.receive(frame(),1000)
-  assertTrue(c.receive(frame(2,status="AWAITING_SAMPLE"),1001))
+  assertTrue(c.receive(frame(2),1000));assertFalse(c.receive(frame(1),1001));assertTrue(p.read(1001).opened.isEmpty())
+  val d=DriveCanDoorConsumer(p);assertTrue(d.receive(frame(),1000))
+  assertFalse(d.receive(frame(state="CLOSED"),1001));assertTrue(p.read(1001).opened.isEmpty())
+ }
+ @Test fun sessionTransitionRetiresOldGeneration(){
+  val p=DoorStatusProvider();val c=DriveCanDoorConsumer(p)
+  assertTrue(c.receive(frame(),1000))
+  assertTrue(c.receive(frame(0,"s2",state="UNKNOWN"),1001))
   assertTrue(p.read(1001).opened.isEmpty())
-  assertFalse(c.receive(frame(1),1002))
-  assertFalse(c.receive(frame(3,session=null,status="DISCONNECTED"),1002))
-  assertFalse(c.receive(frame(4),1002));assertEquals(DoorSource.NONE,p.read(1002).source)
+  assertFalse(c.receive(frame(2),1002));assertTrue(p.read(1002).opened.isEmpty())
  }
- @Test fun rejectsDuplicateElementsAndSessionChange(){
+ @Test fun invalidFutureAndUnverifiedSourceRejected(){
   val p=DoorStatusProvider();val c=DriveCanDoorConsumer(p)
-  c.receive(frame(),1000)
-  assertFalse(c.receive(frame(2,rows=listOf(reading(),reading())),1001))
-  assertTrue(p.read(1001).opened.isEmpty())
-  val next=DriveCanDoorConsumer(p)
-  assertTrue(next.receive(frame(),1000))
-  assertFalse(next.receive(frame(2,session="s2"),1001))
-  assertTrue(p.read(1001).opened.isEmpty())
+  assertFalse(c.receive(frame(stamp=2000),1000))
+  val d=DriveCanDoorConsumer(p);assertFalse(d.receive(frame().copy(source=List(6){"NONE"}),1000))
  }
- @Test fun unknownVersionInvalidatesEvenWithOldSequence(){
+ @Test fun nonConnectedAndResetDoNotInventClosure(){
   val p=DoorStatusProvider();val c=DriveCanDoorConsumer(p)
-  c.receive(frame(2),1000)
-  assertFalse(c.receive(frame(1,version=2),1001));assertTrue(p.read(1001).opened.isEmpty())
+  assertTrue(c.receive(frame(),1000))
+  assertTrue(c.receive(frame(0,"",cadence="UNKNOWN",state="UNKNOWN",connection="DISABLED"),1001))
+  assertFalse(p.read(1001).allClosed);assertTrue(p.read(1001).opened.isEmpty())
+ }
+ @Test fun strictPrimitiveShape(){
+  val f=frame()
+  val map=mapOf("version" to 2,"sessionId" to f.sessionId,"sequence" to 1L,
+  "sourceConnection" to f.sourceConnection,"cadence" to f.cadence,"continuity" to f.continuity,
+  "doorIds" to f.doorIds.toTypedArray(),"support" to f.support.toTypedArray(),
+  "lastState" to f.lastState.toTypedArray(),"source" to f.source.toTypedArray(),
+  "observedElapsedMs" to f.observedElapsedMs.toLongArray())
+  assertEquals(f,DoorWireV2.decode(map))
+  assertNull(DoorWireV2.decode(map+("sequence" to 1)));assertNull(DoorWireV2.decode(map+("extra" to 1)))
  }
 }
