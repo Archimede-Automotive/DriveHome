@@ -590,8 +590,13 @@ class MainActivity : ComponentActivity() {
        0 -> {
         if(v6Layout) {
          val viewport=maxHeight
+         // Use measured available height, not a model-specific screen constant.
+         // Keep all action targets and the navigation preview at their existing sizes.
+         val compactV6=viewport<830.dp
+         val v6StageHeight=if(compactV6) (viewport.value*.20f).coerceIn(150f,164f).dp
+            else (viewport.value*.24f).coerceAtLeast(166f).dp
          HomeWithoutOverscroll {
-          Column(Modifier.fillMaxSize().homeOverflowScroll(reportPortraitFit=true),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+          Column(Modifier.fillMaxSize().homeOverflowScroll(reportPortraitFit=true),verticalArrangement=Arrangement.spacedBy(if(compactV6)4.dp else 6.dp)) {
            V6Header(gpsDiagnostic?.status==R.string.gps_active&&gpsDiagnostic?.cached==false,
             doors.source==DoorSource.SIMULATION,dark){mode=if(dark)ThemeMode.LIGHT else ThemeMode.DARK;prefs.edit().putString("theme",mode.name).apply()}
            if(tripSession.storageError)Text(stringResource(R.string.trip_storage_error),color=accent)
@@ -604,7 +609,7 @@ class MainActivity : ComponentActivity() {
             onTripFix=tripFix,onLimitStatus={lastRoadStatus=it},sharedEnabled=roadSharedEnabled,
             onSharedSample={a,b,c,d->if(roadSharedEnabled)roadSharedStats=roadSharedStats.add(a,b,c,d)},
             onDiagnostic={gpsDiagnostic=it},customDial={speed->
-             Row(Modifier.fillMaxWidth().height((viewport.value*.24f).coerceAtLeast(166f).dp),
+             Row(Modifier.fillMaxWidth().height(v6StageHeight),
               horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
               FiestaDoorOverlay(doors,Modifier.weight(1f).fillMaxHeight())
               V6SpeedRpm(speed,tripReading.odoMetres,Modifier.weight(1f).fillMaxHeight())
