@@ -1,0 +1,131 @@
+package com.archimede.drivehome
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.sin
+
+@Composable internal fun V6Card(modifier: Modifier=Modifier, content: @Composable ColumnScope.()->Unit) {
+    val scheme=MaterialTheme.colorScheme
+    val shape=RoundedCornerShape(12.dp)
+    Column(modifier.background(Brush.verticalGradient(listOf(scheme.surface,scheme.background)),shape)
+        .border(1.dp,scheme.outline.copy(alpha=.65f),shape).padding(6.dp),content=content)
+}
+
+@Composable internal fun V6Header(gps: Boolean, simulation: Boolean, dark: Boolean, toggle: ()->Unit) {
+    val scheme=MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("v6_header"),verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            Text("Drive",fontWeight=FontWeight.Bold,fontSize=22.sp)
+            Text("Home ///",fontWeight=FontWeight.Bold,fontSize=22.sp,color=scheme.primary)
+        }
+        Spacer(Modifier.weight(1f))
+        Text(if(gps) "● GPS valido" else "GPS in attesa",color=if(gps) Color(0xFF278D44) else scheme.onSurfaceVariant,fontSize=13.sp)
+        Text(if(simulation) "SIMULAZIONE" else "OBD non disponibile",color=scheme.onSurfaceVariant,fontSize=13.sp)
+        IconButton(onClick=toggle,modifier=Modifier.size(48.dp)) {
+            Text(if(dark) "☀" else "☾",fontSize=24.sp,color=scheme.primary)
+        }
+    }
+}
+
+/** Real route/map data is not exposed by the current DriveNav APK.
+ * This intentionally renders availability and verified launch actions, never fabricated cartography. */
+@Composable internal fun V6NavigationCard(modifier: Modifier, navigate: ()->Unit, places:@Composable ()->Unit) {
+    V6Card(modifier.testTag("v6_navigation_card")) {
+        Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center,
+            horizontalAlignment=Alignment.CenterHorizontally) {
+            Text("DriveNav",fontSize=20.sp,fontWeight=FontWeight.Bold)
+            Text("Anteprima mappa non disponibile",color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=13.sp)
+            Spacer(Modifier.height(8.dp))
+            places()
+            OutlinedButton(onClick=navigate,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("navigate_action")) {
+                Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=null,modifier=Modifier.size(24.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Naviga")
+            }
+        }
+    }
+}
+
+@Composable internal fun V6SpeedRpm(speed:Int?, odo:Double?,modifier:Modifier=Modifier) {
+    val accent=MaterialTheme.colorScheme.primary
+    val muted=MaterialTheme.colorScheme.onSurfaceVariant
+    Box(modifier.testTag("v6_speed_stage"),contentAlignment=Alignment.Center) {
+        Canvas(Modifier.fillMaxSize().padding(4.dp)) {
+            val diameter=minOf(size.width*.94f,size.height*.95f)
+            val left=(size.width-diameter)/2f
+            val top=(size.height-diameter)/2f
+            val center=Offset(size.width/2f,top+diameter/2f)
+            val radius=diameter*.5f
+            drawArc(accent.copy(alpha=.55f),135f,270f,false,Offset(left,top),Size(diameter,diameter),style=Stroke(2.dp.toPx(),cap=StrokeCap.Round))
+            drawArc(Color(0xFFFF5500),135f+270f*6.5f/8f,270f*1.5f/8f,false,Offset(left,top),Size(diameter,diameter),style=Stroke(3.dp.toPx(),cap=StrokeCap.Round))
+            repeat(33){ i ->
+                val angle=Math.toRadians(135.0+270.0*i/32)
+                val inner=radius*(if(i%4==0).88f else .94f)
+                drawLine(if(i>=26) Color(0xFFFF5500) else muted,
+                    Offset(center.x+cos(angle).toFloat()*inner,center.y+sin(angle).toFloat()*inner),
+                    Offset(center.x+cos(angle).toFloat()*radius,center.y+sin(angle).toFloat()*radius),1.dp.toPx())
+            }
+        }
+        Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+            Text(speed?.toString() ?: "—",fontSize=50.sp,fontWeight=FontWeight.Black,modifier=Modifier.testTag("v6_gps_speed"))
+            Text("km/h",fontSize=15.sp,color=muted)
+            Text(odo?.let{"ODO ≈ "+String.format(Locale.ITALY,"%,d",(it/1000).toLong())+" km"}?:"ODO — km",
+                fontSize=13.sp,fontWeight=FontWeight.Medium,modifier=Modifier.testTag("cockpit_odo"))
+            Text("RPM — x1000",fontSize=15.sp,color=accent)
+        }
+    }
+}
+
+@Composable internal fun V6TelemetryTrip(trip: TripReading, onReset:(Int)->Unit) {
+    Row(Modifier.fillMaxWidth().testTag("v6_telemetry"),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        listOf("Refrigerante" to "— °C","ECU" to "— V","Carburante" to "— %").forEach { (name,value)->
+            V6Card(Modifier.weight(1f)) {
+                Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally) {
+                    Text(name,fontSize=12.sp,maxLines=1)
+                    Text(value,fontWeight=FontWeight.Bold,fontSize=16.sp)
+                }
+            }
+        }
+    }
+    var reset by remember { mutableStateOf<Int?>(null) }
+    V6Card(Modifier.fillMaxWidth().testTag("trip_zone")) {
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            listOf(trip.a,trip.b).forEachIndexed { index,total ->
+                Box(Modifier.weight(1f).heightIn(min=48.dp).testTag(if(index==0)"trip_a" else "trip_b")
+                    .clickable{reset=index},contentAlignment=Alignment.Center) {
+                    Text("Trip "+if(index==0)"A  "+String.format(Locale.ITALY,"%.1f km",total.metres/1000)
+                    else "B  "+String.format(Locale.ITALY,"%.1f km",total.metres/1000),fontWeight=FontWeight.Bold)
+                }
+            }
+        }
+    }
+    reset?.let { index ->
+        AlertDialog(onDismissRequest={reset=null},title={Text("Azzera Trip "+if(index==0)"A" else "B")},
+            text={Text("Azzerare il contatore parziale selezionato?")},
+            confirmButton={TextButton(onClick={onReset(index);reset=null}){Text("Azzera")}},
+            dismissButton={TextButton(onClick={reset=null}){Text("Annulla")}})
+    }
+}

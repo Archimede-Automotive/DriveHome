@@ -127,7 +127,18 @@ class MainActivity : ComponentActivity() {
  @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
  @Composable private fun Dashboard() {
   var mode by remember { mutableStateOf(runCatching{ThemeMode.valueOf(prefs.getString("theme","AUTOMATIC")!!)}.getOrDefault(ThemeMode.AUTOMATIC)) }
-  var vehicleName by remember{mutableStateOf(GtDialPolicy.vehicleLabel(prefs.getString("gt_vehicle_name","Ford Fiesta VI").orEmpty()))}
+  val v6Layout=LocalConfiguration.current.screenWidthDp>=600 && LocalConfiguration.current.orientation==Configuration.ORIENTATION_PORTRAIT
+   var safeStart by remember { mutableIntStateOf(prefs.getInt("v6_safe_start",28).coerceIn(0,72)) }
+   val doorProvider=remember{DoorStatusProvider()}
+   var doors by remember{mutableStateOf(doorProvider.read())}
+   DisposableEffect(Unit){
+    val lifecycleObserver=androidx.lifecycle.LifecycleEventObserver{_,event->
+     if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP){doorProvider.disableSimulation();doors=doorProvider.read()}
+    }
+    lifecycle.addObserver(lifecycleObserver)
+    onDispose{lifecycle.removeObserver(lifecycleObserver);doorProvider.disableSimulation()}
+   }
+   var vehicleName by remember{mutableStateOf(GtDialPolicy.vehicleLabel(prefs.getString("gt_vehicle_name","Ford Fiesta VI").orEmpty()))}
   var showVehicleName by remember{mutableStateOf(prefs.getBoolean("gt_vehicle_visible",true))}
   var showHybrid by remember{mutableStateOf(prefs.getBoolean("gt_hybrid_visible",true))}
   var favorites by remember { mutableStateOf(prefs.getStringSet("favorites",emptySet())?.toSet() ?: emptySet()) }
@@ -335,13 +346,13 @@ class MainActivity : ComponentActivity() {
    }
   }
   val dark=SolarTheme.dark(mode,zonedNow,validSolar)
-  val magneticHeading=rememberMagneticHeading(page==0&&tripHeaderMode!=1)
-  val accent by animateColorAsState(if(dark) Color(0xFFFF1633) else Color(0xFFC5122B),animationSpec=tween(220),label="accent")
+  val magneticHeading=rememberMagneticHeading(page==0&&!v6Layout&&tripHeaderMode!=1)
+  val accent by animateColorAsState(if(dark) Color(0xFFFF1744) else if(v6Layout) Color(0xFF0066FF) else Color(0xFFC5122B),animationSpec=tween(220),label="accent")
   val ink=if(dark) Color(0xFFF1F1F4) else Color(0xFF202126)
   val muted=if(dark) Color(0xFFB7B9BE) else Color(0xFF555961)
-  val panel=if(dark) Color(0xFF101215) else Color(0xFFF9FAFB)
-  val bg=if(dark) Color(0xFF07080A) else Color(0xFFE5E8ED)
-  val tint by animateColorAsState(if(dark) Color(0xFF500D18) else Color(0xFFF8DDE1),animationSpec=tween(220),label="tint")
+  val panel=if(v6Layout) {if(dark) Color(0xFF111827) else Color.White} else if(dark) Color(0xFF101215) else Color(0xFFF9FAFB)
+  val bg=if(v6Layout) {if(dark) Color(0xFF06090F) else Color(0xFFF4F7FB)} else if(dark) Color(0xFF07080A) else Color(0xFFE5E8ED)
+  val tint by animateColorAsState(if(dark) Color(0xFF500D18) else if(v6Layout) Color(0xFFD5E7FF) else Color(0xFFF8DDE1),animationSpec=tween(220),label="tint")
   val colors=if(dark) darkColorScheme(primary=accent,onPrimary=Color.White,secondary=muted,secondaryContainer=tint,onSecondaryContainer=accent,background=bg,onBackground=ink,surface=panel,onSurface=ink,onSurfaceVariant=muted,outline=Color(0xFF777981)) else lightColorScheme(primary=accent,onPrimary=Color.White,secondary=muted,secondaryContainer=tint,onSecondaryContainer=accent,background=bg,onBackground=ink,surface=panel,onSurface=ink,onSurfaceVariant=muted,outline=Color(0xFF777981))
   SideEffect {
    WindowCompat.getInsetsController(window,window.decorView).apply {
@@ -542,15 +553,15 @@ class MainActivity : ComponentActivity() {
     confirmButton={TextButton(onClick={setProvider(if(consent==2)1 else 2);consent=0}){Text(stringResource(R.string.consent_enable))}},
     dismissButton={TextButton(onClick={consent=0}){Text(stringResource(android.R.string.cancel))}})
    Surface(Modifier.fillMaxSize().semantics{testTagsAsResourceId=true},color=bg) {
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(dark)listOf(Color.Black,Color(0xFF050507),Color.Black) else listOf(Color(0xFFF1F3F6),Color(0xFFE1E5EA)))).safeDrawingPadding().padding(horizontal=10.dp)) {
-     if(page==0){
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(dark)listOf(Color.Black,Color(0xFF050507),Color.Black) else listOf(Color(0xFFF1F3F6),Color(0xFFE1E5EA)))).safeDrawingPadding().padding(start=if(v6Layout)safeStart.dp else 10.dp,end=10.dp)) {
+     if(page==0&&!v6Layout){
       GtBrandStrip(vehicleName,showVehicleName)
       if(showRoadCredit&&showRoadLimit)Text("© OpenStreetMap contributors · ODbL",style=MaterialTheme.typography.labelMedium,color=muted)
       TripCockpitHeader(tripReading,tripSelected,{tripSelected=it},
        {if(!tripSession.reset(it))tripMessage=R.string.trip_storage_error},tripHeaderMode,
        android.os.SystemClock.elapsedRealtime(),magneticHeading,showHybrid,rotatingCompass,gpsCourse)
        if(tripSession.storageError)Text(stringResource(R.string.trip_storage_error),color=accent,style=MaterialTheme.typography.labelSmall)
-     }else if(page!=3){
+     }else if(page!=3&&page!=0){
       Row(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(vertical=6.dp),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically){
        Text(stringResource(if(page==1)R.string.apps else R.string.settings),fontSize=25.sp,fontWeight=FontWeight.SemiBold)
       }
@@ -562,6 +573,44 @@ class MainActivity : ComponentActivity() {
       val density=LocalDensity.current.density
       key(page) { when(page) {
        0 -> {
+        if(v6Layout) {
+         val viewport=maxHeight
+         HomeWithoutOverscroll {
+          Column(Modifier.fillMaxSize().homeOverflowScroll(reportPortraitFit=true),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+           V6Header(gpsDiagnostic?.status==R.string.gps_active&&gpsDiagnostic?.cached==false,
+            doors.source==DoorSource.SIMULATION,dark){mode=if(dark)ThemeMode.LIGHT else ThemeMode.DARK;prefs.edit().putString("theme",mode.name).apply()}
+           if(tripSession.storageError)Text(stringResource(R.string.trip_storage_error),color=accent)
+           V6NavigationCard(Modifier.fillMaxWidth().height((viewport.value*.25f).coerceAtLeast(172f).dp),{navigate("")}){
+            CockpitPlacesPanel(navigate,addressBook,recent,currentPosition={currentFix?.takeIf{gpsEnabled}?.let{fix->DestinationLaunchPolicy.position(fix.latitude,fix.longitude,(android.os.SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,fix.accuracy)}})
+           }
+           HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,false,false,showSpeed,dark,
+            onFixCleared={currentFix=null;courseTracker.clear();gpsCourse=null;tripSession.disconnect()},
+            roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,
+            onTripFix=tripFix,onLimitStatus={lastRoadStatus=it},sharedEnabled=roadSharedEnabled,
+            onSharedSample={a,b,c,d->if(roadSharedEnabled)roadSharedStats=roadSharedStats.add(a,b,c,d)},
+            onDiagnostic={gpsDiagnostic=it},customDial={speed->
+             Row(Modifier.fillMaxWidth().height((viewport.value*.24f).coerceAtLeast(166f).dp),
+              horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
+              FiestaDoorOverlay(doors,Modifier.weight(1f).fillMaxHeight())
+              V6SpeedRpm(speed,tripReading.odoMetres,Modifier.weight(1f).fillMaxHeight())
+             }
+            })
+           V6TelemetryTrip(tripReading){if(!tripSession.reset(it))tripMessage=R.string.trip_storage_error}
+           if(displayMedia)activeApp?.let{app->IntegratedMediaPanel(app,sessions[app.pkg],{launch(app)})}
+           if(homeFavorites) {
+            val offlineDefaults=listOfNotNull(
+             apps.firstOrNull{it.pkg=="com.archimede.drivenav"},
+             apps.firstOrNull{it.pkg=="com.archimede.drivewave"},
+             fmApp,
+             apps.firstOrNull{it.pkg=="com.archimede.drivemusic"},
+             apps.firstOrNull{it.label.equals("Car Setting",ignoreCase=true)}
+            ).filter{it.id !in hidden&&it.id !in excludedSuggestions&&favoriteApps.none{f->f.pkg==it.pkg}}.distinctBy{it.pkg}
+            HomeFavoriteStrip(favoriteApps,offlineDefaults,onAll={favoriteOnly=false;page=1},
+             onAdd={toggleFavorite(it)},onDismissSuggestion={app->excludedSuggestions=excludedSuggestions+app.id;prefs.edit().putStringSet("gt_suggested_excluded",excludedSuggestions).apply()})
+           }
+          }
+         }
+        } else {
         val hasWidget=widgets.activeId>0
         val showFavoriteStrip=homeFavorites
         val widgetInfo=widgets.activeInfo
@@ -656,6 +705,7 @@ class MainActivity : ComponentActivity() {
           }
          }
         }
+        }
        }
        1 -> {
         var query by rememberSaveable { mutableStateOf("") }
@@ -715,6 +765,21 @@ class MainActivity : ComponentActivity() {
         item { Text(stringResource(R.string.gt_obd_not_integrated_note),color=muted,style=MaterialTheme.typography.bodySmall) }
         item { HorizontalDivider() }
         item { SectionTitle(R.string.dashboard_layout_title) }
+         item {
+          Text("Safe-zone sinistra: "+safeStart+" dp")
+          Slider(value=safeStart.toFloat(),onValueChange={safeStart=it.toInt().coerceIn(0,72)},onValueChangeFinished={prefs.edit().putInt("v6_safe_start",safeStart).apply()},valueRange=0f..72f,steps=71)
+          Text("Simulatore portiere — solo test a veicolo fermo",fontWeight=FontWeight.Bold)
+          Row(verticalAlignment=Alignment.CenterVertically){
+           Text("Modalità simulazione",Modifier.weight(1f))
+           Switch(checked=doors.source==DoorSource.SIMULATION,onCheckedChange={if(it)doorProvider.enableSimulation()else doorProvider.disableSimulation();doors=doorProvider.read()})
+          }
+          if(doors.source==DoorSource.SIMULATION)FiestaDoor.entries.forEach{door->
+           Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
+            Text(door.label,Modifier.weight(1f))
+            Switch(checked=door in doors.opened,onCheckedChange={doorProvider.setOpen(door,it);doors=doorProvider.read()})
+           }
+          }
+         }
         item { Text(stringResource(R.string.dashboard_layout_description),color=muted,style=MaterialTheme.typography.bodySmall) }
         item { DashboardToggle(R.string.dashboard_media,homeMedia){homeMedia=it;prefs.edit().putBoolean("dashboard_media",it).apply()} }
         item { DashboardToggle(R.string.dashboard_actions,homeActions){homeActions=it;prefs.edit().putBoolean("dashboard_actions",it).apply()} }

@@ -54,7 +54,7 @@ import com.archimede.driveroad.MatchStage
 internal data class GpsDiagnosticSnapshot(val status:Int,val accuracyMetres:Int?,val cached:Boolean)
 
 /** Foreground-only location session, independent of any map renderer. */
-@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,gaugeHeight:androidx.compose.ui.unit.Dp=154.dp,roadStore:RoadLimitStore?=null,roadEnabled:Boolean=false,roadRevision:Int=0,roadDiagnostics:Boolean=false,shadowEnabled:Boolean=false,onShadowComparison:(ShadowComparison)->Unit={},onTripFix:(Location?)->Unit={},onLimitStatus:(LimitStatus)->Unit={},sharedEnabled:Boolean=false,onSharedSample:(Int?,Int?,Boolean,Boolean)->Unit={_,_,_,_->},panelBudget:Dp?=null,onDiagnostic:(GpsDiagnosticSnapshot)->Unit={}) {
+@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,gaugeHeight:androidx.compose.ui.unit.Dp=154.dp,roadStore:RoadLimitStore?=null,roadEnabled:Boolean=false,roadRevision:Int=0,roadDiagnostics:Boolean=false,shadowEnabled:Boolean=false,onShadowComparison:(ShadowComparison)->Unit={},onTripFix:(Location?)->Unit={},onLimitStatus:(LimitStatus)->Unit={},sharedEnabled:Boolean=false,onSharedSample:(Int?,Int?,Boolean,Boolean)->Unit={_,_,_,_->},panelBudget:Dp?=null,onDiagnostic:(GpsDiagnosticSnapshot)->Unit={},customDial:(@Composable (Int?)->Unit)?=null) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentSolarFix by rememberUpdatedState(onSolarFix)
@@ -267,7 +267,7 @@ internal data class GpsDiagnosticSnapshot(val status:Int,val accuracyMetres:Int?
  // No GPS status text, empty status slot or related padding on Home.
  // Keep the composable alive even when the optional speedometer is hidden.
  Box(Modifier.fillMaxWidth()){
-  if(showSpeed){
+  if(customDial!=null){customDial(speed)}else if(showSpeed){
    val scale=LocalDensity.current.fontScale
    val preferred=panelBudget?.let{CockpitLayoutPolicy.fitHomeGaugeHeight(gaugeHeight.value,it.value,scale)}?:gaugeHeight.value
    GtSpeedDial(speed,roadLimit,preferred.dp,dark,shared?.approximate==true)
