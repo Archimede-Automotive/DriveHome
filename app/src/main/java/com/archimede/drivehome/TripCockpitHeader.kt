@@ -175,9 +175,10 @@ private fun duration(ms:Long):String {
   Text(label,fontSize=10.sp,lineHeight=12.sp,color=scheme.onSurfaceVariant,textAlign=TextAlign.Center,maxLines=2)
  }
  BoxWithConstraints(modifier.testTag("compass_zone")){
+  val adaptiveDiameter=(maxWidth*.47f).coerceIn(88.dp,108.dp)
   if(maxWidth>=150.dp&&LocalDensity.current.fontScale<=1.15f){
    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-    CompassDial(degrees,rotating,diameter=(maxWidth*.47f).coerceIn(88.dp,108.dp))
+    CompassDial(degrees,rotating,diameter=adaptiveDiameter)
     Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){words()}
    }
   }else{
