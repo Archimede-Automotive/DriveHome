@@ -60,11 +60,12 @@ internal class DoorStatusProvider {
     /** Full snapshot only: omitted fields invalidate previous observations. */
     @Synchronized fun accept(handle: Session, version: Int, nextSequence: Long,
         observations: Map<FiestaDoor, DoorObservation>, now: Long): Boolean {
-        if (handle !== session || nextSequence < 0 || nextSequence <= sequence) return false
+        if (handle !== session) return false
         if (version != 1 || now <= 0L) {
             disconnect(handle)
             return false
         }
+        if (nextSequence < 0 || nextSequence <= sequence) return false
         sequence = nextSequence
         real = observations.mapValues { (_, observation) ->
             if (observation.observedElapsedMs > now) observation.copy(state = DoorState.UNKNOWN)

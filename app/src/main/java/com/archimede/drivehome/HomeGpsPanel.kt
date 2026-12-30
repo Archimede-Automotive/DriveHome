@@ -7,7 +7,6 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Looper
-import android.os.Build
 import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -54,7 +53,7 @@ import com.archimede.driveroad.MatchStage
 internal data class GpsDiagnosticSnapshot(val status:Int,val accuracyMetres:Int?,val cached:Boolean)
 
 /** Foreground-only location session, independent of any map renderer. */
-@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,assisted:Boolean,google:Boolean,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,gaugeHeight:androidx.compose.ui.unit.Dp=154.dp,roadStore:RoadLimitStore?=null,roadEnabled:Boolean=false,roadRevision:Int=0,roadDiagnostics:Boolean=false,shadowEnabled:Boolean=false,onShadowComparison:(ShadowComparison)->Unit={},onTripFix:(Location?)->Unit={},onLimitStatus:(LimitStatus)->Unit={},sharedEnabled:Boolean=false,onSharedSample:(Int?,Int?,Boolean,Boolean)->Unit={_,_,_,_->},panelBudget:Dp?=null,onDiagnostic:(GpsDiagnosticSnapshot)->Unit={},customDial:(@Composable (Int?)->Unit)?=null) {
+@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,gaugeHeight:androidx.compose.ui.unit.Dp=154.dp,roadStore:RoadLimitStore?=null,roadEnabled:Boolean=false,roadRevision:Int=0,roadDiagnostics:Boolean=false,shadowEnabled:Boolean=false,onShadowComparison:(ShadowComparison)->Unit={},onTripFix:(Location?)->Unit={},onLimitStatus:(LimitStatus)->Unit={},sharedEnabled:Boolean=false,onSharedSample:(Int?,Int?,Boolean,Boolean)->Unit={_,_,_,_->},panelBudget:Dp?=null,onDiagnostic:(GpsDiagnosticSnapshot)->Unit={},customDial:(@Composable (Int?)->Unit)?=null) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentSolarFix by rememberUpdatedState(onSolarFix)
@@ -64,29 +63,25 @@ internal data class GpsDiagnosticSnapshot(val status:Int,val accuracyMetres:Int?
  var location by remember { mutableStateOf<Location?>(null) }
  var status by remember { mutableIntStateOf(R.string.gps_off) }
  var cachedFix by remember { mutableStateOf(false) }
- var googleFix by remember { mutableStateOf(false) }
  var shadowForeground by remember { mutableStateOf(false) }
  var shadowEpoch by remember { mutableIntStateOf(0) }
  var shadowFloor by remember { mutableLongStateOf(0L) }
  val shadowCallback by rememberUpdatedState(onShadowComparison)
- DisposableEffect(gpsEnabled,assisted,google,lifecycle) {
+ DisposableEffect(gpsEnabled,lifecycle) {
   val manager=context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
   var listening=false
   var foreground=false
-  var googleSession:GooglePositionSession?=null
   fun age(value:Location):Long=(SystemClock.elapsedRealtimeNanos()-value.elapsedRealtimeNanos)/1_000_000L
-  fun accept(value:Location,cached:Boolean=false,fromGoogle:Boolean=false) {
+  fun accept(value:Location,cached:Boolean=false) {
    if(!foreground || !gpsEnabled || ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){currentTripFix(null);return}
+   if(value.provider!=LocationManager.GPS_PROVIDER || value.isFromMockProvider)return
    if(!value.hasAccuracy() || !value.accuracy.isFinite() || value.accuracy<=0f)return
    if(!LocationPolicy.usable(age(value),value.accuracy,cached))return
    val previous=location
    if(previous!=null && value.elapsedRealtimeNanos<=previous.elapsedRealtimeNanos)return
-   if(previous!=null && google && !MotionPolicy.acceptSource(googleFix,fromGoogle,age(previous),previous.accuracy,value.accuracy))return
    if(previous!=null && age(previous)<10_000L && value.accuracy>previous.accuracy*2 && age(value)>age(previous)-2000L)return
-   val sourceChanged=previous!=null && (previous.provider!=value.provider || googleFix!=fromGoogle)
-   location=Location(value);cachedFix=cached;googleFix=fromGoogle;status=R.string.gps_active
+   location=Location(value);cachedFix=cached;status=R.string.gps_active
    currentSolarFix(value)
-   if(sourceChanged)currentTripFix(null)
    currentTripFix(value.takeUnless{cached||it.isFromMockProvider})
   }
   val listener=object:LocationListener {
@@ -96,21 +91,18 @@ internal data class GpsDiagnosticSnapshot(val status:Int,val accuracyMetres:Int?
    override fun onProviderEnabled(provider:String) {if(location==null)status=R.string.gps_wait}
    override fun onProviderDisabled(provider:String) {
     currentTripFix(null);shadowEpoch++;shadowFloor=SystemClock.elapsedRealtimeNanos()
-    if(!googleFix&&location?.provider==provider){location=null;cachedFix=false;clearFix()}
+    if(location?.provider==provider){location=null;cachedFix=false;clearFix()}
     if(location==null)status=R.string.gps_unavailable
    }
   }
-  fun stop() {shadowForeground=false;shadowEpoch++;shadowFloor=SystemClock.elapsedRealtimeNanos();foreground=false;googleSession?.stop();googleSession=null;if(listening)runCatching{manager.removeUpdates(listener)};listening=false;location=null;cachedFix=false;googleFix=false;clearFix()}
+  fun stop() {shadowForeground=false;shadowEpoch++;shadowFloor=SystemClock.elapsedRealtimeNanos();foreground=false;if(listening)runCatching{manager.removeUpdates(listener)};listening=false;location=null;cachedFix=false;clearFix()}
   fun start() {
    if(!gpsEnabled || foreground)return
    if(ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED) {status=R.string.gps_precise_required;return}
    foreground=true
    shadowForeground=true;shadowEpoch++;shadowFloor=SystemClock.elapsedRealtimeNanos()
    status=R.string.gps_wait
-   val providers=buildList {
-    if((assisted || google) && Build.VERSION.SDK_INT>=31 && manager.allProviders.contains(LocationManager.FUSED_PROVIDER))add(LocationManager.FUSED_PROVIDER)
-    add(LocationManager.GPS_PROVIDER)
-   }
+   val providers=listOf(LocationManager.GPS_PROVIDER)
    for(provider in providers) {
     try {
      if(!manager.isProviderEnabled(provider))continue
@@ -119,11 +111,7 @@ internal data class GpsDiagnosticSnapshot(val status:Int,val accuracyMetres:Int?
      listening=true
     } catch(_:SecurityException){status=R.string.gps_precise_required} catch(_:IllegalArgumentException){ }
    }
-   if(google) {
-    val session=GooglePositionSession(context) { value,cached -> accept(value,cached,true) }
-    if(session.start())googleSession=session
-   }
-   if(!listening && googleSession==null){shadowForeground=false;foreground=false;if(location==null)status=R.string.gps_unavailable}
+   if(!listening){shadowForeground=false;foreground=false;if(location==null)status=R.string.gps_unavailable}
   }
   val observer=LifecycleEventObserver { _,event -> when(event) {Lifecycle.Event.ON_RESUME->start();Lifecycle.Event.ON_PAUSE,Lifecycle.Event.ON_STOP->stop();else->Unit} }
   lifecycle.addObserver(observer)
@@ -135,7 +123,7 @@ internal data class GpsDiagnosticSnapshot(val status:Int,val accuracyMetres:Int?
   val fix=location
   if(gpsEnabled && fix!=null) {
    kotlinx.coroutines.delay((30_000L-(SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L).coerceIn(0L,30_000L))
-   if(location===fix){location=null;cachedFix=false;googleFix=false;status=R.string.gps_wait;clearFix()}
+   if(location===fix){location=null;cachedFix=false;status=R.string.gps_wait;clearFix()}
   }
  }
 

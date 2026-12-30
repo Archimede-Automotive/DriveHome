@@ -145,8 +145,7 @@ class MainActivity : ComponentActivity() {
   var hidden by remember { mutableStateOf(prefs.getStringSet("hidden",emptySet())?.toSet() ?: emptySet()) }
   var gpsEnabled by remember { mutableStateOf(prefs.getBoolean("gps_enabled",false)) }
   var gpsDiagnostic by remember { mutableStateOf<GpsDiagnosticSnapshot?>(null) }
-  var assistedGps by remember { mutableStateOf(prefs.getBoolean("assisted_gps",false)) }
-  var googleGps by remember { mutableStateOf(prefs.getBoolean("google_gps",false)) }
+  LaunchedEffect(Unit){prefs.edit().remove("assisted_gps").remove("google_gps").apply()}
   var autoWidgetSize by remember { mutableStateOf(prefs.getBoolean("widget_auto_size",true)) }
   var homeWidget by remember { mutableStateOf(prefs.getBoolean("dashboard_widget_visible",false)) }
   var homeMedia by remember { mutableStateOf(prefs.getBoolean("dashboard_media",true)) }
@@ -188,7 +187,6 @@ class MainActivity : ComponentActivity() {
   var roadShadowStats by remember{mutableStateOf(RoadShadowStats())}
   var quickNavigator by remember { mutableStateOf(prefs.getString("quick_navigator","drivehome").orEmpty()) }
   var vehicleInfo by remember { mutableStateOf(false) }
-  var consent by remember { mutableIntStateOf(0) }
   var currentFix by remember { mutableStateOf<android.location.Location?>(null) }
   // Only aggregate distance and measured duration are stored locally.
   val tripReading=tripSession.reading
@@ -238,10 +236,6 @@ class MainActivity : ComponentActivity() {
   var solarDay by remember { mutableStateOf<SolarDay?>(null) }
   var solarMinute by remember { mutableLongStateOf(Long.MIN_VALUE) }
   val setGpsEnabled:(Boolean)->Unit={if(gpsEnabled!=it)gpsDiagnostic=null;gpsEnabled=it;if(!it){solarDay=null;solarMinute=Long.MIN_VALUE;currentFix=null;courseTracker.clear();gpsCourse=null;tripSession.disconnect()};prefs.edit().putBoolean("gps_enabled",it).apply()}
-  val setProvider:(Int)->Unit={ provider ->
-   tripSession.disconnect();gpsDiagnostic=null;assistedGps=provider==1;googleGps=provider==2
-   prefs.edit().putBoolean("assisted_gps",assistedGps).putBoolean("google_gps",googleGps).apply()
-  }
   val navApps=apps.filter{isNavigator(it.pkg)}.distinctBy{it.pkg}
   val favoriteApps=apps.filter{it.id in favorites&&it.id !in hidden}
   val suggestedApps=if(homeSuggestions) GtDialPolicy.suggestedPackages.mapNotNull{group->
@@ -313,6 +307,15 @@ class MainActivity : ComponentActivity() {
   var mediaVideo by remember { mutableStateOf(false) }
   var mediaApps by remember { mutableStateOf(false) }
   var audioLocal by remember { mutableStateOf<Int?>(null) }
+  var roleLinks by remember { mutableStateOf(EcosystemRole.entries.mapNotNull { role ->
+   prefs.getString("ecosystem_link_"+role.name,null)?.let { role to it }
+  }.toMap()) }
+  var rolePicker by remember { mutableStateOf<EcosystemRole?>(null) }
+  val resolveRole:(EcosystemRole)->LaunchApp?={role->EcosystemLinks.resolve(roleLinks[role],apps,{it.id},{it.pkg})}
+  val saveRole:(EcosystemRole,LaunchApp?)->Unit={role,app->
+   roleLinks=if(app==null)roleLinks-role else roleLinks+(role to app.id)
+   prefs.edit().apply{if(app==null)remove("ecosystem_link_"+role.name)else putString("ecosystem_link_"+role.name,app.id)}.apply()
+  }
   val waveApp=integratedApps.firstOrNull{it.pkg==AudioPeer.WAVE.pkg}
   val linkApp=apps.firstOrNull{it.pkg=="com.archimede.drivelink"}
   val multimediaApps=remember(apps,updateInventoryRevision){
@@ -376,6 +379,18 @@ class MainActivity : ComponentActivity() {
   }
   BackHandler(page!=0) { page=0 }
   MaterialTheme(colorScheme=colors) {
+   rolePicker?.let{role->
+    AlertDialog(onDismissRequest={rolePicker=null},title={Text(role.label)},text={
+     LazyColumn(Modifier.heightIn(max=340.dp)){
+      val candidates=apps.filter{EcosystemLinks.eligible(it.pkg)}
+      if(candidates.isEmpty())item{Text("Nessuna applicazione Archimede disponibile")}
+      items(candidates,key={it.id}){app->
+       TextButton(onClick={saveRole(role,app);rolePicker=null},modifier=Modifier.fillMaxWidth()){Column{Text(app.label);Text(app.pkg,style=MaterialTheme.typography.labelSmall)}}
+      }
+     }
+    },confirmButton={TextButton(onClick={saveRole(role,null);rolePicker=null}){Text("Rimuovi collegamento")}},
+    dismissButton={TextButton(onClick={rolePicker=null}){Text(stringResource(android.R.string.cancel))}})
+   }
    if(mediaVideo)AlertDialog(onDismissRequest={mediaVideo=false},title={Text(stringResource(R.string.media_video))},text={Text(stringResource(R.string.media_video_block_note))},confirmButton={TextButton(onClick={mediaVideo=false}){Text(stringResource(R.string.gt_done))}})
    if(mediaApps)AlertDialog(onDismissRequest={mediaApps=false},title={Text(stringResource(R.string.media_multimedia_apps))},text={
     LazyColumn(Modifier.heightIn(max=340.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -546,12 +561,6 @@ class MainActivity : ComponentActivity() {
     text={Text(stringResource(R.string.vehicle_unconnected))},
     confirmButton={TextButton(onClick={vehicleInfo=false;page=2}){Text(stringResource(R.string.settings))}},
     dismissButton={TextButton(onClick={vehicleInfo=false}){Text(stringResource(android.R.string.cancel))}})
-   if(consent!=0) AlertDialog(
-    onDismissRequest={consent=0},
-    title={Text(stringResource(if(consent==2)R.string.gps_assisted else R.string.gps_google))},
-    text={Text(stringResource(if(consent==2)R.string.assisted_disclosure else R.string.google_disclosure))},
-    confirmButton={TextButton(onClick={setProvider(if(consent==2)1 else 2);consent=0}){Text(stringResource(R.string.consent_enable))}},
-    dismissButton={TextButton(onClick={consent=0}){Text(stringResource(android.R.string.cancel))}})
    Surface(Modifier.fillMaxSize().semantics{testTagsAsResourceId=true},color=bg) {
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(dark)listOf(Color.Black,Color(0xFF050507),Color.Black) else listOf(Color(0xFFF1F3F6),Color(0xFFE1E5EA)))).safeDrawingPadding().padding(start=if(v6Layout)safeStart.dp else 10.dp,end=10.dp)) {
      if(page==0&&!v6Layout){
@@ -583,7 +592,7 @@ class MainActivity : ComponentActivity() {
            V6NavigationCard(Modifier.fillMaxWidth().height((viewport.value*.25f).coerceAtLeast(172f).dp),{navigate("")},gpsCourse){
             CockpitPlacesPanel(navigate,addressBook,recent,currentPosition={currentFix?.takeIf{gpsEnabled}?.let{fix->DestinationLaunchPolicy.position(fix.latitude,fix.longitude,(android.os.SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,fix.accuracy)}})
            }
-           HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,false,false,showSpeed,dark,
+           HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,showSpeed,dark,
             onFixCleared={currentFix=null;courseTracker.clear();gpsCourse=null;tripSession.disconnect()},
             roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,
             onTripFix=tripFix,onLimitStatus={lastRoadStatus=it},sharedEnabled=roadSharedEnabled,
@@ -620,7 +629,7 @@ class MainActivity : ComponentActivity() {
         val gaugeHeight=CockpitLayoutPolicy.gaugeHeight(maxHeight.value.toInt(),displayMedia,showFavoriteStrip,homeWidget,wide,fontScale,maxWidth.value).dp
         val rightPanels=displayMedia||showFavoriteStrip
         val gpsBody:@Composable (Dp?)->Unit={budget->
-         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,assistedGps,googleGps,showSpeed,dark,onFixCleared={currentFix=null;courseTracker.clear();gpsCourse=null;tripSession.disconnect()},onTripFix=tripFix,gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,onLimitStatus={lastRoadStatus=it},shadowEnabled=roadShadowEnabled,onShadowComparison={if(roadShadowEnabled)roadShadowStats=roadShadowStats.record(it)},sharedEnabled=roadSharedEnabled,onSharedSample={a,b,c,d->if(roadSharedEnabled)roadSharedStats=roadSharedStats.add(a,b,c,d)},panelBudget=budget,onDiagnostic={gpsDiagnostic=it})
+         HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,showSpeed,dark,onFixCleared={currentFix=null;courseTracker.clear();gpsCourse=null;tripSession.disconnect()},onTripFix=tripFix,gaugeHeight=gaugeHeight,roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,onLimitStatus={lastRoadStatus=it},shadowEnabled=roadShadowEnabled,onShadowComparison={if(roadShadowEnabled)roadShadowStats=roadShadowStats.record(it)},sharedEnabled=roadSharedEnabled,onSharedSample={a,b,c,d->if(roadSharedEnabled)roadSharedStats=roadSharedStats.add(a,b,c,d)},panelBudget=budget,onDiagnostic={gpsDiagnostic=it})
         }
         val compactSearch=CockpitLayoutPolicy.compactWideHome(maxWidth.value,maxHeight.value,fontScale,landscape)
         val odoBody:@Composable (Modifier)->Unit={modifier->
@@ -727,7 +736,7 @@ class MainActivity : ComponentActivity() {
        3 -> AudioCenter(
         activeApp=activeApp,session=activeApp?.let{sessions[it.pkg]},otherAudible=otherAudible.map{it.label},
         externalApps=externalAudioApps,activeId=activeId,multimediaCount=multimediaApps.size,
-        onUsb={audioLocal=R.string.audio_usb},onInternal={audioLocal=R.string.audio_internal},
+        onUsb={resolveRole(EcosystemRole.FILES)?.let{launch(it)}?:run{audioLocal=R.string.audio_usb}},onInternal={resolveRole(EcosystemRole.LOCAL_MUSIC)?.let{launch(it)}?:run{audioLocal=R.string.audio_internal}},
         onVideo={mediaVideo=true},onMultimedia={mediaApps=true},onExternal={audioApps=true},
         onManage={audioManage=true},onOpen={activeApp?.let{launch(it)}},
         appIcon={app,modifier->AppIcon(app,modifier)}
@@ -859,10 +868,18 @@ class MainActivity : ComponentActivity() {
           TextButton(onClick={toggleHidden(app)}){Text(stringResource(R.string.unhide_app))}
          }
         }
+        item { Text("Collegamenti Archimede",fontWeight=FontWeight.Bold) }
+        items(EcosystemRole.entries.toList(), key={"ecosystem-"+it.name}){role->
+         val target=resolveRole(role)
+         Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
+          Column(Modifier.weight(1f)){Text(role.label);Text(target?.label?:"Non configurato",color=muted)}
+          TextButton(onClick={rolePicker=role}){Text("Scegli")}
+          if(target!=null&&role!=EcosystemRole.VIDEO)TextButton(onClick={launch(target)}){Text("Apri")}
+         }
+        }
+        item { Text("Collegamenti espliciti a app installate; nessun controllo remoto. Video non avviabile dal cockpit.",color=muted,style=MaterialTheme.typography.bodySmall) }
         item { SectionTitle(R.string.gps_provider) }
-        item { NavigatorChoice(stringResource(R.string.gps_satellite_only),!assistedGps && !googleGps){setProvider(0)} }
-        item { NavigatorChoice(stringResource(R.string.gps_assisted),assistedGps){if(!assistedGps)consent=2} }
-        item { NavigatorChoice(stringResource(R.string.gps_google),googleGps){if(!googleGps)consent=3} }
+        item { Text(stringResource(R.string.gps_satellite_only),fontWeight=FontWeight.Bold) }
         item { Text(stringResource(R.string.gps_privacy),color=muted,style=MaterialTheme.typography.bodySmall) }
         item { DashboardToggle(R.string.cockpit_gps_setting,gpsEnabled){if(it)enableGps()else setGpsEnabled(false)} }
         item {
