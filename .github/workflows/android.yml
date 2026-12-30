@@ -68,7 +68,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
-          [[ "$(git rev-parse HEAD^)" == "862f54015ff3b728d99294928e2b4dfd97f029e5" ]]
+          [[ "$(git rev-parse HEAD^)" == "eed252f08e730e6c02dd6a1f71c1e00c36c6f5c1" ]]
           [[ "$(git diff --name-only HEAD^ HEAD)" == ".github/workflows/android.yml" ]]
           grep -Eq 'versionCode = 67;' app/build.gradle.kts
           grep -Fq 'versionName = "0.5.39-dev"' app/build.gradle.kts
@@ -342,7 +342,7 @@ jobs:
           if [[ "$GITHUB_REF" == "refs/heads/feature/drivehome-0.5.39-dev" ]]; then
             [[ "$version" == "0.5.39-dev" ]]
             grep -Eq 'versionCode = 67;' app/build.gradle.kts
-            [[ "$(git rev-parse HEAD^)" == "862f54015ff3b728d99294928e2b4dfd97f029e5" ]]
+            [[ "$(git rev-parse HEAD^)" == "eed252f08e730e6c02dd6a1f71c1e00c36c6f5c1" ]]
             [[ "${{ steps.visual_gate.outcome }}" == "success" ]]
             [[ "$(git diff --name-only HEAD^ HEAD)" == ".github/workflows/android.yml" ]]
           elif [[ "$GITHUB_REF" == "refs/heads/feature/drivehome-0.5.38-dev" ]]; then
