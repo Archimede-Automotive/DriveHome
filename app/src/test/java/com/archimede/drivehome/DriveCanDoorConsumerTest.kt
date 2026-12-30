@@ -5,7 +5,7 @@ class DriveCanDoorConsumerTest {
  private fun frame(seq:Long=1, session:String="s1", cadence:String="PERIODIC",
   continuity:String="UNVERIFIED", state:String="OPEN", stamp:Long=1000L,
   connection:String="CONNECTED")=DoorWireV2(2,session,seq,connection,cadence,continuity,
-  FiestaDoor.entries.map{it.name}, List(6){if(it==4)"SUPPORTED" else "UNKNOWN"},
+  FiestaDoor.entries.map{it.name}, List(6){if(it==4&&connection=="CONNECTED")"SUPPORTED" else "UNKNOWN"},
   List(6){if(it==4)state else "UNKNOWN"}, List(6){if(it==4&&state!="UNKNOWN")"NWD_G5_OEM" else "NONE"},
   List(6){if(it==4&&state!="UNKNOWN")stamp else 0L})
  @Test fun repeatedPeriodicDoesNotRefreshSample(){
@@ -53,5 +53,15 @@ class DriveCanDoorConsumerTest {
   "observedElapsedMs" to f.observedElapsedMs.toLongArray())
   assertEquals(f,DoorWireV2.decode(map))
   assertNull(DoorWireV2.decode(map+("sequence" to 1)));assertNull(DoorWireV2.decode(map+("extra" to 1)))
+ }
+ @Test fun sameTimestampCannotChangeStateEvenWithNewSequence(){
+  val p=DoorStatusProvider();val c=DriveCanDoorConsumer(p)
+  assertTrue(c.receive(frame(),1000))
+  assertFalse(c.receive(frame(seq=2,state="CLOSED"),1001));assertTrue(p.read(1001).opened.isEmpty())
+ }
+ @Test fun inactiveSourceCannotClaimCapability(){
+  val p=DoorStatusProvider();val c=DriveCanDoorConsumer(p)
+  val off=frame(0,"",cadence="UNKNOWN",state="UNKNOWN",connection="DISABLED")
+  assertFalse(c.receive(off.copy(support=List(6){"SUPPORTED"}),1000))
  }
 }

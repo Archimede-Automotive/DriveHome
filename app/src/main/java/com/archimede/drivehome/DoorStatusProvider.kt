@@ -39,7 +39,7 @@ internal data class DoorSnapshot(
 
 /**
  * Transport-neutral in-memory consumer. No exported entry point, OEM IPC or CAN traffic.
- * Future adapter must verify the installed DriveCAN signer and endpoint BEFORE creating
+ * Transport must verify the installed DriveCAN signer and endpoint BEFORE creating
  * a session; a Session is an in-process handle, not a credential or proof of authenticity.
  */
 internal class DoorStatusProvider {
@@ -54,7 +54,7 @@ internal class DoorStatusProvider {
         session = next
         lastResponse = 0L
         real = emptyMap()
-        simulated = null
+        // A reconnect must not silently exit an explicitly labelled local simulation.
         return next
     }
 

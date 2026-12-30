@@ -32,8 +32,7 @@ internal data class DoorWireV2(
     }
 }
 
-/** One instance per mutually authenticated binding; no production caller until peer pins
- * and both signed endpoints are verified. No v1 fallback, no hardware reads. */
+/** One instance per mutually authenticated binding; transport verifies producer before creation. No v1 fallback, no hardware reads. */
 internal class DriveCanDoorConsumer(private val target: DoorStatusProvider) {
     private val handle = target.beginVerifiedSession()
     private var previous: DoorWireV2? = null
@@ -65,7 +64,8 @@ internal class DriveCanDoorConsumer(private val target: DoorStatusProvider) {
         if (connected && (frame.sessionId.isBlank() || frame.sessionId.length > 128 ||
                     frame.sessionId in retired)) return reject()
         if (!connected && (frame.sessionId.isNotEmpty() || frame.sequence != 0L ||
-                    frame.cadence != "UNKNOWN" || frame.continuity != "UNVERIFIED")) return reject()
+                    frame.cadence != "UNKNOWN" || frame.continuity != "UNVERIFIED" ||
+                    frame.support.any { it != "UNKNOWN" })) return reject()
         val continuous = connected && frame.cadence == "EVENT_ON_CHANGE" && frame.continuity == "VERIFIED"
         val observations = mutableMapOf<FiestaDoor, DoorObservation>()
         for ((i,door) in FiestaDoor.entries.withIndex()) {
@@ -88,7 +88,9 @@ internal class DriveCanDoorConsumer(private val target: DoorStatusProvider) {
                 frame.lastState.any { it != "UNKNOWN" }) return reject()
             // Never replace a newer real sample with an earlier observation.
             for (i in 0..5) if (frame.observedElapsedMs[i] != 0L &&
-                frame.observedElapsedMs[i] < prior.observedElapsedMs[i]) return reject()
+                (frame.observedElapsedMs[i] < prior.observedElapsedMs[i] ||
+                    (frame.observedElapsedMs[i] == prior.observedElapsedMs[i] &&
+                        (frame.lastState[i] != prior.lastState[i] || frame.source[i] != prior.source[i])))) return reject()
         }
         if (prior != null && prior.sessionId.isNotEmpty() && prior.sessionId != frame.sessionId) {
             if (retired.size >= 128) return reject()
