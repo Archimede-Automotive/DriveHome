@@ -589,7 +589,7 @@ class MainActivity : ComponentActivity() {
            V6Header(gpsDiagnostic?.status==R.string.gps_active&&gpsDiagnostic?.cached==false,
             doors.source==DoorSource.SIMULATION,dark){mode=if(dark)ThemeMode.LIGHT else ThemeMode.DARK;prefs.edit().putString("theme",mode.name).apply()}
            if(tripSession.storageError)Text(stringResource(R.string.trip_storage_error),color=accent)
-           V6NavigationCard(Modifier.fillMaxWidth().heightIn(min=(viewport.value*.23f).coerceAtLeast(172f).dp),{navigate("")},gpsCourse){
+           V6NavigationCard(Modifier.fillMaxWidth().heightIn(min=(viewport.value*.23f).coerceAtLeast(172f).dp),{navigate("")},gpsCourse,dark){
             CockpitPlacesPanel(navigate,addressBook,recent,currentPosition={currentFix?.takeIf{gpsEnabled}?.let{fix->DestinationLaunchPolicy.position(fix.latitude,fix.longitude,(android.os.SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,fix.accuracy)}})
            }
            HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,showSpeed,dark,

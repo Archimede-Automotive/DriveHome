@@ -54,12 +54,11 @@ import kotlin.math.sin
 
 /** Real route/map data is not exposed by the current DriveNav APK.
  * This intentionally renders availability and verified launch actions, never fabricated cartography. */
-@Composable internal fun V6NavigationCard(modifier: Modifier, navigate: ()->Unit, course: TripHeading?, places:@Composable ()->Unit) {
+@Composable internal fun V6NavigationCard(modifier: Modifier, navigate: ()->Unit, course: TripHeading?, dark:Boolean, places:@Composable ()->Unit) {
     V6Card(modifier.testTag("v6_navigation_card")) {
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.Center,
             horizontalAlignment=Alignment.CenterHorizontally) {
-            Text("DriveNav",fontSize=20.sp,fontWeight=FontWeight.Bold)
-            Text("Anteprima mappa non disponibile",color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=13.sp)
+            NavPreview(dark,Modifier.fillMaxWidth().height(116.dp))
             V6GpsCourse(course)
             Spacer(Modifier.height(4.dp))
             places()
