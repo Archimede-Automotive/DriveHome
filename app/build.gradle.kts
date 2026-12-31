@@ -2,7 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id(
 android {
  namespace = "com.archimede.drivehome"
  compileSdk = 35
- defaultConfig { applicationId = "com.archimede.drivehome"; minSdk = 26; targetSdk = 35; versionCode = 68; versionName = "0.6.0-dev" }
+ defaultConfig { applicationId = "com.archimede.drivehome"; minSdk = 26; targetSdk = 35; versionCode = 69; versionName = "0.6.1-dev" }
  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
  kotlinOptions { jvmTarget = "17" }
  buildFeatures { aidl = true; compose = true; buildConfig = true }

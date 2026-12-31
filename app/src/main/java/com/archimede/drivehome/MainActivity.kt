@@ -98,14 +98,15 @@ class MainActivity : ComponentActivity() {
   super.onActivityResult(requestCode,resultCode,data)
   widgets.onResult(requestCode,resultCode,data)
  }
- override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); page=0 }
+ override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); page=0 }
+ private fun isDefaultHome():Boolean = packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName==packageName
  private fun open(intent: Intent, error: Int = R.string.not_installed) {
-  try { startActivity(intent) } catch (_: ActivityNotFoundException) { Toast.makeText(this,error,Toast.LENGTH_SHORT).show() }
+  try { launchExternalActivity(intent) } catch (_: ActivityNotFoundException) { Toast.makeText(this,error,Toast.LENGTH_SHORT).show() }
   catch (_: SecurityException) { Toast.makeText(this,error,Toast.LENGTH_SHORT).show() }
  }
  private fun tryOpenPhone(intent:Intent?):Boolean {
   if(intent==null)return false
-  return try { startActivity(intent);true }
+  return try { launchExternalActivity(intent);true }
   catch(_:ActivityNotFoundException){false}
   catch(_:SecurityException){false}
  }
@@ -118,7 +119,7 @@ class MainActivity : ComponentActivity() {
  }
  private fun launch(app: LaunchApp) {
   try {
-   startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.component))
+   launchExternalActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.component))
   } catch(_:ActivityNotFoundException){Toast.makeText(this,R.string.not_installed,Toast.LENGTH_SHORT).show()}
   catch(_:SecurityException){Toast.makeText(this,R.string.not_installed,Toast.LENGTH_SHORT).show()}
  }
@@ -263,7 +264,7 @@ class MainActivity : ComponentActivity() {
      else null
     }else uri?.let{Intent(Intent.ACTION_VIEW,Uri.parse(it)).setPackage(app.pkg)}
     if(intent==null)Toast.makeText(this,R.string.cockpit_destination_unsupported,Toast.LENGTH_LONG).show()
-    else try{startActivity(intent);recent=(listOf(q)+recent.filter{it!=q}).take(8)}
+    else try{launchExternalActivity(intent);recent=(listOf(q)+recent.filter{it!=q}).take(8)}
     catch(_:ActivityNotFoundException){Toast.makeText(this,R.string.cockpit_destination_failed,Toast.LENGTH_SHORT).show()}
     catch(_:SecurityException){Toast.makeText(this,R.string.cockpit_destination_failed,Toast.LENGTH_SHORT).show()}
    }
@@ -359,8 +360,8 @@ class MainActivity : ComponentActivity() {
   val accent by animateColorAsState(if(dark) Color(0xFFFF1744) else if(v6Layout) Color(0xFF0066FF) else Color(0xFFC5122B),animationSpec=tween(220),label="accent")
   val ink=if(dark) Color(0xFFF1F1F4) else Color(0xFF202126)
   val muted=if(dark) Color(0xFFB7B9BE) else Color(0xFF555961)
-  val panel=if(v6Layout) {if(dark) Color(0xFF111827) else Color.White} else if(dark) Color(0xFF101215) else Color(0xFFF9FAFB)
-  val bg=if(v6Layout) {if(dark) Color(0xFF06090F) else Color(0xFFF4F7FB)} else if(dark) Color(0xFF07080A) else Color(0xFFE5E8ED)
+  val panel=if(v6Layout) {if(dark) Color(0xFF08131D) else Color(0xFFEAF4FD)} else if(dark) Color(0xFF101215) else Color(0xFFF9FAFB)
+  val bg=if(v6Layout) {if(dark) Color(0xFF020811) else Color(0xFFE3F0FB)} else if(dark) Color(0xFF07080A) else Color(0xFFE5E8ED)
   val tint by animateColorAsState(if(dark) Color(0xFF500D18) else if(v6Layout) Color(0xFFD5E7FF) else Color(0xFFF8DDE1),animationSpec=tween(220),label="tint")
   val colors=if(dark) darkColorScheme(primary=accent,onPrimary=Color.White,secondary=muted,secondaryContainer=tint,onSecondaryContainer=accent,background=bg,onBackground=ink,surface=panel,onSurface=ink,onSurfaceVariant=muted,outline=Color(0xFF777981)) else lightColorScheme(primary=accent,onPrimary=Color.White,secondary=muted,secondaryContainer=tint,onSecondaryContainer=accent,background=bg,onBackground=ink,surface=panel,onSurface=ink,onSurfaceVariant=muted,outline=Color(0xFF777981))
   SideEffect {
@@ -383,7 +384,7 @@ class MainActivity : ComponentActivity() {
    hidden=if(app.id in hidden) hidden-app.id else hidden+app.id
    prefs.edit().putStringSet("hidden",hidden).apply()
   }
-  BackHandler(page!=0) { page=0 }
+  BackHandler { when(homeBackAction(page,isDefaultHome())) { HomeBackAction.SHOW_HOME -> page=0; HomeBackAction.STAY_HOME -> Unit; HomeBackAction.EXIT_NON_DEFAULT -> finish() } }
   MaterialTheme(colorScheme=colors) {
    rolePicker?.let{role->
     AlertDialog(onDismissRequest={rolePicker=null},title={Text(role.label)},text={
@@ -567,8 +568,9 @@ class MainActivity : ComponentActivity() {
     text={Text(stringResource(R.string.vehicle_unconnected))},
     confirmButton={TextButton(onClick={vehicleInfo=false;page=2}){Text(stringResource(R.string.settings))}},
     dismissButton={TextButton(onClick={vehicleInfo=false}){Text(stringResource(android.R.string.cancel))}})
+   if(page==0) DoorAjarPopup(doors)
    Surface(Modifier.fillMaxSize().semantics{testTagsAsResourceId=true},color=bg) {
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(dark)listOf(Color.Black,Color(0xFF050507),Color.Black) else listOf(Color(0xFFF1F3F6),Color(0xFFE1E5EA)))).safeDrawingPadding().padding(start=if(v6Layout)safeStart.dp else 10.dp,end=10.dp)) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(v6Layout)listOf(bg,bg) else if(dark)listOf(Color.Black,Color(0xFF050507),Color.Black) else listOf(Color(0xFFF1F3F6),Color(0xFFE1E5EA)))).safeDrawingPadding().padding(start=if(v6Layout)safeStart.dp else 10.dp,end=10.dp)) {
      if(page==0&&!v6Layout){
       GtBrandStrip(vehicleName,showVehicleName)
       if(showRoadCredit&&showRoadLimit)Text("© OpenStreetMap contributors · ODbL",style=MaterialTheme.typography.labelMedium,color=muted)
@@ -593,14 +595,14 @@ class MainActivity : ComponentActivity() {
          // Use measured available height, not a model-specific screen constant.
          // Keep all action targets and the navigation preview at their existing sizes.
          val compactV6=viewport<830.dp
-         val v6StageHeight=if(compactV6) (viewport.value*.20f).coerceIn(150f,164f).dp
-            else (viewport.value*.24f).coerceAtLeast(166f).dp
+         val v6StageHeight=if(compactV6) (viewport.value*.25f).coerceIn(172f,205f).dp
+            else (viewport.value*.28f).coerceIn(205f,255f).dp
          HomeWithoutOverscroll {
           Column(Modifier.fillMaxSize().homeOverflowScroll(reportPortraitFit=true),verticalArrangement=Arrangement.spacedBy(if(compactV6)4.dp else 6.dp)) {
            V6Header(gpsDiagnostic?.status==R.string.gps_active&&gpsDiagnostic?.cached==false,
             doors.source==DoorSource.SIMULATION,dark){mode=if(dark)ThemeMode.LIGHT else ThemeMode.DARK;prefs.edit().putString("theme",mode.name).apply()}
            if(tripSession.storageError)Text(stringResource(R.string.trip_storage_error),color=accent)
-           V6NavigationCard(Modifier.fillMaxWidth().heightIn(min=(viewport.value*.23f).coerceAtLeast(172f).dp),{navigate("")},gpsCourse,dark){
+           V6NavigationCard(Modifier.fillMaxWidth().height((viewport.value*.23f).coerceIn(150f,210f).dp),{navigate("")},gpsCourse,dark){
             CockpitPlacesPanel(navigate,addressBook,recent,currentPosition={currentFix?.takeIf{gpsEnabled}?.let{fix->DestinationLaunchPolicy.position(fix.latitude,fix.longitude,(android.os.SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,fix.accuracy)}})
            }
            HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,showSpeed,dark,
@@ -611,22 +613,23 @@ class MainActivity : ComponentActivity() {
             onDiagnostic={gpsDiagnostic=it},customDial={speed->
              Row(Modifier.fillMaxWidth().height(v6StageHeight),
               horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
-              FiestaDoorOverlay(doors,Modifier.weight(1f).fillMaxHeight())
+              FiestaDoorOverlay(doors,Modifier.weight(1.15f).fillMaxHeight())
               V6SpeedRpm(speed,tripReading.odoMetres,Modifier.weight(1f).fillMaxHeight())
              }
             })
            V6TelemetryTrip(tripReading){if(!tripSession.reset(it))tripMessage=R.string.trip_storage_error}
-           if(displayMedia)activeApp?.let{app->IntegratedMediaPanel(app,sessions[app.pkg],{launch(app)})}
+           if(displayMedia)activeApp?.let{app->IntegratedMediaPanel(app,sessions[app.pkg],{launch(app)},v6=true)}
            if(homeFavorites) {
             val offlineDefaults=listOfNotNull(
              apps.firstOrNull{it.pkg=="com.archimede.drivenav"},
              apps.firstOrNull{it.pkg=="com.archimede.drivewave"},
+             fmApp,
              resolveRole(EcosystemRole.LOCAL_MUSIC),
              resolveRole(EcosystemRole.BLUETOOTH_MUSIC),
              resolveRole(EcosystemRole.FILES),
              apps.firstOrNull{it.pkg=="com.archimede.drivemusic"}
             ).filter{it.id !in hidden&&it.id !in excludedSuggestions&&favoriteApps.none{f->f.pkg==it.pkg}}.distinctBy{it.pkg}
-            HomeFavoriteStrip(favoriteApps,offlineDefaults,onAll={favoriteOnly=false;page=1},
+            HomeFavoriteStrip(favoriteApps,offlineDefaults,onAll={favoriteOnly=false;page=1},v6=true,
              onAdd={toggleFavorite(it)},onDismissSuggestion={app->excludedSuggestions=excludedSuggestions+app.id;prefs.edit().putStringSet("gt_suggested_excluded",excludedSuggestions).apply()})
            }
           }
@@ -931,7 +934,7 @@ class MainActivity : ComponentActivity() {
       }
      }
      }
-     CockpitDock(page,{if(it==1)favoriteOnly=false;page=it},if(homeActions)openAudio else null,if(homeActions)quickPhone else null,musicLabel=R.string.gt_media_label)
+     CockpitDock(page,{if(it==1)favoriteOnly=false;page=it},if(homeActions)openAudio else null,if(homeActions)quickPhone else null,musicLabel=R.string.gt_media_label,v6=v6Layout)
 
       if(odoEdit)AlertDialog(onDismissRequest={odoEdit=false},title={Text(stringResource(R.string.odo_calibrate))},
        text={Column{
@@ -997,14 +1000,16 @@ class MainActivity : ComponentActivity() {
   }
  }
  @OptIn(ExperimentalFoundationApi::class)
- @Composable private fun HomeFavoriteStrip(favorites:List<LaunchApp>,suggestions:List<LaunchApp>,onAll:()->Unit,onAdd:(LaunchApp)->Unit,onDismissSuggestion:(LaunchApp)->Unit){
+ @Composable private fun HomeFavoriteStrip(favorites:List<LaunchApp>,suggestions:List<LaunchApp>,onAll:()->Unit,onAdd:(LaunchApp)->Unit,onDismissSuggestion:(LaunchApp)->Unit,v6:Boolean=false){
   val scheme=MaterialTheme.colorScheme
   val slots=HomeFavoritesPolicy.slots(favorites,suggestions)
   Column(Modifier.fillMaxWidth().testTag("favorite_strip"),verticalArrangement=Arrangement.spacedBy(3.dp)){
+   if(!v6){
    HorizontalDivider(color=scheme.primary.copy(alpha=.55f))
    Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
     GtSlashMark(Modifier.size(30.dp,15.dp))
     Text(stringResource(R.string.favorites),fontSize=15.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black)
+   }
    }
    BoxWithConstraints(Modifier.fillMaxWidth()){
     val expanded=maxWidth>=600.dp && LocalDensity.current.fontScale<=1.15f
@@ -1017,12 +1022,13 @@ class MainActivity : ComponentActivity() {
         val suggested=app!=null&&app in suggestions
         var menu by remember{mutableStateOf(false)}
         FiestaPanel(Modifier.weight(1f),corner=11.dp){
-         Column(Modifier.fillMaxWidth().heightIn(min=64.dp).testTag("favorite_slot_$index")
+         Column(Modifier.fillMaxWidth().heightIn(min=if(v6)76.dp else 64.dp).testTag("favorite_slot_$index")
           .combinedClickable(onClick={if(app!=null)launch(app)else onAll()},onLongClick=if(suggested)({menu=true})else null).padding(3.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
           if(app!=null){
-           AppIcon(app,Modifier.size(if(expanded)38.dp else 30.dp))
+           val v6Icon=if(v6)when(app.pkg){"com.archimede.drivenav"->R.drawable.ic_quick_navigation;"com.archimede.drivewave"->R.drawable.ic_v6_wave;"com.archimede.drivemusic"->R.drawable.ic_quick_music;"com.nwd.android.radio"->R.drawable.ic_audio_fm;else->null}else null
+           if(v6Icon!=null)Icon(painterResource(v6Icon),contentDescription=null,tint=scheme.primary,modifier=Modifier.size(38.dp)) else AppIcon(app,Modifier.size(if(expanded||v6)38.dp else 30.dp))
            Spacer(Modifier.height(3.dp))
-           Text(app.label,fontSize=if(expanded)12.sp else 10.sp,lineHeight=if(expanded)14.sp else 12.sp,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center)
+           Text(app.label,fontSize=if(expanded||v6)14.sp else 10.sp,lineHeight=if(expanded||v6)16.sp else 12.sp,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center)
           }else{
            Text("+",fontSize=25.sp,color=scheme.onSurfaceVariant)
            Text(stringResource(R.string.home_favorite_empty),fontSize=10.sp,maxLines=1,color=scheme.onSurfaceVariant)
@@ -1059,12 +1065,12 @@ class MainActivity : ComponentActivity() {
    }
   }
  }
- @Composable private fun IntegratedMediaPanel(radio:LaunchApp,session:DriveWaveSession?,onOpen:()->Unit) {
+ @Composable private fun IntegratedMediaPanel(radio:LaunchApp,session:DriveWaveSession?,onOpen:()->Unit,v6:Boolean=false) {
   val state=session?.state?:RadioState()
   val sourceName=radio.label
   val peer=AudioPeer.entries.firstOrNull{it.pkg==radio.pkg}
   Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
-  FiestaPanel(Modifier.widthIn(max=520.dp).fillMaxWidth().testTag("media_panel"),corner=12.dp,emphasized=true) {
+  FiestaPanel((if(v6)Modifier.fillMaxWidth() else Modifier.widthIn(max=520.dp).fillMaxWidth()).testTag("media_panel"),corner=12.dp,emphasized=true) {
    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=6.dp)){
     val showStop=state.verified&&state.connected&&state.canStop
     // Four 48dp transport controls plus 8dp spacing leave at least 104dp for source info.
@@ -1085,7 +1091,7 @@ class MainActivity : ComponentActivity() {
       if(artwork!=null&&ready)Image(artwork.asImageBitmap(),contentDescription=null,modifier=Modifier.size(40.dp))
       else AppIcon(radio,Modifier.size(40.dp))
       Column(Modifier.weight(1f)){
-       Text(sourceName,fontSize=14.sp,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Black,color=MaterialTheme.colorScheme.onSurface,maxLines=1,overflow=TextOverflow.Ellipsis)
+       Text(sourceName,fontSize=if(v6)20.sp else 14.sp,fontStyle=if(v6)FontStyle.Normal else FontStyle.Italic,fontWeight=FontWeight.Black,color=MaterialTheme.colorScheme.onSurface,maxLines=1,overflow=TextOverflow.Ellipsis)
        if(ready)Text(state.title?:stringResource(if(peer==AudioPeer.WAVE)R.string.no_station else R.string.gt_no_track),style=MaterialTheme.typography.titleSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
        val secondary=if(openEmpty)state.subtitle?.takeIf{it.isNotBlank()}?:openLabel else if(ready)state.subtitle else status
        if(!secondary.isNullOrBlank())Text(secondary,style=MaterialTheme.typography.labelSmall,maxLines=if(ready)1 else 2,overflow=TextOverflow.Ellipsis,color=MaterialTheme.colorScheme.onSurfaceVariant)

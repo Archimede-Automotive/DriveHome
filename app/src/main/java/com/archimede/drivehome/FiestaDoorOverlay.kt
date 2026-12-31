@@ -9,6 +9,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.material3.Surface
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -92,6 +97,33 @@ private val DoorAlert = Color(0xFFFF2A2A)
                     }
                     if (snapshot.hasUnknown) Text("Altri stati non disponibili",
                         fontSize=10.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+/** Local Home alert only: no overlay permission or background monitoring.
+ * Unknown data cannot trigger this; simulations remain explicitly labelled. */
+internal fun DoorSnapshot.showAjarPopup(): Boolean = opened.isNotEmpty() && source != DoorSource.NONE
+
+@Composable internal fun DoorAjarPopup(snapshot:DoorSnapshot) {
+    if(!snapshot.showAjarPopup()) return
+    val y=with(LocalDensity.current){64.dp.roundToPx()}
+    Popup(alignment=Alignment.TopCenter,offset=IntOffset(0,y),
+        properties=PopupProperties(focusable=false,dismissOnBackPress=false,dismissOnClickOutside=false)) {
+        Surface(modifier=Modifier.widthIn(max=460.dp).padding(horizontal=16.dp).testTag("door_ajar_popup"),
+            color=MaterialTheme.colorScheme.surface,shape=RoundedCornerShape(16.dp),
+            border=androidx.compose.foundation.BorderStroke(2.dp,DoorAlert),shadowElevation=8.dp) {
+            Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                TopDownCarView(snapshot,Modifier.width(110.dp))
+                Column(Modifier.widthIn(max=250.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Text(if(snapshot.source==DoorSource.SIMULATION)"SIMULAZIONE" else "ATTENZIONE",color=DoorAlert,fontWeight=FontWeight.Bold)
+                    snapshot.opened.forEach { door ->
+                        Text(door.label.uppercase() + if(door==FiestaDoor.HATCH||door==FiestaDoor.HOOD) " APERTO" else " APERTA",
+                            fontSize=16.sp,fontWeight=FontWeight.Bold)
+                    }
+                    if(snapshot.hasUnknown)Text("Altri stati non disponibili",fontSize=12.sp)
                 }
             }
         }

@@ -15,6 +15,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.rotate
 import kotlinx.coroutines.delay
@@ -31,7 +34,7 @@ import kotlin.math.sin
 @Composable internal fun V6Card(modifier: Modifier=Modifier, content: @Composable ColumnScope.()->Unit) {
     val scheme=MaterialTheme.colorScheme
     val shape=RoundedCornerShape(12.dp)
-    Column(modifier.background(Brush.verticalGradient(listOf(scheme.surface,scheme.background)),shape)
+    Column(modifier.background(Brush.verticalGradient(listOf(scheme.surface,scheme.surface.copy(alpha=.65f))),shape)
         .border(1.dp,scheme.outline.copy(alpha=.65f),shape).padding(6.dp),content=content)
 }
 
@@ -52,43 +55,50 @@ import kotlin.math.sin
     }
 }
 
-/** Real route/map data is not exposed by the current DriveNav APK.
- * This intentionally renders availability and verified launch actions, never fabricated cartography. */
+/** Authenticated map preview only: idle actions inside the map card. */
 @Composable internal fun V6NavigationCard(modifier: Modifier, navigate: ()->Unit, course: TripHeading?, dark:Boolean, places:@Composable ()->Unit) {
     V6Card(modifier.testTag("v6_navigation_card")) {
-        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.Center,
-            horizontalAlignment=Alignment.CenterHorizontally) {
-            NavPreview(dark,Modifier.fillMaxWidth().height(116.dp))
-            V6GpsCourse(course)
-            Spacer(Modifier.height(4.dp))
+        NavPreview(dark,Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)),idleControls={
             places()
-            OutlinedButton(onClick=navigate,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("navigate_action")) {
+            OutlinedButton(onClick=navigate,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("navigate_action"),
+                border=androidx.compose.foundation.BorderStroke(2.dp,MaterialTheme.colorScheme.primary),shape=RoundedCornerShape(14.dp)) {
                 Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=null,modifier=Modifier.size(24.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Naviga")
+                Text("Naviga ›",fontWeight=FontWeight.Bold,fontSize=17.sp)
             }
-        }
+        },course={V6GpsCourse(course)})
     }
 }
-
 @Composable internal fun V6SpeedRpm(speed:Int?, odo:Double?,modifier:Modifier=Modifier) {
     val accent=MaterialTheme.colorScheme.primary
     val muted=MaterialTheme.colorScheme.onSurfaceVariant
     Box(modifier.testTag("v6_speed_stage"),contentAlignment=Alignment.Center) {
         Canvas(Modifier.fillMaxSize().padding(4.dp)) {
-            val diameter=minOf(size.width*.94f,size.height*.95f)
+            val diameter=minOf(size.width*.98f,size.height*.98f)
             val left=(size.width-diameter)/2f
             val top=(size.height-diameter)/2f
             val center=Offset(size.width/2f,top+diameter/2f)
             val radius=diameter*.5f
-            drawArc(accent.copy(alpha=.55f),135f,270f,false,Offset(left,top),Size(diameter,diameter),style=Stroke(2.dp.toPx(),cap=StrokeCap.Round))
-            drawArc(Color(0xFFFF5500),135f+270f*6.5f/8f,270f*1.5f/8f,false,Offset(left,top),Size(diameter,diameter),style=Stroke(3.dp.toPx(),cap=StrokeCap.Round))
+            drawArc(accent.copy(alpha=.55f),150f,240f,false,Offset(left,top),Size(diameter,diameter),style=Stroke(2.dp.toPx(),cap=StrokeCap.Round))
+            drawArc(Color(0xFFFF5500),150f+240f*6.5f/8f,240f*1.5f/8f,false,Offset(left,top),Size(diameter,diameter),style=Stroke(3.dp.toPx(),cap=StrokeCap.Round))
             repeat(33){ i ->
-                val angle=Math.toRadians(135.0+270.0*i/32)
+                val angle=Math.toRadians(150.0+240.0*i/32)
                 val inner=radius*(if(i%4==0).88f else .94f)
                 drawLine(if(i>=26) Color(0xFFFF5500) else muted,
                     Offset(center.x+cos(angle).toFloat()*inner,center.y+sin(angle).toFloat()*inner),
                     Offset(center.x+cos(angle).toFloat()*radius,center.y+sin(angle).toFloat()*radius),1.dp.toPx())
+            }
+            val paint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color=muted.toArgb()
+                textSize=16.sp.toPx()
+                typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD)
+                textAlign=android.graphics.Paint.Align.CENTER
+            }
+            repeat(9){i->
+                val angle=Math.toRadians(150.0+240.0*i/8)
+                val r=radius*.73f
+                drawContext.canvas.nativeCanvas.drawText(i.toString(),center.x+cos(angle).toFloat()*r,
+                    center.y+sin(angle).toFloat()*r-(paint.ascent()+paint.descent())/2f,paint)
             }
         }
         Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
@@ -103,11 +113,12 @@ import kotlin.math.sin
 
 @Composable internal fun V6TelemetryTrip(trip: TripReading, onReset:(Int)->Unit) {
     Row(Modifier.fillMaxWidth().testTag("v6_telemetry"),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-        listOf("Refrigerante" to "— °C","ECU" to "— V","Carburante" to "— %").forEach { (name,value)->
+        listOf(Triple("Refrigerante","— °C",R.drawable.ic_v6_coolant),Triple("ECU","— V",R.drawable.ic_v6_battery),Triple("Carburante","— %",R.drawable.ic_search_fuel)).forEach { (name,value,icon)->
             V6Card(Modifier.weight(1f)) {
-                Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally) {
-                    Text(name,fontSize=12.sp,maxLines=1)
-                    Text(value,fontWeight=FontWeight.Bold,fontSize=16.sp)
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
+                    Icon(painterResource(icon),contentDescription=null,modifier=Modifier.size(28.dp),tint=MaterialTheme.colorScheme.onSurface)
+                    Spacer(Modifier.width(8.dp))
+                    Column { Text(name,fontSize=13.sp,maxLines=1); Text(value,fontWeight=FontWeight.Bold,fontSize=18.sp) }
                 }
             }
         }

@@ -173,10 +173,10 @@ private class NavPreviewClient(private val context:Context) {
     }
     fun open(){
         if(!peer(runCatching{context.packageManager.getApplicationInfo(NavPreviewPolicy.PACKAGE,0).uid}.getOrDefault(-1)))return
-        context.packageManager.getLaunchIntentForPackage(NavPreviewPolicy.PACKAGE)?.let{runCatching{context.startActivity(it)}}
+        context.packageManager.getLaunchIntentForPackage(NavPreviewPolicy.PACKAGE)?.let{runCatching{context.launchExternalActivity(it)}}
     }
 }
-@Composable internal fun NavPreview(dark:Boolean,modifier:Modifier=Modifier){
+@Composable internal fun NavPreview(dark:Boolean,modifier:Modifier=Modifier,idleControls:(@Composable ()->Unit)?=null,course:(@Composable ()->Unit)?=null){
     val context=LocalContext.current
     val owner=LocalLifecycleOwner.current
     val client=remember(context){NavPreviewClient(context)}
@@ -206,8 +206,8 @@ private class NavPreviewClient(private val context:Context) {
             setOnClickListener{client.open()}
         }},modifier=Modifier.fillMaxSize())
         if(state?.map!="READY"){
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),contentAlignment=Alignment.Center){
-                Text(if(state?.map=="NO_MAP")"Cartografia DriveNav non installata" else client.status)
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),contentAlignment=if(idleControls!=null)Alignment.CenterEnd else Alignment.Center){
+                Text(if(state?.map=="NO_MAP")"Cartografia DriveNav non installata" else client.status,modifier=if(idleControls!=null)Modifier.fillMaxWidth(.50f).padding(10.dp) else Modifier.padding(6.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }else if(state!=null&&state.instruction!=null){
             Column(Modifier.align(Alignment.TopStart).background(MaterialTheme.colorScheme.surface.copy(alpha=.92f)).padding(6.dp)){
@@ -216,5 +216,9 @@ private class NavPreviewClient(private val context:Context) {
                 state.remainingS?.let{Text("Arrivo tra ${(it+59)/60} min")}
             }
         }
+        if((state?.map!="READY" || state?.instruction==null) && idleControls!=null) {
+            Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(.46f).padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) { idleControls() }
+        }
+        if(course!=null) Box(Modifier.align(Alignment.BottomEnd).padding(4.dp)) { course() }
     }
 }
