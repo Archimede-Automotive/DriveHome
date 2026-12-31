@@ -16,6 +16,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import java.time.ZonedDateTime
@@ -343,8 +345,16 @@ class MainActivity : ComponentActivity() {
 
   var favoriteOnly by rememberSaveable { mutableStateOf(false) }
   var zonedNow by remember { mutableStateOf(ZonedDateTime.now()) }
-  LaunchedEffect(Unit) { while(true) { zonedNow=ZonedDateTime.now(); delay(1000) } }
-  val now=zonedNow.toLocalDateTime()
+  LaunchedEffect(mode,gpsEnabled,solarDay) {
+   lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+    while(true) {
+     val instant=ZonedDateTime.now()
+     zonedNow=instant
+     val schedule=solarDay?.takeIf{gpsEnabled&&mode==ThemeMode.AUTOMATIC&&it.matches(instant)}
+     delay(HomeThemeClockPolicy.nextDelay(instant,schedule))
+    }
+   }
+  }
   val validSolar=solarDay?.takeIf{gpsEnabled && it.matches(zonedNow)}
   val updateSolar:(android.location.Location)->Unit={fix->
    currentFix=android.location.Location(fix)

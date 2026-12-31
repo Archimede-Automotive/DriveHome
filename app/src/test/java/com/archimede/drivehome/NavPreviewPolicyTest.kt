@@ -16,4 +16,14 @@ class NavPreviewPolicyTest{
   assertTrue(NavPreviewPolicy.fresh(1000,4000))
   assertFalse(NavPreviewPolicy.fresh(1000,4001));assertFalse(NavPreviewPolicy.fresh(1000,999))
  }
+ @Test fun expiryUsesOriginalHeartbeatAndDoesNotPollEveryHalfSecond(){
+  val p=NavPreviewPolicy
+  assertEquals(3001L,p.expiryDelay(1000,1000))
+  assertEquals(1001L,p.expiryDelay(1000,3000))
+  assertEquals(1L,p.expiryDelay(1000,4000))
+  assertEquals(1L,p.expiryDelay(1000,4001))
+  assertEquals(1L,p.expiryDelay(1000,999))
+  assertEquals(2,p.displayedMinutes(61) ?: -1);assertEquals(1,p.displayedMinutes(60) ?: -1)
+  assertNull(p.displayedMinutes(-1))
+ }
 }
