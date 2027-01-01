@@ -1,6 +1,14 @@
 package com.archimede.drivehome
 
 import android.os.Bundle
+import android.os.UserManager
+import android.os.Build
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
+import androidx.activity.OnBackPressedCallback
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import android.content.Intent
 import android.content.ComponentName
 import android.content.ActivityNotFoundException
@@ -83,10 +91,56 @@ class MainActivity : ComponentActivity() {
  private val musicSession by lazy { DriveWaveSession(this,AudioPeer.MUSIC) }
  private val widgets by lazy { HomeWidgetHost(this) }
  private val tripSession by lazy{TripSession.get(this)}
- override fun onStart() { super.onStart(); radioSession.start(); musicSession.start(); widgets.start() }
- override fun onStop() { tripSession.disconnect(); widgets.stop(); radioSession.close(); musicSession.close(); super.onStop() }
- override fun onResume() {
-  super.onResume()
+ // HOME is eligible during Direct Boot, but credential-encrypted services and UI are not.
+ private var started=false
+ private var resumed=false
+ private var dashboardReady=false
+ private var sessionsStarted=false
+ private var unlockRegistered=false
+ private var alertWindowFocused by mutableStateOf(false)
+ private val waitingBack=object:OnBackPressedCallback(true){
+  override fun handleOnBackPressed(){if(!isDefaultHome())finish()}
+ }
+ private val unlockReceiver=object:BroadcastReceiver(){
+  override fun onReceive(context:Context,intent:Intent){
+   if(intent.action==Intent.ACTION_USER_UNLOCKED)activateAfterUnlock()
+  }
+ }
+ private fun userUnlocked():Boolean=getSystemService(UserManager::class.java)?.isUserUnlocked==true
+ private fun startSessions(){
+  if(!DirectBootPolicy.canStartSessions(dashboardReady,started,sessionsStarted))return
+  sessionsStarted=true
+  radioSession.start();musicSession.start();widgets.start()
+ }
+ private fun stopSessions(){
+  if(!sessionsStarted)return
+  sessionsStarted=false
+  tripSession.disconnect();widgets.stop();radioSession.close();musicSession.close()
+ }
+ private fun activateAfterUnlock():Boolean{
+  if(!DirectBootPolicy.canPromote(userUnlocked(),dashboardReady,isFinishing||isDestroyed))return false
+  dashboardReady=true
+  waitingBack.isEnabled=false
+  enableEdgeToEdge()
+  startSessions()
+  if(resumed)refreshApps()
+  setContent{Dashboard()}
+  unregisterUnlockReceiver()
+  return true
+ }
+ private fun unregisterUnlockReceiver(){
+  if(unlockRegistered){unregisterReceiver(unlockReceiver);unlockRegistered=false}
+ }
+ override fun onStart(){super.onStart();started=true;activateAfterUnlock();startSessions()}
+ override fun onStop(){started=false;stopSessions();super.onStop()}
+ override fun onResume(){
+  super.onResume();resumed=true;alertWindowFocused=hasWindowFocus()
+  if(!activateAfterUnlock()&&dashboardReady)refreshApps()
+ }
+ override fun onPause(){resumed=false;alertWindowFocused=false;super.onPause()}
+ override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);alertWindowFocused=hasFocus&&resumed}
+ override fun onDestroy(){unregisterUnlockReceiver();super.onDestroy()}
+ private fun refreshApps(){
   updateInventoryRevision++
   widgets.refresh()
   apps = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)
@@ -96,7 +150,7 @@ class MainActivity : ComponentActivity() {
  @Deprecated("Platform widget configuration result")
  override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
   super.onActivityResult(requestCode,resultCode,data)
-  widgets.onResult(requestCode,resultCode,data)
+  if(dashboardReady)widgets.onResult(requestCode,resultCode,data)
  }
  override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); page=0 }
  private fun isDefaultHome():Boolean = packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName==packageName
@@ -123,7 +177,25 @@ class MainActivity : ComponentActivity() {
   } catch(_:ActivityNotFoundException){Toast.makeText(this,R.string.not_installed,Toast.LENGTH_SHORT).show()}
   catch(_:SecurityException){Toast.makeText(this,R.string.not_installed,Toast.LENGTH_SHORT).show()}
  }
- override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); enableEdgeToEdge(); setContent { Dashboard() } }
+ override fun onCreate(savedInstanceState:Bundle?){
+  super.onCreate(savedInstanceState)
+  onBackPressedDispatcher.addCallback(this,waitingBack)
+  // Register before checking: an unlock racing the check cannot be missed.
+  val filter=IntentFilter(Intent.ACTION_USER_UNLOCKED)
+  if(Build.VERSION.SDK_INT>=33)registerReceiver(unlockReceiver,filter,Context.RECEIVER_NOT_EXPORTED)
+  else registerReceiver(unlockReceiver,filter)
+  unlockRegistered=true
+  if(!activateAfterUnlock()){
+   // Native, storage-free placeholder; no Compose, preferences, GPS, IPC, widgets or audio before unlock.
+   setContentView(android.widget.FrameLayout(this).apply{
+    setBackgroundColor(android.graphics.Color.rgb(10,14,20))
+    addView(android.widget.TextView(this@MainActivity).apply{
+     text=getString(R.string.direct_boot_waiting);textSize=22f
+     setTextColor(android.graphics.Color.WHITE);gravity=android.view.Gravity.CENTER
+    },android.widget.FrameLayout.LayoutParams(-1,-1))
+   })
+  }
+ }
 
  @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
  @Composable private fun Dashboard() {
@@ -343,7 +415,12 @@ class MainActivity : ComponentActivity() {
 
   var favoriteOnly by rememberSaveable { mutableStateOf(false) }
   var zonedNow by remember { mutableStateOf(ZonedDateTime.now()) }
-  LaunchedEffect(Unit) { while(true) { zonedNow=ZonedDateTime.now(); delay(1000) } }
+  LaunchedEffect(mode) {
+   lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED){
+    zonedNow=ZonedDateTime.now()
+    if(mode==ThemeMode.AUTOMATIC)while(true){delay(1000);zonedNow=ZonedDateTime.now()}
+   }
+  }
   val now=zonedNow.toLocalDateTime()
   val validSolar=solarDay?.takeIf{gpsEnabled && it.matches(zonedNow)}
   val updateSolar:(android.location.Location)->Unit={fix->
@@ -568,7 +645,7 @@ class MainActivity : ComponentActivity() {
     text={Text(stringResource(R.string.vehicle_unconnected))},
     confirmButton={TextButton(onClick={vehicleInfo=false;page=2}){Text(stringResource(R.string.settings))}},
     dismissButton={TextButton(onClick={vehicleInfo=false}){Text(stringResource(android.R.string.cancel))}})
-   if(page==0) DoorAjarPopup(doors)
+   if(page==0&&alertWindowFocused) DoorAjarPopup(doors)
    Surface(Modifier.fillMaxSize().semantics{testTagsAsResourceId=true},color=bg) {
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if(v6Layout)listOf(bg,bg) else if(dark)listOf(Color.Black,Color(0xFF050507),Color.Black) else listOf(Color(0xFFF1F3F6),Color(0xFFE1E5EA)))).safeDrawingPadding().padding(start=if(v6Layout)safeStart.dp else 10.dp,end=10.dp)) {
      if(page==0&&!v6Layout){
@@ -602,8 +679,8 @@ class MainActivity : ComponentActivity() {
            V6Header(gpsDiagnostic?.status==R.string.gps_active&&gpsDiagnostic?.cached==false,
             doors.source==DoorSource.SIMULATION,dark){mode=if(dark)ThemeMode.LIGHT else ThemeMode.DARK;prefs.edit().putString("theme",mode.name).apply()}
            if(tripSession.storageError)Text(stringResource(R.string.trip_storage_error),color=accent)
-           V6NavigationCard(Modifier.fillMaxWidth().height((viewport.value*.23f).coerceIn(150f,210f).dp),{navigate("")},gpsCourse,dark){
-            CockpitPlacesPanel(navigate,addressBook,recent,currentPosition={currentFix?.takeIf{gpsEnabled}?.let{fix->DestinationLaunchPolicy.position(fix.latitude,fix.longitude,(android.os.SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,fix.accuracy)}})
+           V6NavigationCard(Modifier.fillMaxWidth().height((viewport.value*.23f).coerceIn(150f,210f).dp),gpsCourse,dark){
+            CockpitPlacesPanel(navigate,addressBook,recent,modifier=Modifier.fillMaxWidth().testTag("v6_places"),v6Places=true,currentPosition={currentFix?.takeIf{gpsEnabled}?.let{fix->DestinationLaunchPolicy.position(fix.latitude,fix.longitude,(android.os.SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,fix.accuracy)}})
            }
            HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,showSpeed,dark,
             onFixCleared={currentFix=null;courseTracker.clear();gpsCourse=null;tripSession.disconnect()},

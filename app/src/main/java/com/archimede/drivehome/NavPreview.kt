@@ -184,7 +184,10 @@ private class NavPreviewClient(private val context:Context) {
         if(!NavPreviewPolicy.surfaceAllowed(width,height,density))return
         send(2,Bundle().apply{putParcelable("surface",s);putInt("width",width);putInt("height",height);putInt("densityDpi",density);putString("theme",theme)})
     }
-    fun open(){
+    fun openActiveJourney(){
+        // Idle map is not an app-launch shortcut. Explicit favorites and Apps stay unchanged.
+        if(state?.nav !in setOf("NAVIGATING","REROUTING","OFF_ROUTE","VERIFYING","WAITING_GPS")||
+           !NavPreviewPolicy.fresh(lastStamp,SystemClock.elapsedRealtime()))return
         if(!peer(runCatching{context.packageManager.getApplicationInfo(NavPreviewPolicy.PACKAGE,0).uid}.getOrDefault(-1)))return
         context.packageManager.getLaunchIntentForPackage(NavPreviewPolicy.PACKAGE)?.let{runCatching{context.launchExternalActivity(it)}}
     }
@@ -215,7 +218,7 @@ private class NavPreviewClient(private val context:Context) {
                 }
                 override fun surfaceDestroyed(holder:SurfaceHolder){client.setSurface(null)}
             })
-            setOnClickListener{client.open()}
+            setOnClickListener{client.openActiveJourney()}
         }},modifier=Modifier.fillMaxSize())
         if(state?.map!="READY"){
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),contentAlignment=if(idleControls!=null)Alignment.CenterEnd else Alignment.Center){
@@ -229,7 +232,7 @@ private class NavPreviewClient(private val context:Context) {
             }
         }
         if((state?.map!="READY" || state?.instruction==null) && idleControls!=null) {
-            Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(.46f).padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) { idleControls() }
+            Column(Modifier.align(Alignment.TopStart).fillMaxWidth(.46f).padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) { idleControls() }
         }
         if(course!=null) Box(Modifier.align(Alignment.BottomEnd).padding(4.dp)) { course() }
     }

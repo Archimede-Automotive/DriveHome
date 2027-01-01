@@ -89,7 +89,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-@Composable internal fun CockpitPlacesPanel(onNavigate:(String)->Unit,book:CockpitAddressBook,recent:List<String>,modifier:Modifier=Modifier.fillMaxWidth(),savedDestinationsOnly:Boolean=false,currentPosition:()->String?){
+@Composable internal fun CockpitPlacesPanel(onNavigate:(String)->Unit,book:CockpitAddressBook,recent:List<String>,modifier:Modifier=Modifier.fillMaxWidth(),savedDestinationsOnly:Boolean=false,v6Places:Boolean=false,currentPosition:()->String?){
  var places by remember(book){mutableStateOf(book.load().getOrNull())}
  var dialog by remember{mutableStateOf("")}
  var draft by remember{mutableStateOf("")}
@@ -103,14 +103,32 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
   val chips=if(savedDestinationsOnly)listOf(Triple("favorites",R.string.cockpit_favorites,R.drawable.ic_place_star)) else listOf(Triple("home",R.string.cockpit_home,R.drawable.ic_place_home),Triple("work",R.string.cockpit_work,R.drawable.ic_place_work))
   chips.forEach{(kind,label,icon)->
    val editLabel=stringResource(R.string.cockpit_edit)
-   FiestaPanel(Modifier.weight(1f),corner=16.dp){
-    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).combinedClickable(onClick={
-     val stored=when(kind){"home"->places?.home.orEmpty();"work"->places?.work.orEmpty();else->""}
-     if(stored.isNotBlank())onNavigate(stored)else show(kind)
-    },onLongClick=if(kind=="home"||kind=="work")({show(kind)})else null,onLongClickLabel=if(kind=="home"||kind=="work")editLabel else null).padding(horizontal=3.dp),
-     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
-     Icon(painterResource(icon),contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(18.dp))
-     Spacer(Modifier.width(3.dp));Text(stringResource(label),fontSize=11.sp,fontWeight=FontWeight.Medium,maxLines=1,overflow=TextOverflow.Ellipsis)
+   val select:()->Unit={
+    val stored=when(kind){"home"->places?.home.orEmpty();"work"->places?.work.orEmpty();else->""}
+    if(stored.isNotBlank())onNavigate(stored)else show(kind)
+   }
+   val edit:(()->Unit)?=if(kind=="home"||kind=="work")({show(kind)})else null
+   if(v6Places){
+    val scheme=MaterialTheme.colorScheme
+    Surface(Modifier.weight(1f).testTag("v6_"+kind+"_action"),shape=RoundedCornerShape(12.dp),
+        color=scheme.surface.copy(alpha=.96f),contentColor=scheme.onSurface,
+        border=androidx.compose.foundation.BorderStroke(1.dp,scheme.outline)){
+     Column(Modifier.fillMaxWidth().heightIn(min=68.dp)
+         .combinedClickable(onClick=select,onLongClick=edit,onLongClickLabel=if(edit!=null)editLabel else null)
+         .padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+      Icon(painterResource(icon),contentDescription=null,tint=scheme.onSurface,modifier=Modifier.size(24.dp))
+      Spacer(Modifier.height(3.dp))
+      Text(stringResource(label),fontSize=14.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+     }
+    }
+   }else{
+    FiestaPanel(Modifier.weight(1f),corner=16.dp){
+     Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
+         .combinedClickable(onClick=select,onLongClick=edit,onLongClickLabel=if(edit!=null)editLabel else null).padding(horizontal=3.dp),
+         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
+      Icon(painterResource(icon),contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(18.dp))
+      Spacer(Modifier.width(3.dp));Text(stringResource(label),fontSize=11.sp,fontWeight=FontWeight.Medium,maxLines=1,overflow=TextOverflow.Ellipsis)
+     }
     }
    }
   }
