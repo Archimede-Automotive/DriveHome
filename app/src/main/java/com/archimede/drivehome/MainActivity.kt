@@ -7,8 +7,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
 import androidx.activity.OnBackPressedCallback
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.repeatOnLifecycle
 import android.content.Intent
 import android.content.ComponentName
 import android.content.ActivityNotFoundException
@@ -93,7 +91,7 @@ class MainActivity : ComponentActivity() {
  private val tripSession by lazy{TripSession.get(this)}
  // HOME is eligible during Direct Boot, but credential-encrypted services and UI are not.
  private var started=false
- private var resumed=false
+ private var resumed by mutableStateOf(false)
  private var dashboardReady=false
  private var sessionsStarted=false
  private var unlockRegistered=false
@@ -415,10 +413,14 @@ class MainActivity : ComponentActivity() {
 
   var favoriteOnly by rememberSaveable { mutableStateOf(false) }
   var zonedNow by remember { mutableStateOf(ZonedDateTime.now()) }
-  LaunchedEffect(mode) {
-   lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED){
-    zonedNow=ZonedDateTime.now()
-    if(mode==ThemeMode.AUTOMATIC)while(true){delay(1000);zonedNow=ZonedDateTime.now()}
+  // Compose owns this job; onPause cancels it through the resumed key.
+  // Recheck after delay as well, so no work runs while the window is paused.
+  LaunchedEffect(mode,resumed) {
+   if(!resumed)return@LaunchedEffect
+   zonedNow=ZonedDateTime.now()
+   if(mode==ThemeMode.AUTOMATIC)while(resumed&&mode==ThemeMode.AUTOMATIC){
+    delay(1000)
+    if(resumed&&mode==ThemeMode.AUTOMATIC)zonedNow=ZonedDateTime.now()
    }
   }
   val now=zonedNow.toLocalDateTime()
