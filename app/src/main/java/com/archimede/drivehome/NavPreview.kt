@@ -29,7 +29,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import kotlinx.coroutines.delay
 
 internal object NavPreviewPolicy {
     const val PACKAGE = "com.archimede.drivenav"
@@ -37,12 +36,13 @@ internal object NavPreviewPolicy {
     const val SIGNER = "fbdf6057fdf2f55bab8a8664bf565e2354168b7be6285c09512dc6b60c4adcc2"
     const val STALE_MS = 3000L
     fun fresh(stamp: Long, now: Long) = stamp > 0L && now >= stamp && now-stamp <= STALE_MS
+    fun accepts(seq:Long,stamp:Long,lastSeq:Long,now:Long) = seq >= 0L && seq > lastSeq && fresh(stamp,now)
     fun surfaceAllowed(w: Int,h: Int,dpi: Int) = w in 100..2048 && h in 100..2048 &&
         w.toLong()*h <= 2_500_000L && dpi in 80..640
     fun trusted(uid:Int, actualUid:Int, packages:List<String>, signer:String?) =
         uid >= 0 && uid == actualUid && packages == listOf(PACKAGE) && signer == SIGNER
 }
-internal data class NavPreviewState(val seq:Long,val at:Long,val map:String,val nav:String,
+internal data class NavPreviewState(val map:String,val nav:String,
     val instruction:String?,val manoeuvreM:Int?,val remainingS:Int?)
 
 /** Only the released DriveNav 0.3.36 peer owns the map; Home receives no stored coordinates. */
@@ -58,6 +58,9 @@ private class NavPreviewClient(private val context:Context) {
     private var peerUid=-1
     private var epoch=0L
     private var retry=0
+    private var lastSeq=-1L
+    private var lastStamp=-1L
+    private val expiry=Runnable{expire(SystemClock.elapsedRealtime())}
     private var surface:Surface?=null
     private var width=0
     private var height=0
@@ -108,8 +111,7 @@ private class NavPreviewClient(private val context:Context) {
                     103 -> {close();status="DriveNav: collegamento non disponibile"}
                     102 -> if(welcome){
                         val stamp=b.getLong("atElapsedMs",-1);val seq=b.getLong("seq",-1)
-                        if(!NavPreviewPolicy.fresh(stamp,SystemClock.elapsedRealtime())||seq<0||
-                            seq<=(state?.seq?:-1L))return
+                        if(!NavPreviewPolicy.accepts(seq,stamp,lastSeq,SystemClock.elapsedRealtime()))return
                         val map=b.getString("map").orEmpty()
                         val nav=b.getString("nav").orEmpty()
                         if(map !in setOf("NO_SURFACE","LOADING","READY","NO_MAP","ERROR")||
@@ -117,10 +119,12 @@ private class NavPreviewClient(private val context:Context) {
                             close();return
                         }
                         val active=nav=="NAVIGATING"
-                        state=NavPreviewState(seq,stamp,map,nav,
+                        lastSeq=seq;lastStamp=stamp
+                        state=NavPreviewState(map,nav,
                             b.getString("instruction")?.take(160)?.takeIf{active},
                             b.getInt("maneuverM",-1).takeIf{active&&it>=0},
                             b.getInt("remainingS",-1).takeIf{active&&it>=0})
+                        scheduleExpiry()
                     }
                 }
             }
@@ -152,6 +156,8 @@ private class NavPreviewClient(private val context:Context) {
         }
     }
     private fun close(){
+        handler.removeCallbacksAndMessages(null)
+        lastSeq=-1L;lastStamp=-1L
         epoch++;val old=connection;connection=null
         service=null;incoming=null;welcome=false;state=null;peerUid=-1;status="DriveNav non collegato"
         if(old!=null)runCatching{context.unbindService(old)}
@@ -161,7 +167,14 @@ private class NavPreviewClient(private val context:Context) {
         if(welcome){send(5,Bundle().apply{putBoolean("visible",false)});send(3);send(7)}
         handler.removeCallbacksAndMessages(null);close()
     }
-    fun expire(now:Long){if(state?.let{!NavPreviewPolicy.fresh(it.at,now)}==true)lost()}
+    private fun scheduleExpiry(){
+        handler.removeCallbacks(expiry)
+        if(visible && lastStamp>0L)handler.postDelayed(expiry,(NavPreviewPolicy.STALE_MS+1L-(SystemClock.elapsedRealtime()-lastStamp)).coerceAtLeast(1L))
+    }
+    private fun expire(now:Long){
+        if(!visible||lastStamp<=0L)return
+        if(!NavPreviewPolicy.fresh(lastStamp,now))lost() else scheduleExpiry()
+    }
     fun setSurface(value:Surface?,w:Int=0,h:Int=0,dpi:Int=160) {
         surface=value;width=w;height=h;density=dpi
         if(value==null){if(welcome)send(3)}else if(welcome)attach()
@@ -171,7 +184,10 @@ private class NavPreviewClient(private val context:Context) {
         if(!NavPreviewPolicy.surfaceAllowed(width,height,density))return
         send(2,Bundle().apply{putParcelable("surface",s);putInt("width",width);putInt("height",height);putInt("densityDpi",density);putString("theme",theme)})
     }
-    fun open(){
+    fun openActiveJourney(){
+        // Idle map is not an app-launch shortcut. Explicit favorites and Apps stay unchanged.
+        if(state?.nav !in setOf("NAVIGATING","REROUTING","OFF_ROUTE","VERIFYING","WAITING_GPS")||
+           !NavPreviewPolicy.fresh(lastStamp,SystemClock.elapsedRealtime()))return
         if(!peer(runCatching{context.packageManager.getApplicationInfo(NavPreviewPolicy.PACKAGE,0).uid}.getOrDefault(-1)))return
         context.packageManager.getLaunchIntentForPackage(NavPreviewPolicy.PACKAGE)?.let{runCatching{context.launchExternalActivity(it)}}
     }
@@ -191,7 +207,6 @@ private class NavPreviewClient(private val context:Context) {
         onDispose{owner.lifecycle.removeObserver(obs);client.stop()}
     }
     SideEffect{client.setTheme(dark)}
-    LaunchedEffect(client){while(true){delay(500);client.expire(SystemClock.elapsedRealtime())}}
     val state=client.state
     Box(modifier.testTag("v6_nav_preview"),contentAlignment=Alignment.Center){
         AndroidView(factory={ctx->SurfaceView(ctx).apply{
@@ -203,7 +218,7 @@ private class NavPreviewClient(private val context:Context) {
                 }
                 override fun surfaceDestroyed(holder:SurfaceHolder){client.setSurface(null)}
             })
-            setOnClickListener{client.open()}
+            setOnClickListener{client.openActiveJourney()}
         }},modifier=Modifier.fillMaxSize())
         if(state?.map!="READY"){
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),contentAlignment=if(idleControls!=null)Alignment.CenterEnd else Alignment.Center){
@@ -217,7 +232,7 @@ private class NavPreviewClient(private val context:Context) {
             }
         }
         if((state?.map!="READY" || state?.instruction==null) && idleControls!=null) {
-            Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(.46f).padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) { idleControls() }
+            Column(Modifier.align(Alignment.TopStart).fillMaxWidth(.46f).padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) { idleControls() }
         }
         if(course!=null) Box(Modifier.align(Alignment.BottomEnd).padding(4.dp)) { course() }
     }

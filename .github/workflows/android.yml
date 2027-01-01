@@ -28,7 +28,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-          ref: ${{ ((github.event_name == 'pull_request' && github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/media-stop-0.5.22' && github.event.pull_request.base.ref == 'main')) && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ (((github.event_name == 'pull_request' && github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/media-stop-0.5.22' && github.event.pull_request.base.ref == 'main')) || (github.event_name == 'pull_request' && (github.event.action == 'opened' || (github.event.action == 'synchronize' && github.event.number == 11 && github.event.before == '45429e3597ab4bf43c26d9d3ef655392e3abbba5')) && github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/drivehome-0.6.2-cumulative' && github.event.pull_request.base.ref == 'feature/drivehome-0.6.0-dev')) && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -86,9 +86,37 @@ jobs:
           grep -Fq 'android:launchMode="singleTask"' app/src/main/AndroidManifest.xml
           grep -Fq 'Intent.FLAG_ACTIVITY_NEW_TASK' app/src/main/java/com/archimede/drivehome/ExternalActivityLaunch.kt
           [[ "$(grep -R -l 'startActivity(' app/src/main/java --include='*.kt')" == "app/src/main/java/com/archimede/drivehome/ExternalActivityLaunch.kt" ]]
+      - name: Verify cumulative candidate source before any authorized build
+        if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/work/drivehome-0.6.2-cumulative') || (github.event_name == 'pull_request' && (github.event.action == 'opened' || (github.event.action == 'synchronize' && github.event.number == 11 && github.event.before == '45429e3597ab4bf43c26d9d3ef655392e3abbba5')) && github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/drivehome-0.6.2-cumulative' && github.event.pull_request.base.ref == 'feature/drivehome-0.6.0-dev')
+        shell: bash
+        env:
+          EXPECTED_CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          CANDIDATE_EVENT_ACTION: ${{ github.event.action }}
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$EXPECTED_CANDIDATE_SHA" ]]
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            if [[ "$CANDIDATE_EVENT_ACTION" == synchronize ]]; then
+              [[ "$(git rev-parse HEAD^)" == "45429e3597ab4bf43c26d9d3ef655392e3abbba5" ]]
+              [[ "$(git diff --name-only HEAD^ HEAD)" == $'.github/workflows/android.yml\napp/src/main/java/com/archimede/drivehome/MainActivity.kt' ]]
+            else
+              [[ "$(git rev-parse HEAD^)" == "e2f6aa250ea5f97ff2de150a09f5c58e0f0ea05f" ]]
+              [[ "$(git diff --name-only HEAD^ HEAD)" == ".github/workflows/android.yml" ]]
+            fi
+          fi
+          grep -Eq 'versionCode = 70;' app/build.gradle.kts
+          grep -Fq 'versionName = "0.6.2-dev"' app/build.gradle.kts
+          grep -Fq 'android:name=".MainActivity" android:directBootAware="true"' app/src/main/AndroidManifest.xml
+          grep -Fq 'android:launchMode="singleTask"' app/src/main/AndroidManifest.xml
+          grep -Fq 'Intent.FLAG_ACTIVITY_NEW_TASK' app/src/main/java/com/archimede/drivehome/ExternalActivityLaunch.kt
+          [[ "$(grep -R -l 'startActivity(' app/src/main/java --include='*.kt')" == "app/src/main/java/com/archimede/drivehome/ExternalActivityLaunch.kt" ]]
+          if [[ "${{ inputs.publish }}" == "true" ]]; then
+            echo "::error::This candidate is not authorized for publication."
+            exit 1
+          fi
       - name: Prepare and syntax-check objective test before compilation
         if: >-
-          ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.37-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.37-dev Home correction') || ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.38-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.38-dev NWD correction') || ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.39-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.39-dev G5 cockpit refinement') || (github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.6.0-dev' && github.event.before == '2165af1ab4f99c903c868c8ddc3f30a32adbbdf7' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.6.1-dev V6 physical corrections'))))
+          ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/work/drivehome-0.6.2-cumulative' && inputs.visual) || (github.event_name == 'pull_request' && (github.event.action == 'opened' || (github.event.action == 'synchronize' && github.event.number == 11 && github.event.before == '45429e3597ab4bf43c26d9d3ef655392e3abbba5')) && github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/drivehome-0.6.2-cumulative' && github.event.pull_request.base.ref == 'feature/drivehome-0.6.0-dev')) || (((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.37-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.37-dev Home correction') || ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.38-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.38-dev NWD correction') || ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.39-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.39-dev G5 cockpit refinement') || (github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.6.0-dev' && github.event.before == '2165af1ab4f99c903c868c8ddc3f30a32adbbdf7' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.6.1-dev V6 physical corrections')))))
         shell: bash
         run: |
           set -euo pipefail
@@ -136,13 +164,15 @@ jobs:
           legacy_anchor = 'header, trip, compass, clock = map(get,'
           assert checks.count(legacy_anchor) == 1
           v6_checks = '''import os
-          if os.environ.get("GITHUB_REF") == "refs/heads/feature/drivehome-0.6.0-dev" and profile in ("nwd-portrait", "nwd-compact"):
+          if (os.environ.get("GITHUB_REF") in ("refs/heads/feature/drivehome-0.6.0-dev", "refs/heads/work/drivehome-0.6.2-cumulative") or os.environ.get("GITHUB_HEAD_REF") == "work/drivehome-0.6.2-cumulative") and profile in ("nwd-portrait", "nwd-compact"):
               import pathlib
               samples = re.findall(r"portraitScrollMaxPx=(\\d+)", pathlib.Path(range_file).read_text())
               assert samples and int(samples[-1]) == 0, ("real portrait scroll overflow or missing measurement", samples)
               assert orientation == "0" and int(density) == 160
+              cumulative = os.environ.get("GITHUB_REF") == "refs/heads/work/drivehome-0.6.2-cumulative" or os.environ.get("GITHUB_HEAD_REF") == "work/drivehome-0.6.2-cumulative"
+              action_tag = "v6_places" if cumulative else "navigate_action"
               header, nav, preview, action, vehicle, stage, speed, odo, telemetry, trip, a, b, media, dock = map(get, (
-                  "v6_header", "v6_navigation_card", "v6_nav_preview", "navigate_action", "fiesta_vehicle_card",
+                  "v6_header", "v6_navigation_card", "v6_nav_preview", action_tag, "fiesta_vehicle_card",
                   "v6_speed_stage", "v6_gps_speed", "cockpit_odo", "v6_telemetry", "trip_zone", "trip_a", "trip_b", "media_panel", "cockpit_dock"))
               slots = [get("favorite_slot_%d" % i) for i in range(5)]
               def contains(outer, inner):
@@ -150,6 +180,12 @@ jobs:
               assert header[0] >= 28 and 48 <= header[3]-header[1] <= 128, ("header safe zone", header)
               assert header[3] <= nav[1] and contains(nav, preview) and contains(nav, action) and contains(preview, action) and action[2] <= preview[0] + (preview[2]-preview[0])*0.55, ("navigation geometry", nav, preview, action)
               assert action[3]-action[1] >= 48 and preview[3]-preview[1] >= 100
+              if cumulative:
+                  home, work = get("v6_home_action"), get("v6_work_action")
+                  for bounds in (home, work):
+                      assert contains(action, bounds) and bounds[3]-bounds[1] >= 48 and bounds[2]-bounds[0] >= 48, ("destination target", bounds)
+                  assert home[2] <= work[0], ("destination overlap", home, work)
+                  assert not any(n.get("resource-id", "").rsplit("/", 1)[-1]=="navigate_action" for n in nodes), "generic Navigate must be absent in V6"
               assert nav[3] <= min(vehicle[1], stage[1]) and vehicle[2] <= stage[0] and max(vehicle[1],stage[1]) < min(vehicle[3],stage[3]), ("vehicle and gauge", vehicle, stage)
               assert contains(stage, speed) and contains(stage, odo) and speed[3] <= odo[1], ("ODO inside gauge below speed", speed, odo, stage)
               assert stage[3] <= telemetry[1] and telemetry[3] <= trip[1] and trip[3] <= media[1], ("telemetry and media order", stage, telemetry, trip, media)
@@ -194,7 +230,7 @@ jobs:
           python3 scripts/verify_launcher_apk.py app/build/outputs/apk/debug/app-debug.apk
       - name: Enable KVM
         if: >-
-          (github.event_name == 'workflow_dispatch' && inputs.visual)
+          (github.event_name == 'workflow_dispatch' && inputs.visual && github.ref != 'refs/heads/work/drivehome-0.6.2-cumulative')
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
@@ -202,7 +238,7 @@ jobs:
       - name: Capture actual cockpit on Android emulator
         id: visual_first
         if: >-
-          (github.event_name == 'workflow_dispatch' && inputs.visual)
+          (github.event_name == 'workflow_dispatch' && inputs.visual && github.ref != 'refs/heads/work/drivehome-0.6.2-cumulative')
         uses: reactivecircus/android-emulator-runner@v2
         env:
           VISUAL_ATTEMPT: first
@@ -217,7 +253,7 @@ jobs:
           script: bash scripts/capture_cockpit.sh app/build/outputs/apk/debug/app-debug.apk
       - name: Prepare validated emulator environment
         if: >-
-          ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.37-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.37-dev Home correction') || ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.38-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.38-dev NWD correction') || ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.39-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.39-dev G5 cockpit refinement') || (github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.6.0-dev' && github.event.before == '2165af1ab4f99c903c868c8ddc3f30a32adbbdf7' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.6.1-dev V6 physical corrections'))))
+          ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/work/drivehome-0.6.2-cumulative' && inputs.visual) || (github.event_name == 'pull_request' && (github.event.action == 'opened' || (github.event.action == 'synchronize' && github.event.number == 11 && github.event.before == '45429e3597ab4bf43c26d9d3ef655392e3abbba5')) && github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/drivehome-0.6.2-cumulative' && github.event.pull_request.base.ref == 'feature/drivehome-0.6.0-dev')) || (((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.37-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.37-dev Home correction') || ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.38-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.38-dev NWD correction') || ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.39-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.39-dev G5 cockpit refinement') || (github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.6.0-dev' && github.event.before == '2165af1ab4f99c903c868c8ddc3f30a32adbbdf7' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.6.1-dev V6 physical corrections')))))
         shell: bash
         run: |
           set -euo pipefail
@@ -232,7 +268,7 @@ jobs:
       - name: Verify measured scroll range and objective bounds
         id: dev_layout
         if: >-
-          ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.37-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.37-dev Home correction') || ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.38-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.38-dev NWD correction') || ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.39-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.39-dev G5 cockpit refinement') || (github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.6.0-dev' && github.event.before == '2165af1ab4f99c903c868c8ddc3f30a32adbbdf7' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.6.1-dev V6 physical corrections'))))
+          ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/work/drivehome-0.6.2-cumulative' && inputs.visual) || (github.event_name == 'pull_request' && (github.event.action == 'opened' || (github.event.action == 'synchronize' && github.event.number == 11 && github.event.before == '45429e3597ab4bf43c26d9d3ef655392e3abbba5')) && github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/drivehome-0.6.2-cumulative' && github.event.pull_request.base.ref == 'feature/drivehome-0.6.0-dev')) || (((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.37-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.37-dev Home correction') || ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.38-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.38-dev NWD correction') || ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.39-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.39-dev G5 cockpit refinement') || (github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.6.0-dev' && github.event.before == '2165af1ab4f99c903c868c8ddc3f30a32adbbdf7' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.6.1-dev V6 physical corrections')))))
         shell: bash
         run: |
           set -euo pipefail
@@ -330,10 +366,14 @@ jobs:
           timeout 120s adb -s "$serial" install -r "$audio_apk"
           timeout 10s adb -s "$serial" shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER org.oxycblt.auxio | grep -q 'org.oxycblt.auxio/'
           bash "$RUNNER_TEMP/capture-cockpit-fixture.sh" app/build/outputs/apk/debug/app-debug.apk
+          if [[ "$GITHUB_REF" == "refs/heads/work/drivehome-0.6.2-cumulative" || "${GITHUB_HEAD_REF:-}" == "work/drivehome-0.6.2-cumulative" ]]; then
+            timeout 15s adb -s "$serial" shell cmd package query-activities --brief --query-flags 0x80000 -a android.intent.action.MAIN -c android.intent.category.HOME > visual-evidence/isolated/direct-boot-home.txt
+            grep -F 'com.archimede.drivehome/.MainActivity' visual-evidence/isolated/direct-boot-home.txt
+          fi
           live
           evidence=visual-evidence/isolated
           profiles=(dark-360 light-393 dark-landscape)
-          if [[ "$GITHUB_REF" == "refs/heads/feature/drivehome-0.5.38-dev" || "$GITHUB_REF" == "refs/heads/feature/drivehome-0.5.39-dev" || "$GITHUB_REF" == "refs/heads/feature/drivehome-0.6.0-dev" ]]; then profiles+=(nwd-portrait nwd-compact); fi
+          if [[ "$GITHUB_REF" == "refs/heads/feature/drivehome-0.5.38-dev" || "$GITHUB_REF" == "refs/heads/feature/drivehome-0.5.39-dev" || "$GITHUB_REF" == "refs/heads/feature/drivehome-0.6.0-dev" || "$GITHUB_REF" == "refs/heads/work/drivehome-0.6.2-cumulative" || "${GITHUB_HEAD_REF:-}" == "work/drivehome-0.6.2-cumulative" ]]; then profiles+=(nwd-portrait nwd-compact); fi
           [[ "$(cat "$evidence/complete")" == "${profiles[*]}" ]]
           for profile in "${profiles[@]}"; do
             test -s "$evidence/$profile.xml"
@@ -343,7 +383,7 @@ jobs:
       - name: Require complete visual evidence before signing
         id: visual_gate
         if: >-
-          !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.37-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.37-dev Home correction') || ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.38-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.38-dev NWD correction') || ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.39-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.39-dev G5 cockpit refinement') || (github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.6.0-dev' && github.event.before == '2165af1ab4f99c903c868c8ddc3f30a32adbbdf7' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.6.1-dev V6 physical corrections'))))
+          !cancelled() && (((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/work/drivehome-0.6.2-cumulative' && inputs.visual) || (github.event_name == 'pull_request' && (github.event.action == 'opened' || (github.event.action == 'synchronize' && github.event.number == 11 && github.event.before == '45429e3597ab4bf43c26d9d3ef655392e3abbba5')) && github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/drivehome-0.6.2-cumulative' && github.event.pull_request.base.ref == 'feature/drivehome-0.6.0-dev')) || (((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.37-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.37-dev Home correction') || ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.38-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.38-dev NWD correction') || ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.39-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.39-dev G5 cockpit refinement') || (github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.6.0-dev' && github.event.before == '2165af1ab4f99c903c868c8ddc3f30a32adbbdf7' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.6.1-dev V6 physical corrections'))))))
         shell: bash
         env:
           LAYOUT_OUTCOME: ${{ steps.dev_layout.outcome }}
@@ -352,21 +392,21 @@ jobs:
           [[ "$LAYOUT_OUTCOME" == success ]]
           evidence=visual-evidence/isolated
           profiles=(dark-360 light-393 dark-landscape)
-          if [[ "$GITHUB_REF" == "refs/heads/feature/drivehome-0.5.38-dev" || "$GITHUB_REF" == "refs/heads/feature/drivehome-0.5.39-dev" || "$GITHUB_REF" == "refs/heads/feature/drivehome-0.6.0-dev" ]]; then profiles+=(nwd-portrait nwd-compact); fi
+          if [[ "$GITHUB_REF" == "refs/heads/feature/drivehome-0.5.38-dev" || "$GITHUB_REF" == "refs/heads/feature/drivehome-0.5.39-dev" || "$GITHUB_REF" == "refs/heads/feature/drivehome-0.6.0-dev" || "$GITHUB_REF" == "refs/heads/work/drivehome-0.6.2-cumulative" || "${GITHUB_HEAD_REF:-}" == "work/drivehome-0.6.2-cumulative" ]]; then profiles+=(nwd-portrait nwd-compact); fi
           [[ "$(cat "$evidence/complete")" == "${profiles[*]}" ]]
           for profile in "${profiles[@]}"; do
             test -s "$evidence/$profile.xml"
             test -s "$evidence/$profile.png"
           done
           portrait_profiles=(dark-360 light-393)
-          if [[ "$GITHUB_REF" == "refs/heads/feature/drivehome-0.5.38-dev" || "$GITHUB_REF" == "refs/heads/feature/drivehome-0.5.39-dev" || "$GITHUB_REF" == "refs/heads/feature/drivehome-0.6.0-dev" ]]; then portrait_profiles+=(nwd-portrait nwd-compact); fi
+          if [[ "$GITHUB_REF" == "refs/heads/feature/drivehome-0.5.38-dev" || "$GITHUB_REF" == "refs/heads/feature/drivehome-0.5.39-dev" || "$GITHUB_REF" == "refs/heads/feature/drivehome-0.6.0-dev" || "$GITHUB_REF" == "refs/heads/work/drivehome-0.6.2-cumulative" || "${GITHUB_HEAD_REF:-}" == "work/drivehome-0.6.2-cumulative" ]]; then portrait_profiles+=(nwd-portrait nwd-compact); fi
           for profile in "${portrait_profiles[@]}"; do
             test -s "$evidence/$profile-scroll.txt"
           done
           echo "All three actual cockpit checks completed."
       - name: Visual test log summary
         if: >-
-          always() && ((github.event_name == 'workflow_dispatch' && inputs.visual) || ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.37-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.37-dev Home correction') || ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.38-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.38-dev NWD correction') || ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.39-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.39-dev G5 cockpit refinement') || (github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.6.0-dev' && github.event.before == '2165af1ab4f99c903c868c8ddc3f30a32adbbdf7' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.6.1-dev V6 physical corrections')))))
+          always() && ((github.event_name == 'pull_request' && (github.event.action == 'opened' || (github.event.action == 'synchronize' && github.event.number == 11 && github.event.before == '45429e3597ab4bf43c26d9d3ef655392e3abbba5')) && github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/drivehome-0.6.2-cumulative' && github.event.pull_request.base.ref == 'feature/drivehome-0.6.0-dev') || (github.event_name == 'workflow_dispatch' && inputs.visual) || ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.37-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.37-dev Home correction') || ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.38-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.38-dev NWD correction') || ((github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.5.39-dev' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.5.39-dev G5 cockpit refinement') || (github.event_name == 'push' && github.ref == 'refs/heads/feature/drivehome-0.6.0-dev' && github.event.before == '2165af1ab4f99c903c868c8ddc3f30a32adbbdf7' && github.event.head_commit.message == 'release: authorize signed DriveHome 0.6.1-dev V6 physical corrections')))))
         run: |
           if [[ -d visual-evidence ]]; then find visual-evidence -type f -printf '%P %s bytes\n'; fi
       - name: Sign test APK with persistent key

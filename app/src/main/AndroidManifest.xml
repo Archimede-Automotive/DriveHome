@@ -16,7 +16,7 @@
  <uses-permission android:name="com.google.android.gms.permission.ACTIVITY_RECOGNITION" tools:node="remove"/>
  <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><package android:name="com.archimede.drivewave"/><package android:name="com.archimede.drivenav"/><package android:name="com.archimede.drivelink"/><package android:name="com.archimede.driveroad"/><package android:name="com.archimede.drivecan"/><package android:name="com.archimede.drivemusic"/><package android:name="com.nwd.android.phone"/></queries>
  <application android:label="DriveHome" android:icon="@drawable/ic_drivehome" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.NoActionBar">
- <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
+ <activity android:name=".MainActivity" android:directBootAware="true" android:exported="true" android:launchMode="singleTask">
  <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
  <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
  </activity></application>

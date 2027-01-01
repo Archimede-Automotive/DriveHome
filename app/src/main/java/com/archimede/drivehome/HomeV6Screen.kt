@@ -56,16 +56,10 @@ import kotlin.math.sin
 }
 
 /** Authenticated map preview only: idle actions inside the map card. */
-@Composable internal fun V6NavigationCard(modifier: Modifier, navigate: ()->Unit, course: TripHeading?, dark:Boolean, places:@Composable ()->Unit) {
+@Composable internal fun V6NavigationCard(modifier: Modifier, course: TripHeading?, dark:Boolean, places:@Composable ()->Unit) {
     V6Card(modifier.testTag("v6_navigation_card")) {
         NavPreview(dark,Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)),idleControls={
             places()
-            OutlinedButton(onClick=navigate,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("navigate_action"),
-                border=androidx.compose.foundation.BorderStroke(2.dp,MaterialTheme.colorScheme.primary),shape=RoundedCornerShape(14.dp)) {
-                Icon(painterResource(R.drawable.ic_quick_navigation),contentDescription=null,modifier=Modifier.size(24.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Naviga ›",fontWeight=FontWeight.Bold,fontSize=17.sp)
-            }
         },course={V6GpsCourse(course)})
     }
 }
