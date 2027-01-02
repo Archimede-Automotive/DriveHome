@@ -233,6 +233,7 @@ ensure_switch_on() {
       fi
       # Tap only a switch observed OFF; verify the UI actually changed before
       # moving to the next door. Never blindly toggle or assume a tap worked.
+      echo "Activating observed OFF switch row: $tag at $x,$y"
       adb shell input tap "$x" "$y"
       sleep 1
       for check in 1 2 3; do
@@ -244,6 +245,8 @@ ensure_switch_on() {
         fi
         sleep 1
       done
+      cp "$evidence/popup-current.xml" "$evidence/popup-failed-$tag.xml"
+      adb exec-out screencap -p > "$evidence/popup-failed-$tag.png"
       echo "::error::Switch did not become checked: $tag (observed: $result)"
       return 1
     fi

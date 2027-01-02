@@ -30,6 +30,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -876,15 +877,23 @@ class MainActivity : ComponentActivity() {
           Text("Safe-zone sinistra: "+safeStart+" dp")
           Slider(value=safeStart.toFloat(),onValueChange={safeStart=it.toInt().coerceIn(0,72)},onValueChangeFinished={prefs.edit().putInt("v6_safe_start",safeStart).apply()},valueRange=0f..72f,steps=71)
           Text("Simulatore portiere — solo test a veicolo fermo",fontWeight=FontWeight.Bold)
-          Row(verticalAlignment=Alignment.CenterVertically){
+         }
+         item(key="v6_door_simulation"){
+          val checked=doors.source==DoorSource.SIMULATION
+          Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("v6_door_simulation")
+           .toggleable(value=checked,role=Role.Switch,onValueChange={if(it)doorProvider.enableSimulation()else doorProvider.disableSimulation();doors=doorProvider.read(android.os.SystemClock.elapsedRealtime())}),
+           verticalAlignment=Alignment.CenterVertically){
            Text("Modalità simulazione",Modifier.weight(1f))
-           Switch(modifier=Modifier.testTag("v6_door_simulation"),checked=doors.source==DoorSource.SIMULATION,onCheckedChange={if(it)doorProvider.enableSimulation()else doorProvider.disableSimulation();doors=doorProvider.read(android.os.SystemClock.elapsedRealtime())})
+           Switch(checked=checked,onCheckedChange=null)
           }
-          if(doors.source==DoorSource.SIMULATION)premiumDoors.forEach{door->
-           Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
-            Text(door.label,Modifier.weight(1f))
-            Switch(modifier=Modifier.testTag("v6_door_"+door.name),checked=door in doors.opened,onCheckedChange={doorProvider.setOpen(door,it);doors=doorProvider.read(android.os.SystemClock.elapsedRealtime())})
-           }
+         }
+         if(doors.source==DoorSource.SIMULATION)items(premiumDoors,key={"v6_door_"+it.name}){door->
+          val checked=door in doors.opened
+          Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("v6_door_"+door.name)
+           .toggleable(value=checked,role=Role.Switch,onValueChange={doorProvider.setOpen(door,it);doors=doorProvider.read(android.os.SystemClock.elapsedRealtime())}),
+           verticalAlignment=Alignment.CenterVertically){
+           Text(door.label,Modifier.weight(1f))
+           Switch(checked=checked,onCheckedChange=null)
           }
          }
         item { Text(stringResource(R.string.dashboard_layout_description),color=muted,style=MaterialTheme.typography.bodySmall) }
