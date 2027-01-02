@@ -176,42 +176,98 @@ PY
   fi
   phase=between_profiles
 }
-# Tap actual accessible controls, never inject a fake door event into the app.
-tap_tag() {
-  local tag="$1" scroll="${2:-0}" coords
-  for ((attempt=0;attempt<=scroll;attempt++)); do
-    adb shell uiautomator dump /sdcard/drivehome-popup-ui.xml >/dev/null
-    adb pull /sdcard/drivehome-popup-ui.xml "$evidence/popup-current.xml" >/dev/null
-    coords=$(python3 - "$evidence/popup-current.xml" "$tag" <<'PY'
+# Fresh, app-owned accessibility evidence for every interaction; no fake door events.
+dump_popup_ui() {
+  adb shell rm -f /sdcard/drivehome-popup-ui.xml
+  rm -f "$evidence/popup-current.xml"
+  adb shell uiautomator dump /sdcard/drivehome-popup-ui.xml >/dev/null
+  adb pull /sdcard/drivehome-popup-ui.xml "$evidence/popup-current.xml" >/dev/null
+  test -s "$evidence/popup-current.xml"
+}
+popup_control() {
+  local tag="$1" kind="$2"
+  python3 - "$evidence/popup-current.xml" "$pkg" "$tag" "$kind" <<'PY'
 import re,sys,xml.etree.ElementTree as ET
-for n in ET.parse(sys.argv[1]).getroot().iter("node"):
-    if n.get("resource-id","").rsplit("/",1)[-1]==sys.argv[2]:
-        x,y,X,Y=map(int,re.findall(r"-?\d+",n.get("bounds","")))
-        if X>x and Y>y: print((x+X)//2,(y+Y)//2); break
+path,pkg,tag,kind=sys.argv[1:]
+nodes=list(ET.parse(path).getroot().iter("node"))
+assert nodes and nodes[0].get("package")==pkg, "Unexpected popup test window"
+matches=[n for n in nodes if n.get("package")==pkg and n.get("resource-id","").rsplit("/",1)[-1]==tag]
+assert len(matches)<=1, ("duplicate control",tag)
+if not matches: sys.exit(0)
+n=matches[0]
+if n.get("enabled")!="true" or n.get("clickable")!="true": sys.exit(0)
+x,y,X,Y=map(int,re.findall(r"-?\d+",n.get("bounds","")))
+# Ignore clipped slivers of a lazy list item; bring the actual control into view.
+if X-x<24 or Y-y<24: sys.exit(0)
+if kind=="switch":
+    # The dock is fixed over the scrolling settings area. Do not tap a switch
+    # whose accessibility bounds reach that boundary; first scroll it clear.
+    dock=[d for d in nodes if d.get("resource-id","").rsplit("/",1)[-1]=="dock_0"]
+    if dock:
+        dock_top=int(re.findall(r"-?\d+",dock[0].get("bounds",""))[1])
+        if Y>=dock_top-8: sys.exit(0)
+    assert n.get("checkable")=="true" and n.get("checked") in ("true","false"), ("missing switch state",tag,n.attrib)
+    print(n.get("checked"),(x+X)//2,(y+Y)//2)
+else:
+    print((x+X)//2,(y+Y)//2)
 PY
-)
-    if [[ -n "$coords" ]]; then
-      adb shell input tap $coords
+}
+tap_tag() {
+  local tag="$1" coords
+  dump_popup_ui
+  coords=$(popup_control "$tag" button)
+  [[ -n "$coords" ]] || { echo "::error::Popup test control missing: $tag"; return 1; }
+  adb shell input tap $coords
+  sleep 1
+}
+ensure_switch_on() {
+  local tag="$1" max_scroll="$2" attempt state x y result
+  for ((attempt=0;attempt<=max_scroll;attempt++)); do
+    dump_popup_ui
+    result=$(popup_control "$tag" switch)
+    if [[ -n "$result" ]]; then
+      read -r state x y <<< "$result"
+      if [[ "$state" == true ]]; then
+        echo "Verified actual checked switch: $tag"
+        return 0
+      fi
+      # Tap only a switch observed OFF; verify the UI actually changed before
+      # moving to the next door. Never blindly toggle or assume a tap worked.
+      adb shell input tap "$x" "$y"
       sleep 1
-      return 0
+      for check in 1 2 3; do
+        dump_popup_ui
+        result=$(popup_control "$tag" switch)
+        if [[ "$result" == true\ * ]]; then
+          echo "Verified actual checked switch: $tag"
+          return 0
+        fi
+        sleep 1
+      done
+      echo "::error::Switch did not become checked: $tag (observed: $result)"
+      return 1
     fi
-    if ((attempt<scroll)); then adb shell input swipe 380 620 380 245 400; sleep 1; fi
+    if ((attempt<max_scroll)); then
+      adb shell input swipe 380 620 380 440 450
+      sleep 1
+    fi
   done
-  echo "::error::Popup simulation control missing: $tag"
+  echo "::error::Popup simulation switch not visible: $tag"
   return 1
 }
 capture_popup() {
   local label="$1" app_pid="$2"
   tap_tag dock_2
-  tap_tag v6_door_simulation 20
+  ensure_switch_on v6_door_simulation 30
   for door in FRONT_LEFT FRONT_RIGHT REAR_LEFT REAR_RIGHT HATCH; do
-    tap_tag "v6_door_$door" 6
+    ensure_switch_on "v6_door_$door" 12
   done
   tap_tag dock_0
   sleep 2
   adb exec-out screencap -p > "$evidence/$label-popup.png"
   test -s "$evidence/$label-popup.png"
   adb_limit 10s logcat -d --pid="$app_pid" -s DriveHomePopup:I > "$evidence/$label-popup-size.txt"
+  cat "$evidence/$label-popup-size.txt"
   python3 - "$evidence/$label-popup-size.txt" <<'PY'
 import re,sys,pathlib
 sizes=re.findall(r"imagePx=(\d+)x(\d+) openings=5",pathlib.Path(sys.argv[1]).read_text())
@@ -232,5 +288,5 @@ capture LIGHT 768x904 0 160 nwd-compact
 capture DARK 768x816 0 160 nwd-freeform
 adb shell wm size reset
 adb shell wm density reset
-# This sentinel is written only after all five actual UI checks succeeded.
+# This sentinel is written only after all six actual UI checks succeeded.
 printf "%s\n" "dark-360 light-393 dark-landscape nwd-portrait nwd-compact nwd-freeform" > "$evidence/complete"
