@@ -121,7 +121,7 @@ class MainActivity : ComponentActivity() {
   waitingBack.isEnabled=false
   enableEdgeToEdge()
   // Disposable CI emulator only: test the full viewport without altering OEM settings or release behavior.
-  if(BuildConfig.DEBUG&&intent.getBooleanExtra("qa_hide_system_bars",false))WindowCompat.getInsetsController(window,window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+  applyQaBars(intent)
   startSessions()
   if(resumed)refreshApps()
   setContent{Dashboard()}
@@ -152,7 +152,20 @@ class MainActivity : ComponentActivity() {
   super.onActivityResult(requestCode,resultCode,data)
   if(dashboardReady)widgets.onResult(requestCode,resultCode,data)
  }
- override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); page=0 }
+ override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); page=0; if(dashboardReady)applyQaBars(intent) }
+ /** Test-only: applies to initial and singleTask-delivered intents. No production OEM changes. */
+ private fun applyQaBars(intent:Intent){
+  if(!BuildConfig.DEBUG||!intent.hasExtra("qa_hide_system_bars"))return
+  val hide=intent.getBooleanExtra("qa_hide_system_bars",false)
+  val decor=window.decorView
+  val controller=WindowCompat.getInsetsController(window,decor)
+  val type=androidx.core.view.WindowInsetsCompat.Type.systemBars()
+  if(hide)controller.hide(type)else controller.show(type)
+  decor.postDelayed({
+   val insets=androidx.core.view.ViewCompat.getRootWindowInsets(decor)
+   if(insets!=null)android.util.Log.i("DriveHomeLayout","qaBars hide="+hide+" status="+insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.statusBars())+" nav="+insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.navigationBars()))
+  },1500L)
+ }
  private fun isDefaultHome():Boolean = packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName==packageName
  private fun open(intent: Intent, error: Int = R.string.not_installed) {
   try { launchExternalActivity(intent) } catch (_: ActivityNotFoundException) { Toast.makeText(this,error,Toast.LENGTH_SHORT).show() }

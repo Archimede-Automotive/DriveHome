@@ -4,6 +4,7 @@ path,density,orientation,range_file,profile=sys.argv[1:]
 scale=int(density)/160
 nodes=list(ET.parse(path).getroot().iter("node"))
 tags=[n.get("resource-id","").rsplit("/",1)[-1] for n in nodes]
+print("Actual tagged bounds:",profile,[(tag,n.get("bounds")) for tag,n in zip(tags,nodes) if tag],flush=True)
 def get(tag):
     found=[n for n in nodes if n.get("resource-id","").rsplit("/",1)[-1]==tag]
     assert len(found)==1,(tag,len(found))
@@ -50,5 +51,8 @@ else:
     assert media[3]<=dock[1] and (media[3]-media[1])/scale>=48
 for x in (a,b):
     assert contains(trip,x);touch(x)
-assert a[2]<=b[0]
+if profile.startswith("nwd-"):
+    assert a[2]<=b[0],("Premium Trip A/B must be horizontally separated",profile,a,b)
+else:
+    assert a[3]<=b[1],("Legacy Trip A/B must be vertically separated",profile,a,b)
 print("Premium2 actual bounds",profile,"OK",flush=True)

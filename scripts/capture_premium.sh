@@ -128,6 +128,15 @@ capture() {
     adb_limit 10s logcat -d --pid="$app_pid" -s DriveHomeLayout:I > "$range_file"
   fi
   adb shell dumpsys window windows > "$evidence/$label-windows.txt"
+  if [[ "$label" == nwd-* ]]; then
+    # Require actual inset visibility from the debug app, not an assumed launch mode.
+    local bars_expected=true
+    if [[ "$hide" == true ]]; then bars_expected=false; fi
+    local actual_bars
+    actual_bars=$(grep -F "qaBars hide=" "$range_file" | tail -n 1)
+    printf "%s\n" "$actual_bars"
+    [[ "$actual_bars" == *"qaBars hide=$hide status=$bars_expected nav=$bars_expected"* ]]
+  fi
   python3 scripts/check_premium_bounds.py "$xml" "$density" "$orientation" "$range_file" "$label"
   if [[ "$label" == nwd-* ]]; then
     capture_popup "$label" "$app_pid"
