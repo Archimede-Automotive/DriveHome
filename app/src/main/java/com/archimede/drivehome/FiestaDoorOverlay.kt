@@ -11,6 +11,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -24,52 +31,46 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 
-private val DoorAlert=Color(0xFFFF5151)
-private val DoorBlue=Color(0xFF16395F)
-private val DoorGap=Color(0xFF101820)
-
-/** Schematic open-panel silhouettes aligned to the original blue top-down Fiesta.
- *  The geometry identifies the closure, not a measured angle. All six can coexist.
- *  Photo-realistic 3/4 opening assets need separate visual approval. */
-@Composable internal fun TopDownCarView(snapshot:DoorSnapshot,modifier:Modifier=Modifier){
-    Box(modifier.aspectRatio(.75f).testTag("fiesta_top_down")){
-        Image(painterResource(R.drawable.fiesta_top_blue),"Fiesta vista dall'alto",
-            Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
-        Canvas(Modifier.fillMaxSize()){
-            val w=minOf(size.width,size.height*.75f)
-            val h=w/.75f
-            val ox=(size.width-w)/2f
-            val oy=(size.height-h)/2f
-            fun path(points:List<Pair<Float,Float>>)=Path().apply{
-                points.forEachIndexed{i,(x,y)->if(i==0)moveTo(ox+x*w,oy+y*h)else lineTo(ox+x*w,oy+y*h)}
-                close()
-            }
-            fun panel(gap:List<Pair<Float,Float>>,opened:List<Pair<Float,Float>>){
-                drawPath(path(gap),DoorGap)
-                drawPath(path(opened),DoorBlue)
-                drawPath(path(opened),DoorAlert,style=Stroke(2.dp.toPx()))
-            }
-            fun side(left:Boolean,front:Boolean){
-                fun mirror(points:List<Pair<Float,Float>>)=points.map{(x,y)->(if(left)x else 1f-x) to y}
-                val top=if(front).36f else .55f
-                val bottom=if(front).55f else .75f
-                panel(mirror(listOf(.245f to top,.315f to (top+.035f),.325f to bottom,.245f to bottom)),
-                    mirror(listOf(.245f to top,.19f to (top+.025f),.075f to (bottom-.045f),.13f to bottom,.245f to (top+.035f))))
-            }
-            snapshot.opened.forEach{door->when(door){
-                FiestaDoor.FRONT_LEFT->side(true,true)
-                FiestaDoor.FRONT_RIGHT->side(false,true)
-                FiestaDoor.REAR_LEFT->side(true,false)
-                FiestaDoor.REAR_RIGHT->side(false,false)
-                FiestaDoor.HOOD->panel(listOf(.29f to .10f,.71f to .10f,.70f to .25f,.30f to .25f),
-                    listOf(.29f to .245f,.34f to .045f,.66f to .045f,.71f to .245f))
-                FiestaDoor.HATCH->panel(listOf(.30f to .78f,.70f to .78f,.72f to .91f,.28f to .91f),
-                    listOf(.30f to .80f,.70f to .80f,.67f to .97f,.33f to .97f))
-            }}
-        }
-    }
+internal val premiumDoors=FiestaDoor.entries.filter{it!=FiestaDoor.HOOD}
+internal fun DoorSnapshot.premiumOpen()=premiumDoors.filter{it in opened}
+internal fun premiumDoorResource(door:FiestaDoor):Int=when(door){
+ FiestaDoor.FRONT_LEFT->R.drawable.popup_anteriore_sx
+ FiestaDoor.FRONT_RIGHT->R.drawable.popup_anteriore_dx
+ FiestaDoor.REAR_LEFT->R.drawable.popup_posteriore_sx
+ FiestaDoor.REAR_RIGHT->R.drawable.popup_posteriore_dx
+ FiestaDoor.HATCH->R.drawable.popup_bagagliaio
+ FiestaDoor.HOOD->error("Hood not rendered")
 }
-
+/** Original PNGs; combined states copy aligned photographic regions, not opaque cards. */
+@Composable internal fun TopDownCarView(snapshot:DoorSnapshot,modifier:Modifier=Modifier){
+ val doors=snapshot.premiumOpen()
+ if(doors.isEmpty())return
+ val description=doors.joinToString(", "){it.label}+if(snapshot.hasUnknown)"; altri stati non disponibili" else ""
+ if(doors.size==1){
+  Image(painterResource(premiumDoorResource(doors.single())),description,modifier.aspectRatio(475f/435f).testTag("fiesta_top_down"),contentScale=ContentScale.Fit)
+  return
+ }
+ val fl=ImageBitmap.imageResource(R.drawable.popup_anteriore_sx)
+ val fr=ImageBitmap.imageResource(R.drawable.popup_anteriore_dx)
+ val rl=ImageBitmap.imageResource(R.drawable.popup_posteriore_sx)
+ val rr=ImageBitmap.imageResource(R.drawable.popup_posteriore_dx)
+ val hatch=ImageBitmap.imageResource(R.drawable.popup_bagagliaio)
+ Canvas(modifier.aspectRatio(475f/435f).testTag("fiesta_top_down").semantics{contentDescription=description}){
+  val scale=minOf(size.width/475f,size.height/435f)
+  val ox=(size.width-475*scale)/2;val oy=(size.height-435*scale)/2
+  fun region(bitmap:ImageBitmap,shift:Int,x:Int,y:Int,w:Int,h:Int){
+   val l=(ox+x*scale).roundToInt();val t=(oy+y*scale).roundToInt()
+   val r=(ox+(x+w)*scale).roundToInt();val b=(oy+(y+h)*scale).roundToInt()
+   drawImage(bitmap,srcOffset=IntOffset(x-shift,y),srcSize=IntSize(w,h),dstOffset=IntOffset(l,t),dstSize=IntSize((r-l).coerceAtLeast(1),(b-t).coerceAtLeast(1)))
+  }
+  region(fl,0,0,0,475,435)
+  if(FiestaDoor.FRONT_LEFT !in doors)region(fr,25,48,70,139,145)
+  if(FiestaDoor.FRONT_RIGHT in doors)region(fr,25,316,70,142,145)
+  if(FiestaDoor.HATCH in doors)region(hatch,12,145,250,230,174)
+  if(FiestaDoor.REAR_LEFT in doors)region(rl,20,45,208,126,126)
+  if(FiestaDoor.REAR_RIGHT in doors)region(rr,15,330,208,130,126)
+ }
+}
 /** Normal dashboard vehicle artwork: no second warning panel or red border. */
 @Composable internal fun FiestaDoorOverlay(snapshot:DoorSnapshot,modifier:Modifier=Modifier){
     val accent=MaterialTheme.colorScheme.primary
@@ -97,36 +98,21 @@ private val DoorGap=Color(0xFF101820)
  * requires a separately validated safety signal (reverse camera/dashcam have priority).
  * No real-safety signal is wired in this candidate; fail closed, never fake one. */
 internal fun DoorSnapshot.showAjarPopup(realAlertsSafe:Boolean=false):Boolean=
-    opened.isNotEmpty() && (source==DoorSource.SIMULATION||
+    premiumOpen().isNotEmpty() && (source==DoorSource.SIMULATION||
         (source==DoorSource.AUTHENTICATED_DRIVECAN&&realAlertsSafe))
 
 @Composable internal fun DoorAjarPopup(snapshot:DoorSnapshot){
-    if(!snapshot.showAjarPopup())return
-    val scheme=MaterialTheme.colorScheme
-    Popup(alignment=Alignment.Center,
-        properties=PopupProperties(focusable=false,dismissOnBackPress=false,dismissOnClickOutside=false)){
-        Surface(modifier=Modifier.widthIn(max=480.dp).padding(horizontal=16.dp).testTag("door_ajar_popup"),
-            color=scheme.surface,contentColor=scheme.onSurface,shape=RoundedCornerShape(20.dp),
-            border=androidx.compose.foundation.BorderStroke(1.dp,scheme.outline),shadowElevation=12.dp){
-            Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,
-                horizontalArrangement=Arrangement.spacedBy(14.dp)){
-                TopDownCarView(snapshot,Modifier.width(136.dp))
-                Column(Modifier.widthIn(max=260.dp).weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                    Text(if(snapshot.source==DoorSource.SIMULATION)"SIMULAZIONE" else "ATTENZIONE",
-                        color=scheme.primary,fontSize=12.sp,fontWeight=FontWeight.Bold)
-                    Text(if(snapshot.opened.size==1)"Apertura rilevata" else "Aperture rilevate",
-                        fontSize=18.sp,fontWeight=FontWeight.SemiBold)
-                    snapshot.opened.forEach{door->
-                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                            Canvas(Modifier.size(8.dp)){drawCircle(DoorAlert)}
-                            Text(door.label+if(door==FiestaDoor.HATCH||door==FiestaDoor.HOOD)" aperto" else " aperta",
-                                fontSize=15.sp,fontWeight=FontWeight.Medium,
-                                modifier=Modifier.testTag("door_alert_"+door.name.lowercase()))
-                        }
-                    }
-                    if(snapshot.hasUnknown)Text("Altri stati non disponibili",fontSize=12.sp,color=scheme.onSurfaceVariant)
-                }
-            }
-        }
-    }
+ if(!snapshot.showAjarPopup())return
+ val scheme=MaterialTheme.colorScheme
+ val maxWidth=minOf(480,((androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp-96).coerceAtLeast(120)*475/435)).dp
+ Popup(alignment=Alignment.Center,properties=PopupProperties(focusable=false,dismissOnBackPress=false,dismissOnClickOutside=false)){
+  Surface(modifier=Modifier.widthIn(max=maxWidth).padding(horizontal=16.dp).testTag("door_ajar_popup"),
+   color=scheme.surface,contentColor=scheme.onSurface,shape=RoundedCornerShape(20.dp),
+   border=androidx.compose.foundation.BorderStroke(1.dp,scheme.outline),shadowElevation=12.dp){
+   Column(Modifier.padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally){
+    if(snapshot.source==DoorSource.SIMULATION)Text("SIMULAZIONE",color=scheme.primary,fontSize=14.sp,fontWeight=FontWeight.Bold)
+    TopDownCarView(snapshot,Modifier.fillMaxWidth())
+   }
+  }
+ }
 }

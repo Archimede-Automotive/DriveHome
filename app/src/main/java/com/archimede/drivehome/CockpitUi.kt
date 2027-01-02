@@ -99,30 +99,30 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
  var positionUnavailable by remember{mutableStateOf(false)}
  val save:(CockpitPlaces)->Boolean={next->val ok=book.save(next);if(ok)places=next;error=!ok;ok}
  val show:(String)->Unit={type->dialog=type;error=false;positionUnavailable=false;nameDraft="";editingFavorite=null;draft=when(type){"home"->places?.home.orEmpty();"work"->places?.work.orEmpty();else->""}}
- Row(modifier,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-  val chips=if(savedDestinationsOnly)listOf(Triple("favorites",R.string.cockpit_favorites,R.drawable.ic_place_star)) else listOf(Triple("home",R.string.cockpit_home,R.drawable.ic_place_home),Triple("work",R.string.cockpit_work,R.drawable.ic_place_work))
+ val content:@Composable (Modifier)->Unit={slot->
+  val chips=if(savedDestinationsOnly)listOf(Triple("favorites",R.string.cockpit_favorites,R.drawable.ic_place_star)) else listOf(Triple("home",R.string.cockpit_home,R.drawable.ic_place_home),Triple("work",R.string.cockpit_work,R.drawable.ic_place_work)) + if(v6Places)listOf(Triple("go",R.string.quick_navigation,R.drawable.ic_quick_navigation))else emptyList()
   chips.forEach{(kind,label,icon)->
    val editLabel=stringResource(R.string.cockpit_edit)
    val select:()->Unit={
     val stored=when(kind){"home"->places?.home.orEmpty();"work"->places?.work.orEmpty();else->""}
-    if(stored.isNotBlank())onNavigate(stored)else show(kind)
+    if(kind=="go")onNavigate("")else if(stored.isNotBlank())onNavigate(stored)else show(kind)
    }
    val edit:(()->Unit)?=if(kind=="home"||kind=="work")({show(kind)})else null
    if(v6Places){
     val scheme=MaterialTheme.colorScheme
-    Surface(Modifier.weight(1f).testTag("v6_"+kind+"_action"),shape=RoundedCornerShape(12.dp),
+    Surface(slot.testTag("v6_"+kind+"_action"),shape=RoundedCornerShape(12.dp),
         color=scheme.surface.copy(alpha=.96f),contentColor=scheme.onSurface,
         border=androidx.compose.foundation.BorderStroke(1.dp,scheme.outline)){
-     Column(Modifier.fillMaxWidth().heightIn(min=68.dp)
+     Column(Modifier.fillMaxSize().heightIn(min=48.dp)
          .combinedClickable(onClick=select,onLongClick=edit,onLongClickLabel=if(edit!=null)editLabel else null)
          .padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-      Icon(painterResource(icon),contentDescription=null,tint=scheme.onSurface,modifier=Modifier.size(24.dp))
+      Icon(painterResource(icon),contentDescription=null,tint=scheme.onSurface,modifier=Modifier.size(30.dp))
       Spacer(Modifier.height(3.dp))
-      Text(stringResource(label),fontSize=14.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+      Text(if(kind=="go")"Vai" else stringResource(label),fontSize=16.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
      }
     }
    }else{
-    FiestaPanel(Modifier.weight(1f),corner=16.dp){
+    FiestaPanel(slot,corner=16.dp){
      Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
          .combinedClickable(onClick=select,onLongClick=edit,onLongClickLabel=if(edit!=null)editLabel else null).padding(horizontal=3.dp),
          verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
@@ -133,6 +133,8 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
    }
   }
  }
+ if(v6Places)Column(modifier,verticalArrangement=Arrangement.spacedBy(8.dp)){content(Modifier.weight(1f).fillMaxWidth())}
+ else Row(modifier,horizontalArrangement=Arrangement.spacedBy(4.dp)){content(Modifier.weight(1f))}
  if(dialog.isNotEmpty()){
   val type=dialog
   val isAddress=type=="home"||type=="work"
@@ -220,15 +222,15 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
     val action:()->Unit={when(index){3->music?.invoke();4->phone?.invoke();else->onPage(index)};Unit}
     val dark=scheme.background.red<.5f
     val shape=RoundedCornerShape(10.dp)
-    val highlight=if(selected)Modifier.background(Brush.verticalGradient(if(v6)listOf(scheme.primary.copy(alpha=.22f),scheme.primary.copy(alpha=.08f)) else if(dark)listOf(Color(0xFFFF2744),Color(0xFF45000B),Color(0xFF080004),Color(0xFFBA001F))else listOf(Color(0xFFFFE6E9),Color(0xFFFFCED4))),shape).border(1.dp,scheme.primary,shape).drawWithContent{
+    val highlight=if(selected&&!v6)Modifier.background(Brush.verticalGradient(if(v6)listOf(scheme.primary.copy(alpha=.22f),scheme.primary.copy(alpha=.08f)) else if(dark)listOf(Color(0xFFFF2744),Color(0xFF45000B),Color(0xFF080004),Color(0xFFBA001F))else listOf(Color(0xFFFFE6E9),Color(0xFFFFCED4))),shape).border(1.dp,scheme.primary,shape).drawWithContent{
      drawContent()
      if(dark)for(i in 3 downTo 1)drawRoundRect(scheme.primary.copy(alpha=.035f*i),cornerRadius=CornerRadius(10.dp.toPx()),style=Stroke((i*2).dp.toPx()))
     }else Modifier
     Column(Modifier.weight(1f).heightIn(min=if(v6)70.dp else 64.dp).then(highlight).then(if(index<=3)Modifier.selectable(selected,role=Role.Tab,onClick=action)else Modifier.clickable(role=Role.Button,onClick=action)),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
      Spacer(Modifier.height(3.dp))
      val itemColor=if(selected&&dark&&!v6)Color.White else if(selected)scheme.primary else scheme.onSurface
-     Icon(painterResource(drawable),contentDescription=null,modifier=Modifier.size(if(v6)29.dp else 25.dp),tint=itemColor)
-     Spacer(Modifier.height(3.dp));Text(stringResource(label),fontSize=if(v6)14.sp else if(items.size>3)11.sp else 12.sp,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=if(selected)FontWeight.Bold else FontWeight.Medium,color=itemColor)
+     Icon(painterResource(drawable),contentDescription=if(v6)stringResource(label)else null,modifier=Modifier.size(if(v6)36.dp else 25.dp),tint=itemColor)
+     Spacer(Modifier.height(3.dp));if(v6){Box(Modifier.width(58.dp).height(4.dp).background(if(selected)scheme.primary else Color.Transparent,RoundedCornerShape(3.dp)))}else Text(stringResource(label),fontSize=if(items.size>3)11.sp else 12.sp,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=if(selected)FontWeight.Bold else FontWeight.Medium,color=itemColor)
     }
    }
   }

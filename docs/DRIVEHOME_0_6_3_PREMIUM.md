@@ -1,0 +1,11 @@
+# DriveHome 0.6.3-dev — sviluppo Premium, non compilato
+Base v0.6.2-dev 9840cc9c03e73fc7cecd2073c88b4b138a46575b, code71. Riferimento [Premium Notturno](https://drive.google.com/file/d/14wUttEUrMXC2VNtdsN2GVfXBQvwgVp8p/view) SHA256 59eb54dcb2e7ae4af322cf8b9442b6671e314c48e34756d46bbcce8baccb17fd.
+## Anteprime statiche (NON screenshot Android)
+- [Home 768×1024](premium/home-preview.png): layout illustrativo, senza dati GPS/OBD/map fittizi. Differenze icone/font/spazi e variante diurna da verificare su APK; mockup ufficiale rimane vincolante. Preferiti opzionali esistenti conservati.
+- [Cinque aperture simultanee](premium/popup-preview-all.png), [due posteriori](premium/popup-preview-rear.png): copia pixel dei PNG originali con gli offset/regioni del codice. Giunzioni locali visibili da rifinire/approvare. Nessuna Fiesta ridisegnata. I cinque asset originali sono byte-identici in drawable-nodpi.
+## Sorgente
+Casa/Lavoro/Vai a sinistra separati dalla mappa, velocità GPS valida centrale, RPM predisposto per valore autenticato (nessuna sorgente validata, trattino e niente lancetta), telemetria non disponibile a trattini, Trip A/B e reset confermato, ODO preservato, player orizzontale, dock iconico accessibile, preferiti modificabili anche da Home. Giorno/notte/auto e inset OEM preservati, luminosità gestita dal sistema (nessun override); placeholder preunlock nativo con branding. CAN reale resta bloccato; cofano escluso solo UI e simulatore, IPC v2 intatto, focus e fallback OEM invariati.
+## Coordinamento e limiti
+DriveNav 0.3.38 HomeLink v1 espone maneuver, instruction, maneuverM, non speedLimit né indirizzi Casa/Lavoro. Proporre estensione additiva autenticata con capability, consenso e conflitti, senza polling o letture private; limite locale DriveRoad già validato e ≈ se approssimativo. Nessuna modifica DriveNav. OBD, sensori e stati non verificati non inventati. 
+## Prima di CI
+Test aggiuntivo 32 combinazioni e UNKNOWN predisposto, non eseguito. Nessun test precedente rimosso; adattare gate geometrico 0.6.3 alla posizione azioni esterne alla mappa e rimozione auto decorativa, mantenendo cinque profili, misure reali, privacy, Direct Boot, firma e checksum. Verificare 768×1024, 768×904, 768×856 OEM, Freeform 768×816, margini telaio/accessibilità/tema diurno e prestazioni. Nessuna build/CI/merge/release senza nuova autorizzazione.

@@ -43,7 +43,7 @@ internal object NavPreviewPolicy {
         uid >= 0 && uid == actualUid && packages == listOf(PACKAGE) && signer == SIGNER
 }
 internal data class NavPreviewState(val map:String,val nav:String,
-    val instruction:String?,val manoeuvreM:Int?,val remainingS:Int?)
+    val instruction:String?,val manoeuvreM:Int?,val remainingS:Int?,val maneuver:String?=null)
 
 /** Only the released DriveNav 0.3.36 peer owns the map; Home receives no stored coordinates. */
 private class NavPreviewClient(private val context:Context) {
@@ -123,7 +123,7 @@ private class NavPreviewClient(private val context:Context) {
                         state=NavPreviewState(map,nav,
                             b.getString("instruction")?.take(160)?.takeIf{active},
                             b.getInt("maneuverM",-1).takeIf{active&&it>=0},
-                            b.getInt("remainingS",-1).takeIf{active&&it>=0})
+                            b.getInt("remainingS",-1).takeIf{active&&it>=0},b.getString("maneuver")?.takeIf{active})
                         scheduleExpiry()
                     }
                 }
@@ -192,7 +192,7 @@ private class NavPreviewClient(private val context:Context) {
         context.packageManager.getLaunchIntentForPackage(NavPreviewPolicy.PACKAGE)?.let{runCatching{context.launchExternalActivity(it)}}
     }
 }
-@Composable internal fun NavPreview(dark:Boolean,modifier:Modifier=Modifier,idleControls:(@Composable ()->Unit)?=null,course:(@Composable ()->Unit)?=null){
+@Composable internal fun NavPreview(dark:Boolean,modifier:Modifier=Modifier,idleControls:(@Composable ()->Unit)?=null,course:(@Composable ()->Unit)?=null,courseAtStart:Boolean=false){
     val context=LocalContext.current
     val owner=LocalLifecycleOwner.current
     val client=remember(context){NavPreviewClient(context)}
@@ -226,14 +226,17 @@ private class NavPreviewClient(private val context:Context) {
             }
         }else if(state!=null&&state.instruction!=null){
             Column(Modifier.align(Alignment.TopStart).background(MaterialTheme.colorScheme.surface.copy(alpha=.92f)).padding(6.dp)){
-                Text(state.instruction)
-                state.manoeuvreM?.let{Text("$it m")}
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    val arrow=when(state.maneuver){"LEFT","SLIGHT_LEFT","SHARP_LEFT","KEEP_LEFT","EXIT_LEFT"->"↰";"RIGHT","SLIGHT_RIGHT","SHARP_RIGHT","KEEP_RIGHT","EXIT_RIGHT"->"↱";"STRAIGHT"->"↑";"UTURN"->"↶";"ROUNDABOUT"->"⟳";else->null}
+                    if(arrow!=null)Text(arrow,style=MaterialTheme.typography.headlineMedium)
+                    Column{Text(state.instruction,style=MaterialTheme.typography.titleMedium);state.manoeuvreM?.let{Text("$it m",style=MaterialTheme.typography.titleMedium)}}
+                }
                 state.remainingS?.let{Text("Arrivo tra ${(it+59)/60} min")}
             }
         }
         if((state?.map!="READY" || state?.instruction==null) && idleControls!=null) {
             Column(Modifier.align(Alignment.TopStart).fillMaxWidth(.46f).padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) { idleControls() }
         }
-        if(course!=null) Box(Modifier.align(Alignment.BottomEnd).padding(4.dp)) { course() }
+        if(course!=null) Box(Modifier.align(if(courseAtStart)Alignment.BottomStart else Alignment.BottomEnd).padding(4.dp)) { course() }
     }
 }

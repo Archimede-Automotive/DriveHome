@@ -188,7 +188,8 @@ class MainActivity : ComponentActivity() {
    setContentView(android.widget.FrameLayout(this).apply{
     setBackgroundColor(android.graphics.Color.rgb(10,14,20))
     addView(android.widget.TextView(this@MainActivity).apply{
-     text=getString(R.string.direct_boot_waiting);textSize=22f
+     text="DriveHome ///\nAvvio in corso";textSize=26f
+     contentDescription=getString(R.string.direct_boot_waiting)
      setTextColor(android.graphics.Color.WHITE);gravity=android.view.Gravity.CENTER
     },android.widget.FrameLayout.LayoutParams(-1,-1))
    })
@@ -418,9 +419,9 @@ class MainActivity : ComponentActivity() {
   LaunchedEffect(mode,resumed) {
    if(!resumed)return@LaunchedEffect
    zonedNow=ZonedDateTime.now()
-   if(mode==ThemeMode.AUTOMATIC)while(resumed&&mode==ThemeMode.AUTOMATIC){
-    delay(1000)
-    if(resumed&&mode==ThemeMode.AUTOMATIC)zonedNow=ZonedDateTime.now()
+   while(resumed){
+    delay(if(mode==ThemeMode.AUTOMATIC)1000L else 1000L*(60L-zonedNow.second))
+    if(resumed)zonedNow=ZonedDateTime.now()
    }
   }
   val now=zonedNow.toLocalDateTime()
@@ -674,29 +675,28 @@ class MainActivity : ComponentActivity() {
          // Use measured available height, not a model-specific screen constant.
          // Keep all action targets and the navigation preview at their existing sizes.
          val compactV6=viewport<830.dp
-         val v6StageHeight=if(compactV6) (viewport.value*.25f).coerceIn(172f,205f).dp
-            else (viewport.value*.28f).coerceIn(205f,255f).dp
+         val contentBudget=(viewport.value-48f-92f-36f-(if(displayMedia)96f else 0f)-(if(homeFavorites)82f else 0f)).coerceAtLeast(355f)
+         val v6StageHeight=(contentBudget*.43f).coerceIn(160f,285f).dp
+         val navigationHeight=(contentBudget*.57f).coerceIn(175f,375f).dp
+         var premiumLimit by remember{mutableStateOf<Int?>(null)}
+         var premiumLimitApproximate by remember{mutableStateOf(false)}
          HomeWithoutOverscroll {
           Column(Modifier.fillMaxSize().homeOverflowScroll(reportPortraitFit=true),verticalArrangement=Arrangement.spacedBy(if(compactV6)4.dp else 6.dp)) {
            V6Header(gpsDiagnostic?.status==R.string.gps_active&&gpsDiagnostic?.cached==false,
-            doors.source==DoorSource.SIMULATION,dark){mode=if(dark)ThemeMode.LIGHT else ThemeMode.DARK;prefs.edit().putString("theme",mode.name).apply()}
+            doors.source==DoorSource.SIMULATION,dark,now){mode=when(mode){ThemeMode.DARK->ThemeMode.LIGHT;ThemeMode.LIGHT->ThemeMode.AUTOMATIC;ThemeMode.AUTOMATIC->ThemeMode.DARK};prefs.edit().putString("theme",mode.name).apply()}
            if(tripSession.storageError)Text(stringResource(R.string.trip_storage_error),color=accent)
-           V6NavigationCard(Modifier.fillMaxWidth().height((viewport.value*.23f).coerceIn(150f,210f).dp),gpsCourse,dark){
-            CockpitPlacesPanel(navigate,addressBook,recent,modifier=Modifier.fillMaxWidth().testTag("v6_places"),v6Places=true,currentPosition={currentFix?.takeIf{gpsEnabled}?.let{fix->DestinationLaunchPolicy.position(fix.latitude,fix.longitude,(android.os.SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,fix.accuracy)}})
+           V6NavigationCard(Modifier.fillMaxWidth().height(navigationHeight),gpsCourse,dark,premiumLimit,premiumLimitApproximate){
+            CockpitPlacesPanel(navigate,addressBook,recent,modifier=Modifier.fillMaxSize().testTag("v6_places"),v6Places=true,currentPosition={currentFix?.takeIf{gpsEnabled}?.let{fix->DestinationLaunchPolicy.position(fix.latitude,fix.longitude,(android.os.SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,fix.accuracy)}})
            }
            HomeGpsPanel(gpsEnabled,setGpsEnabled,updateSolar,showSpeed,dark,
             onFixCleared={currentFix=null;courseTracker.clear();gpsCourse=null;tripSession.disconnect()},
             roadStore=roadLimitStore,roadEnabled=showRoadLimit,roadRevision=roadLimitRevision,roadDiagnostics=roadDiagnostics,
             onTripFix=tripFix,onLimitStatus={lastRoadStatus=it},sharedEnabled=roadSharedEnabled,
             onSharedSample={a,b,c,d->if(roadSharedEnabled)roadSharedStats=roadSharedStats.add(a,b,c,d)},
-            onDiagnostic={gpsDiagnostic=it},customDial={speed->
-             Row(Modifier.fillMaxWidth().height(v6StageHeight),
-              horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
-              FiestaDoorOverlay(doors,Modifier.weight(1.15f).fillMaxHeight())
-              V6SpeedRpm(speed,tripReading.odoMetres,Modifier.weight(1f).fillMaxHeight())
-             }
+            onDiagnostic={gpsDiagnostic=it},onRoadLimit={limit,approximate->premiumLimit=limit;premiumLimitApproximate=approximate},customDial={speed->
+             V6SpeedRpm(speed,tripReading.odoMetres,Modifier.fillMaxWidth().height(v6StageHeight))
             })
-           V6TelemetryTrip(tripReading){if(!tripSession.reset(it))tripMessage=R.string.trip_storage_error}
+           V6TelemetryTrip(tripReading,tripSelected,{tripSelected=it}){if(!tripSession.reset(it))tripMessage=R.string.trip_storage_error}
            if(displayMedia)activeApp?.let{app->IntegratedMediaPanel(app,sessions[app.pkg],{launch(app)},v6=true)}
            if(homeFavorites) {
             val offlineDefaults=listOfNotNull(
@@ -876,7 +876,7 @@ class MainActivity : ComponentActivity() {
            Text("Modalità simulazione",Modifier.weight(1f))
            Switch(checked=doors.source==DoorSource.SIMULATION,onCheckedChange={if(it)doorProvider.enableSimulation()else doorProvider.disableSimulation();doors=doorProvider.read(android.os.SystemClock.elapsedRealtime())})
           }
-          if(doors.source==DoorSource.SIMULATION)FiestaDoor.entries.forEach{door->
+          if(doors.source==DoorSource.SIMULATION)premiumDoors.forEach{door->
            Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
             Text(door.label,Modifier.weight(1f))
             Switch(checked=door in doors.opened,onCheckedChange={doorProvider.setOpen(door,it);doors=doorProvider.read(android.os.SystemClock.elapsedRealtime())})
@@ -1102,7 +1102,7 @@ class MainActivity : ComponentActivity() {
         var menu by remember{mutableStateOf(false)}
         FiestaPanel(Modifier.weight(1f),corner=11.dp){
          Column(Modifier.fillMaxWidth().heightIn(min=if(v6)76.dp else 64.dp).testTag("favorite_slot_$index")
-          .combinedClickable(onClick={if(app!=null)launch(app)else onAll()},onLongClick=if(suggested)({menu=true})else null).padding(3.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+          .combinedClickable(onClick={if(app!=null)launch(app)else onAll()},onLongClick=if(app!=null)({menu=true})else null,onLongClickLabel=if(app!=null)stringResource(R.string.app_actions)else null).padding(3.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
           if(app!=null){
            val v6Icon=if(v6)when(app.pkg){"com.archimede.drivenav"->R.drawable.ic_quick_navigation;"com.archimede.drivewave"->R.drawable.ic_v6_wave;"com.archimede.drivemusic"->R.drawable.ic_quick_music;"com.nwd.android.radio"->R.drawable.ic_audio_fm;else->null}else null
            if(v6Icon!=null)Icon(painterResource(v6Icon),contentDescription=null,tint=scheme.primary,modifier=Modifier.size(38.dp)) else AppIcon(app,Modifier.size(if(expanded||v6)38.dp else 30.dp))
@@ -1113,9 +1113,9 @@ class MainActivity : ComponentActivity() {
            Text(stringResource(R.string.home_favorite_empty),fontSize=10.sp,maxLines=1,color=scheme.onSurfaceVariant)
           }
          }
-         if(app!=null&&suggested)DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
-          DropdownMenuItem(text={Text(stringResource(R.string.add_favorite))},onClick={menu=false;onAdd(app)})
-          DropdownMenuItem(text={Text(stringResource(R.string.gt_dismiss_suggestion))},onClick={menu=false;onDismissSuggestion(app)})
+         if(app!=null)DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
+          DropdownMenuItem(text={Text(stringResource(if(suggested)R.string.add_favorite else R.string.remove_favorite))},onClick={menu=false;onAdd(app)})
+          if(suggested)DropdownMenuItem(text={Text(stringResource(R.string.gt_dismiss_suggestion))},onClick={menu=false;onDismissSuggestion(app)})
          }
         }
        }
@@ -1171,7 +1171,7 @@ class MainActivity : ComponentActivity() {
       else AppIcon(radio,Modifier.size(40.dp))
       Column(Modifier.weight(1f)){
        Text(sourceName,fontSize=if(v6)20.sp else 14.sp,fontStyle=if(v6)FontStyle.Normal else FontStyle.Italic,fontWeight=FontWeight.Black,color=MaterialTheme.colorScheme.onSurface,maxLines=1,overflow=TextOverflow.Ellipsis)
-       if(ready)Text(state.title?:stringResource(if(peer==AudioPeer.WAVE)R.string.no_station else R.string.gt_no_track),style=MaterialTheme.typography.titleSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+       if(ready)Text(state.title?:stringResource(if(peer==AudioPeer.WAVE)R.string.no_station else R.string.gt_no_track),style=if(v6)MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
        val secondary=if(openEmpty)state.subtitle?.takeIf{it.isNotBlank()}?:openLabel else if(ready)state.subtitle else status
        if(!secondary.isNullOrBlank())Text(secondary,style=MaterialTheme.typography.labelSmall,maxLines=if(ready)1 else 2,overflow=TextOverflow.Ellipsis,color=MaterialTheme.colorScheme.onSurfaceVariant)
       }
@@ -1186,7 +1186,7 @@ class MainActivity : ComponentActivity() {
     }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
      if(ready&&inline)Row(Modifier.fillMaxWidth().heightIn(min=58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
-      info(Modifier.weight(1f));controls()
+      if(v6){controls();VerticalDivider(Modifier.height(52.dp));info(Modifier.weight(1f))}else{info(Modifier.weight(1f));controls()}
      }else if(!ready&&inline){
       Row(Modifier.fillMaxWidth().heightIn(min=58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
        info(Modifier.weight(1f))

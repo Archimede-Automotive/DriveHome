@@ -53,7 +53,7 @@ import com.archimede.driveroad.MatchStage
 internal data class GpsDiagnosticSnapshot(val status:Int,val accuracyMetres:Int?,val cached:Boolean)
 
 /** Foreground-only location session, independent of any map renderer. */
-@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,gaugeHeight:androidx.compose.ui.unit.Dp=154.dp,roadStore:RoadLimitStore?=null,roadEnabled:Boolean=false,roadRevision:Int=0,roadDiagnostics:Boolean=false,shadowEnabled:Boolean=false,onShadowComparison:(ShadowComparison)->Unit={},onTripFix:(Location?)->Unit={},onLimitStatus:(LimitStatus)->Unit={},sharedEnabled:Boolean=false,onSharedSample:(Int?,Int?,Boolean,Boolean)->Unit={_,_,_,_->},panelBudget:Dp?=null,onDiagnostic:(GpsDiagnosticSnapshot)->Unit={},customDial:(@Composable (Int?)->Unit)?=null) {
+@Composable internal fun HomeGpsPanel(gpsEnabled:Boolean,setGps:(Boolean)->Unit,onSolarFix:(Location)->Unit,showSpeed:Boolean,dark:Boolean,onFixCleared:()->Unit,gaugeHeight:androidx.compose.ui.unit.Dp=154.dp,roadStore:RoadLimitStore?=null,roadEnabled:Boolean=false,roadRevision:Int=0,roadDiagnostics:Boolean=false,shadowEnabled:Boolean=false,onShadowComparison:(ShadowComparison)->Unit={},onTripFix:(Location?)->Unit={},onLimitStatus:(LimitStatus)->Unit={},sharedEnabled:Boolean=false,onSharedSample:(Int?,Int?,Boolean,Boolean)->Unit={_,_,_,_->},panelBudget:Dp?=null,onDiagnostic:(GpsDiagnosticSnapshot)->Unit={},customDial:(@Composable (Int?)->Unit)?=null,onRoadLimit:(Int?,Boolean)->Unit={_,_->}) {
  val context=LocalContext.current
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val currentSolarFix by rememberUpdatedState(onSolarFix)
@@ -243,6 +243,8 @@ internal data class GpsDiagnosticSnapshot(val status:Int,val accuracyMetres:Int?
  val diagnosticStatus=if(sharedEnabled)HomeSharedLimitPolicy.status(centralEligible,shared!=null,sharedStatus)else limitStatus
  LaunchedEffect(roadDiagnostics,diagnosticStatus){if(roadDiagnostics)onLimitStatus(diagnosticStatus)}
  val roadLimit=if(sharedEnabled)shared?.kmh else limitReading?.takeIf{reading->roadEnabled&&gpsEnabled&&showSpeed&&currentLimitFix!=null&&RoadLimitPolicy.canHold(reading.first,currentLimitFix,SystemClock.elapsedRealtime())}?.second
+ LaunchedEffect(roadLimit,shared?.approximate){onRoadLimit(roadLimit,shared?.approximate==true)}
+ DisposableEffect(Unit){onDispose{onRoadLimit(null,false)}}
  val speed=rememberGpsSpeed(location,gpsEnabled&&showSpeed,cachedFix)
  // Publish only the last actual Home observation for Settings diagnostics.
  // A stopped session with a cleared fix must not pretend to have a live fix.
