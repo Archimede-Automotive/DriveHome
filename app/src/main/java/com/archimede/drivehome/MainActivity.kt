@@ -272,6 +272,14 @@ class MainActivity : ComponentActivity() {
   var lastRoadStatus by remember{mutableStateOf<LimitStatus?>(null)}
   var showRoadCredit by remember{mutableStateOf(true)}
   LaunchedEffect(Unit){delay(6500);showRoadCredit=false}
+  // Debug evidence only. Let the temporary attribution leave composition and
+  // finish layout before UIAutomator traverses the legacy Home hierarchy.
+  if(BuildConfig.DEBUG && !v6Layout && page==0 && (!showRoadCredit || !showRoadLimit)){
+   LaunchedEffect(Unit){
+    repeat(2){ androidx.compose.runtime.withFrameNanos { Unit } }
+    android.util.Log.i("DriveHomeLayout","legacyHomeAfterCredit=true")
+   }
+  }
   // Session-only opt-in: never enabled automatically after restart.
   var roadSharedEnabled by remember{mutableStateOf(prefs.getBoolean("road_central_enabled",true))}
   var roadSharedStats by remember{mutableStateOf(com.archimede.roadshared.SharedRoadStats())}

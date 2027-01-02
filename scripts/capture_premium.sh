@@ -80,7 +80,27 @@ capture() {
   phase=acquisition
   local hide=false
   if [[ "$label" == nwd-portrait ]]; then hide=true; fi
-  adb shell am start -W -n "$pkg/.MainActivity" --ez qa_hide_system_bars "$hide"
+  # HOME can be started by wm before run-as has written this profile's preferences.
+  adb shell am start -S -W -n "$pkg/.MainActivity" --ez qa_hide_system_bars "$hide"
+  local settled_pid=""
+  if [[ "$label" != nwd-* ]]; then
+    # Wait for the actual post-attribution layout, before any geometry sample.
+    # Never select a sample based on its geometry or repeat a failed assertion.
+    local ready=0 tick
+    for tick in {1..30}; do
+      settled_pid=$(adb_limit 8s shell pidof "$pkg" | tr -d '\r') || settled_pid=""
+      if [[ "$settled_pid" =~ ^[0-9]+$ ]]; then
+        adb_limit 10s logcat -d --pid="$settled_pid" -s DriveHomeLayout:I > "$evidence/$label-ready.txt"
+        if grep -Fq 'legacyHomeAfterCredit=true' "$evidence/$label-ready.txt"; then
+          echo "Post-attribution layout ready for $label (pid=$settled_pid)"
+          ready=1
+          break
+        fi
+      fi
+      sleep 1
+    done
+    [[ "$ready" == 1 ]] || { echo "::error::Missing post-attribution frame for $label"; return 1; }
+  fi
   local xml="$evidence/$label.xml"
   local acquired=0
   for attempt in 1 2 3 4 5 6; do
@@ -157,6 +177,10 @@ PY
   local app_pid
   app_pid=$(adb_limit 8s shell pidof "$pkg" | tr -d '\r')
   [[ "$app_pid" =~ ^[0-9]+$ ]]
+  if [[ -n "$settled_pid" && "$app_pid" != "$settled_pid" ]]; then
+    echo "::error::Home process changed during capture of $label"
+    return 1
+  fi
   if [[ "$orientation" == 0 ]]; then
     adb_limit 10s logcat -d --pid="$app_pid" -s DriveHomeLayout:I > "$range_file"
   fi
