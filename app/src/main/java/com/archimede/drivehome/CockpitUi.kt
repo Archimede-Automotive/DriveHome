@@ -116,9 +116,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
      Column(Modifier.fillMaxSize().heightIn(min=48.dp)
          .combinedClickable(onClick=select,onLongClick=edit,onLongClickLabel=if(edit!=null)editLabel else null)
          .padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-      Icon(painterResource(icon),contentDescription=null,tint=scheme.onSurface,modifier=Modifier.size(30.dp))
+      Icon(painterResource(icon),contentDescription=null,tint=scheme.onSurface,modifier=Modifier.size(if(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp>=600)40.dp else 30.dp))
       Spacer(Modifier.height(3.dp))
-      Text(if(kind=="go")"Vai" else stringResource(label),fontSize=16.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+      Text(if(kind=="go")"Vai" else stringResource(label),fontSize=if(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp>=600)21.sp else 15.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
      }
     }
    }else{
@@ -192,15 +192,15 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
  }
 }
 
-@Composable internal fun CockpitPlayButton(playing:Boolean,enabled:Boolean,label:String,onClick:()->Unit){
- val shape=RoundedCornerShape(28.dp)
+@Composable internal fun CockpitPlayButton(playing:Boolean,enabled:Boolean,label:String,buttonSize:androidx.compose.ui.unit.Dp=48.dp,onClick:()->Unit){
+ val shape=RoundedCornerShape(50)
  val accent=MaterialTheme.colorScheme.primary
  val dark=MaterialTheme.colorScheme.background.red<.5f
  val fill=if(dark&&enabled)Brush.radialGradient(listOf(Color(0xFF08090B),Color(0xFF17090D),accent.copy(alpha=.55f)))else Brush.verticalGradient(listOf(accent.copy(alpha=if(enabled).12f else .04f),Color.Transparent))
- Box(Modifier.size(48.dp).clip(shape).background(fill)
+ Box(Modifier.size(buttonSize).clip(shape).background(fill)
   .border(if(enabled)2.dp else 1.dp,accent.copy(alpha=if(enabled)1f else 0.22f),shape).clickable(enabled=enabled,role=Role.Button,onClick=onClick).semantics{contentDescription=label},contentAlignment=Alignment.Center){
   val ink=if(enabled)MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=0.5f)
-  Canvas(Modifier.size(24.dp)){
+  Canvas(Modifier.size(if(buttonSize>48.dp)38.dp else 24.dp)){
    val w=size.width;val h=size.height
    if(playing){
     drawRect(ink,Offset(w*.25f,h*.20f),androidx.compose.ui.geometry.Size(w*.18f,h*.60f))
@@ -229,8 +229,8 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
     Column(Modifier.weight(1f).heightIn(min=if(v6)70.dp else 64.dp).then(highlight).then(if(index<=3)Modifier.selectable(selected,role=Role.Tab,onClick=action)else Modifier.clickable(role=Role.Button,onClick=action)),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
      Spacer(Modifier.height(3.dp))
      val itemColor=if(selected&&dark&&!v6)Color.White else if(selected)scheme.primary else scheme.onSurface
-     Icon(painterResource(drawable),contentDescription=if(v6)stringResource(label)else null,modifier=Modifier.size(if(v6)36.dp else 25.dp),tint=itemColor)
-     Spacer(Modifier.height(3.dp));if(v6){Box(Modifier.width(58.dp).height(4.dp).background(if(selected)scheme.primary else Color.Transparent,RoundedCornerShape(3.dp)))}else Text(stringResource(label),fontSize=if(items.size>3)11.sp else 12.sp,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=if(selected)FontWeight.Bold else FontWeight.Medium,color=itemColor)
+     Icon(painterResource(drawable),contentDescription=if(v6)stringResource(label)else null,modifier=Modifier.size(if(v6)42.dp else 25.dp),tint=itemColor)
+     Spacer(Modifier.height(3.dp));if(v6){Box(Modifier.width(64.dp).height(5.dp).background(if(selected)scheme.primary else Color.Transparent,RoundedCornerShape(3.dp)))}else Text(stringResource(label),fontSize=if(items.size>3)11.sp else 12.sp,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=if(selected)FontWeight.Bold else FontWeight.Medium,color=itemColor)
     }
    }
   }

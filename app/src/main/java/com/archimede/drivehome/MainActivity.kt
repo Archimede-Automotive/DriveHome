@@ -228,7 +228,7 @@ class MainActivity : ComponentActivity() {
   var homeWidget by remember { mutableStateOf(prefs.getBoolean("dashboard_widget_visible",false)) }
   var homeMedia by remember { mutableStateOf(prefs.getBoolean("dashboard_media",true)) }
   var homeActions by remember { mutableStateOf(prefs.getBoolean("dashboard_actions",true)) }
-  var homeFavorites by remember { mutableStateOf(prefs.getBoolean("dashboard_favorites",true)) }
+  // Historical dashboard_favorites preference retained on disk; favorites now live in Apps.
   var homeSuggestions by remember { mutableStateOf(prefs.getBoolean("gt_suggested_shortcuts",true)) }
   var excludedSuggestions by remember { mutableStateOf(prefs.getStringSet("gt_suggested_excluded",emptySet()).orEmpty().toSet()) }
   var fmId by remember { mutableStateOf(prefs.getString("oem_fm_component","").orEmpty()) }
@@ -675,15 +675,15 @@ class MainActivity : ComponentActivity() {
          // Use measured available height, not a model-specific screen constant.
          // Keep all action targets and the navigation preview at their existing sizes.
          val compactV6=viewport<830.dp
-         val contentBudget=(viewport.value-48f-92f-36f-(if(displayMedia)96f else 0f)-(if(homeFavorites)82f else 0f)).coerceAtLeast(355f)
-         val v6StageHeight=(contentBudget*.43f).coerceIn(160f,285f).dp
-         val navigationHeight=(contentBudget*.57f).coerceIn(175f,375f).dp
+         val contentBudget=(viewport.value-56f-100f-24f-(if(displayMedia)122f else 0f)).coerceAtLeast(355f)
+         val v6StageHeight=(contentBudget*.40f).coerceIn(156f,270f).dp
+         val navigationHeight=(contentBudget*.60f).coerceIn(175f,410f).dp
          var premiumLimit by remember{mutableStateOf<Int?>(null)}
          var premiumLimitApproximate by remember{mutableStateOf(false)}
          HomeWithoutOverscroll {
           Column(Modifier.fillMaxSize().homeOverflowScroll(reportPortraitFit=true),verticalArrangement=Arrangement.spacedBy(if(compactV6)4.dp else 6.dp)) {
            V6Header(gpsDiagnostic?.status==R.string.gps_active&&gpsDiagnostic?.cached==false,
-            doors.source==DoorSource.SIMULATION,dark,now){mode=when(mode){ThemeMode.DARK->ThemeMode.LIGHT;ThemeMode.LIGHT->ThemeMode.AUTOMATIC;ThemeMode.AUTOMATIC->ThemeMode.DARK};prefs.edit().putString("theme",mode.name).apply()}
+            doors.source==DoorSource.SIMULATION,dark,now,mode==ThemeMode.AUTOMATIC){mode=when(mode){ThemeMode.DARK->ThemeMode.LIGHT;ThemeMode.LIGHT->ThemeMode.AUTOMATIC;ThemeMode.AUTOMATIC->ThemeMode.DARK};prefs.edit().putString("theme",mode.name).apply()}
            if(tripSession.storageError)Text(stringResource(R.string.trip_storage_error),color=accent)
            V6NavigationCard(Modifier.fillMaxWidth().height(navigationHeight),gpsCourse,dark,premiumLimit,premiumLimitApproximate){
             CockpitPlacesPanel(navigate,addressBook,recent,modifier=Modifier.fillMaxSize().testTag("v6_places"),v6Places=true,currentPosition={currentFix?.takeIf{gpsEnabled}?.let{fix->DestinationLaunchPolicy.position(fix.latitude,fix.longitude,(android.os.SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,fix.accuracy)}})
@@ -697,25 +697,13 @@ class MainActivity : ComponentActivity() {
              V6SpeedRpm(speed,tripReading.odoMetres,Modifier.fillMaxWidth().height(v6StageHeight))
             })
            V6TelemetryTrip(tripReading,tripSelected,{tripSelected=it}){if(!tripSession.reset(it))tripMessage=R.string.trip_storage_error}
-           if(displayMedia)activeApp?.let{app->IntegratedMediaPanel(app,sessions[app.pkg],{launch(app)},v6=true)}
-           if(homeFavorites) {
-            val offlineDefaults=listOfNotNull(
-             apps.firstOrNull{it.pkg=="com.archimede.drivenav"},
-             apps.firstOrNull{it.pkg=="com.archimede.drivewave"},
-             fmApp,
-             resolveRole(EcosystemRole.LOCAL_MUSIC),
-             resolveRole(EcosystemRole.BLUETOOTH_MUSIC),
-             resolveRole(EcosystemRole.FILES),
-             apps.firstOrNull{it.pkg=="com.archimede.drivemusic"}
-            ).filter{it.id !in hidden&&it.id !in excludedSuggestions&&favoriteApps.none{f->f.pkg==it.pkg}}.distinctBy{it.pkg}
-            HomeFavoriteStrip(favoriteApps,offlineDefaults,onAll={favoriteOnly=false;page=1},v6=true,
-             onAdd={toggleFavorite(it)},onDismissSuggestion={app->excludedSuggestions=excludedSuggestions+app.id;prefs.edit().putStringSet("gt_suggested_excluded",excludedSuggestions).apply()})
-           }
+           if(displayMedia){if(activeApp!=null)IntegratedMediaPanel(activeApp,sessions[activeApp.pkg],{launch(activeApp)},v6=true) else V6Card(Modifier.fillMaxWidth().heightIn(min=112.dp)){Box(Modifier.fillMaxWidth().height(96.dp),contentAlignment=Alignment.Center){Text("Nessuna sorgente audio",fontSize=22.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)}}}
+
           }
          }
         } else {
         val hasWidget=widgets.activeId>0
-        val showFavoriteStrip=homeFavorites
+        val showFavoriteStrip=false
         val widgetInfo=widgets.activeInfo
         val minimum=DashboardLayoutPolicy.providerMinimum(widgetInfo?.minHeight?:0,widgetInfo?.minResizeHeight?:0,
          (widgetInfo?.resizeMode?:0) and android.appwidget.AppWidgetProviderInfo.RESIZE_VERTICAL !=0,density)
@@ -886,8 +874,6 @@ class MainActivity : ComponentActivity() {
         item { Text(stringResource(R.string.dashboard_layout_description),color=muted,style=MaterialTheme.typography.bodySmall) }
         item { DashboardToggle(R.string.dashboard_media,homeMedia){homeMedia=it;prefs.edit().putBoolean("dashboard_media",it).apply()} }
         item { DashboardToggle(R.string.dashboard_actions,homeActions){homeActions=it;prefs.edit().putBoolean("dashboard_actions",it).apply()} }
-        item { DashboardToggle(R.string.dashboard_favorites,homeFavorites){homeFavorites=it;prefs.edit().putBoolean("dashboard_favorites",it).apply()} }
-        item { DashboardToggle(R.string.gt_suggested_shortcuts,homeSuggestions){homeSuggestions=it;prefs.edit().putBoolean("gt_suggested_shortcuts",it).apply()} }
         item { CockpitPlacesPanel(navigate,addressBook,recent,savedDestinationsOnly=true,
           currentPosition={currentFix?.takeIf{gpsEnabled && androidx.core.content.ContextCompat.checkSelfPermission(this@MainActivity,android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED}?.let{fix->DestinationLaunchPolicy.position(fix.latitude,fix.longitude,(android.os.SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,fix.accuracy)}}) }
         item { HorizontalDivider() }
@@ -1153,7 +1139,7 @@ class MainActivity : ComponentActivity() {
    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=6.dp)){
     val showStop=state.verified&&state.connected&&state.canStop
     // Four 48dp transport controls plus 8dp spacing leave at least 104dp for source info.
-    val inline=maxWidth>=(if(showStop) 304.dp else 280.dp)&&LocalDensity.current.fontScale<=1.15f
+    val inline=maxWidth>=(if(v6){if(showStop) 488.dp else 420.dp}else if(showStop) 304.dp else 280.dp)&&LocalDensity.current.fontScale<=1.15f
     val ready=state.verified&&state.connected
     val openEmpty=ready&&state.title.isNullOrBlank()&&!state.canPlay&&!state.canPause
     val openLabel=stringResource(R.string.open_external_app)
@@ -1167,28 +1153,32 @@ class MainActivity : ComponentActivity() {
      // Open an empty connected source from its existing information tile, not a second row.
      Row(mod.heightIn(min=48.dp).then(if(openEmpty)Modifier.clickable(role=Role.Button,onClickLabel=openLabel,onClick=onOpen)else Modifier),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
       val artwork=state.artwork
-      if(artwork!=null&&ready)Image(artwork.asImageBitmap(),contentDescription=null,modifier=Modifier.size(40.dp))
-      else AppIcon(radio,Modifier.size(40.dp))
+      if(artwork!=null&&ready)Image(artwork.asImageBitmap(),contentDescription=null,modifier=Modifier.size(if(v6)78.dp else 40.dp))
+      else AppIcon(radio,Modifier.size(if(v6)78.dp else 40.dp))
       Column(Modifier.weight(1f)){
-       Text(sourceName,fontSize=if(v6)20.sp else 14.sp,fontStyle=if(v6)FontStyle.Normal else FontStyle.Italic,fontWeight=FontWeight.Black,color=MaterialTheme.colorScheme.onSurface,maxLines=1,overflow=TextOverflow.Ellipsis)
-       if(ready)Text(state.title?:stringResource(if(peer==AudioPeer.WAVE)R.string.no_station else R.string.gt_no_track),style=if(v6)MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+       Text(sourceName,fontSize=if(v6)23.sp else 14.sp,fontStyle=if(v6)FontStyle.Normal else FontStyle.Italic,fontWeight=FontWeight.Black,color=MaterialTheme.colorScheme.onSurface,maxLines=1,overflow=TextOverflow.Ellipsis)
+       if(ready)Text(state.title?:stringResource(if(peer==AudioPeer.WAVE)R.string.no_station else R.string.gt_no_track),style=if(v6)MaterialTheme.typography.headlineSmall.copy(fontWeight=FontWeight.Bold) else MaterialTheme.typography.titleSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
        val secondary=if(openEmpty)state.subtitle?.takeIf{it.isNotBlank()}?:openLabel else if(ready)state.subtitle else status
-       if(!secondary.isNullOrBlank())Text(secondary,style=MaterialTheme.typography.labelSmall,maxLines=if(ready)1 else 2,overflow=TextOverflow.Ellipsis,color=MaterialTheme.colorScheme.onSurfaceVariant)
+       if(!secondary.isNullOrBlank())Text(secondary,style=if(v6)MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelSmall,maxLines=if(ready)1 else 2,overflow=TextOverflow.Ellipsis,color=MaterialTheme.colorScheme.onSurfaceVariant)
       }
      }
     }
     val controls:@Composable ()->Unit={
-     MediaButton("⏮",R.string.previous,state.canPrevious){session?.previous()}
+     MediaButton(R.drawable.ic_v6_previous,R.string.previous,ready&&state.canPrevious,if(v6)64.dp else 48.dp){session?.previous()}
      val playLabel=stringResource(if(state.playing) R.string.pause else R.string.play)
-     CockpitPlayButton(state.playing,if(state.playing)state.canPause else state.canPlay,playLabel){session?.toggle()}
-     MediaButton("⏭",R.string.next,state.canNext){session?.next()}
-     if(showStop)MediaButton("■",R.string.stop,true){session?.stop()}
+     CockpitPlayButton(state.playing,ready&&(if(state.playing)state.canPause else state.canPlay),playLabel,if(v6)76.dp else 48.dp){session?.toggle()}
+     MediaButton(R.drawable.ic_v6_next,R.string.next,ready&&state.canNext,if(v6)64.dp else 48.dp){session?.next()}
+     if(showStop)MediaButton(R.drawable.ic_v6_stop,R.string.stop,true,if(v6)58.dp else 48.dp){session?.stop()}
     }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
-     if(ready&&inline)Row(Modifier.fillMaxWidth().heightIn(min=58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
-      if(v6){controls();VerticalDivider(Modifier.height(52.dp));info(Modifier.weight(1f))}else{info(Modifier.weight(1f));controls()}
+     if(ready&&inline)Row(Modifier.fillMaxWidth().heightIn(min=if(v6)100.dp else 58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
+      if(v6){controls();VerticalDivider(Modifier.height(84.dp));info(Modifier.weight(1f))}else{info(Modifier.weight(1f));controls()}
+     }else if(!ready&&inline&&v6){
+      Row(Modifier.fillMaxWidth().heightIn(min=100.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)){
+       controls();VerticalDivider(Modifier.height(84.dp));info(Modifier.weight(1f).clickable(role=Role.Button,onClickLabel=openLabel,onClick=onOpen))
+      }
      }else if(!ready&&inline){
-      Row(Modifier.fillMaxWidth().heightIn(min=58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+      Row(Modifier.fillMaxWidth().heightIn(min=if(v6)100.dp else 58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
        info(Modifier.weight(1f))
        TextButton(onClick=onOpen,modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.open_external_app),maxLines=1)}
       }
@@ -1203,8 +1193,8 @@ class MainActivity : ComponentActivity() {
   }
  }
  }
- @Composable private fun MediaButton(symbol:String,label:Int,enabled:Boolean,onClick:()->Unit) {
+ @Composable private fun MediaButton(icon:Int,label:Int,enabled:Boolean,buttonSize:androidx.compose.ui.unit.Dp=48.dp,onClick:()->Unit) {
   val description=stringResource(label)
-  IconButton(onClick=onClick,enabled=enabled,modifier=Modifier.size(48.dp).semantics{contentDescription=description}) { Text(symbol,fontSize=24.sp) }
+  IconButton(onClick=onClick,enabled=enabled,modifier=Modifier.size(buttonSize).then(if(buttonSize>48.dp)Modifier.border(1.dp,MaterialTheme.colorScheme.outline,RoundedCornerShape(14.dp))else Modifier).semantics{contentDescription=description}) { Icon(painterResource(icon),contentDescription=null,modifier=Modifier.size(if(buttonSize>48.dp)34.dp else 24.dp)) }
  }
 }
