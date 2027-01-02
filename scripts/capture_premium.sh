@@ -59,6 +59,9 @@ adb shell am force-stop --user 0 com.android.launcher3
 ## Avoid launching the app before the test viewport and fixture preferences are set.
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system font_scale 1.0
+# Disposable emulator only: complete the standard first-use fullscreen onboarding.
+adb shell settings --user 0 put secure immersive_mode_confirmations confirmed
+[[ "$(adb shell settings --user 0 get secure immersive_mode_confirmations | tr -d '\r')" == confirmed ]]
 adb shell cmd locale set-app-locales "$pkg" --user 0 --locales it-IT || true
 # Real launchable system app as a local favorite and external audio shortcut.
 # No fabricated media session, no account, no location, no changes to signing checks.
@@ -96,7 +99,36 @@ capture() {
         break
       fi
       cp "$xml" "$evidence/$label-foreign-window.xml"
-      python3 -c 'import sys,xml.etree.ElementTree as E; print("Foreign UI package:",next(E.parse(sys.argv[1]).getroot().iter("node")).get("package"))' "$xml"
+      python3 - "$xml" <<'PY'
+import sys,xml.etree.ElementTree as E
+nodes=list(E.parse(sys.argv[1]).getroot().iter("node"))
+print("Foreign UI nodes:",[(n.get("package"),n.get("resource-id"),n.get("text"),n.get("bounds")) for n in nodes],flush=True)
+PY
+      # Never accept a foreign window as evidence. Recognize only the standard
+      # fullscreen onboarding, and acknowledge its actual button if still shown.
+      if [[ "$hide" == true ]]; then
+        local confirm_coords
+        if confirm_coords=$(python3 - "$xml" <<'PY'
+import re,sys,xml.etree.ElementTree as E
+nodes=list(E.parse(sys.argv[1]).getroot().iter("node"))
+system={"android","com.android.systemui"}
+if not nodes or nodes[0].get("package") not in system:sys.exit(1)
+text=" ".join(n.get("text","") for n in nodes).casefold()
+known=any(n.get("resource-id","").endswith(":id/immersive_mode_cling") for n in nodes) or ("viewing full screen" in text and "swipe" in text) or ("schermo intero" in text and "scorri" in text)
+if not known:sys.exit(1)
+buttons=[n for n in nodes if n.get("package") in system and n.get("resource-id") in ("android:id/ok","com.android.systemui:id/ok") and n.get("clickable")=="true"]
+if len(buttons)!=1:sys.exit(1)
+b=tuple(map(int,re.findall(r"-?\d+",buttons[0].get("bounds",""))))
+if len(b)!=4 or b[2]<=b[0] or b[3]<=b[1]:sys.exit(1)
+print((b[0]+b[2])//2,(b[1]+b[3])//2)
+PY
+); then
+          echo "Acknowledging recognized Android fullscreen tutorial (emulator only)"
+          adb shell input tap $confirm_coords
+          sleep 2
+          continue
+        fi
+      fi
       echo "Foreign window captured; checking for stock launcher ANR"
       # Only dismiss the exact known stock-launcher failure, not DriveHome ANRs.
       if grep -Fq "Pixel Launcher isn" "$xml" && grep -Fq 'resource-id="android:id/aerr_close"' "$xml"; then
@@ -116,6 +148,7 @@ capture() {
     adb shell dumpsys activity activities > "$evidence/$label-activities.txt"
     adb shell dumpsys window windows > "$evidence/$label-windows.txt"
     adb logcat -d -s AndroidRuntime ActivityManager > "$evidence/$label-runtime.txt"
+    grep -E 'mCurrentFocus|mFocusedApp|ImmersiveModeConfirmation|immersive' "$evidence/$label-windows.txt" | head -n 40 || true
     echo "::error::Unable to acquire a fresh DriveHome UI tree"
     exit 1
   fi
