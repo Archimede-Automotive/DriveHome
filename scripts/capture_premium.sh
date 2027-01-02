@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+set -euo pipefail
+apk="$1"
+pkg=com.archimede.drivehome
+evidence="visual-evidence/${VISUAL_ATTEMPT:-single}"
+mkdir -p "$evidence"
+rm -f "$evidence/transport-lost" "$evidence/complete"
+serial="${ANDROID_SERIAL:-emulator-5554}"
+phase=setup
+adb_limit() {
+  local limit="$1"; shift
+  timeout --kill-after=5s "$limit" adb -s "$serial" "$@"
+}
+adb() { adb_limit 35s "$@"; }
+on_exit() {
+  local rc=$?
+  trap - EXIT
+  if [[ "$rc" == 0 ]]; then return; fi
+  set +e
+  echo "::error::Visual test failed at phase=$phase rc=$rc"
+  local state
+  state=$(adb_limit 8s get-state 2>&1)
+  printf 'ADB state: %s\n' "$state"
+  # A failed assertion is never an infrastructure retry. Only a genuinely
+  # unavailable ADB transport before geometric assertions permits one fresh AVD.
+  if [[ "$phase" != geometry && "$phase" != application_anr && "$state" != device ]]; then
+    printf '%s\n' "$state" > "$evidence/transport-lost"
+  fi
+  timeout 8s adb devices -l || true
+  free -m || true
+  ps -eo pid,comm,rss --sort=-rss | head -n 12 || true
+  if [[ -r /sys/fs/cgroup/memory.events ]]; then cat /sys/fs/cgroup/memory.events; fi
+  timeout 8s sudo -n dmesg 2>/dev/null | grep -Ei 'oom|out of memory|killed process|segfault|qemu|emulator' | tail -n 20 || true
+  if [[ "$state" == device ]]; then
+    adb_limit 10s shell dumpsys activity activities > "$evidence/failure-activities.txt" 2>&1 || true
+    adb_limit 10s shell dumpsys window windows > "$evidence/failure-windows.txt" 2>&1 || true
+    adb_limit 10s logcat -d -t 200 -s AndroidRuntime ActivityManager > "$evidence/failure-runtime.txt" 2>&1 || true
+  fi
+  exit "$rc"
+}
+trap on_exit EXIT
+# Boot completion alone does not establish that package/window services are ready.
+boot_ready=0
+for attempt in 1 2 3 4 5 6; do
+  if [[ "$(adb_limit 8s shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]] &&
+     adb_limit 8s shell cmd package list packages android >/dev/null 2>&1; then
+    boot_ready=1; break
+  fi
+  sleep 3
+done
+[[ "$boot_ready" == 1 ]]
+adb_limit 120s install -r "$apk"
+adb shell input keyevent 82
+# This is a disposable CI emulator. Make DriveHome the Home activity before
+# changing the display configuration, so the stock launcher cannot cover it.
+adb shell cmd package set-home-activity --user 0 "$pkg/.MainActivity"
+adb shell am force-stop --user 0 com.google.android.apps.nexuslauncher
+adb shell am force-stop --user 0 com.android.launcher3
+## Avoid launching the app before the test viewport and fixture preferences are set.
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system font_scale 1.0
+adb shell cmd locale set-app-locales "$pkg" --user 0 --locales it-IT || true
+# Real launchable system app as a local favorite and external audio shortcut.
+# No fabricated media session, no account, no location, no changes to signing checks.
+component=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER com.android.settings | tr -d '\r' | tail -n 1)
+[[ "$component" == com.android.settings/* ]]
+# Android ComponentName.flattenToString uses the full class name.
+if [[ "$component" == com.android.settings/.* ]]; then component="com.android.settings/com.android.settings${component#com.android.settings/}"; fi
+[[ "$component" =~ ^com\.android\.settings/[A-Za-z0-9_.$]+$ ]]
+capture() {
+  local mode="$1" size="$2" orientation="$3" density="$4" label="$5"
+  adb shell am force-stop "$pkg"
+  adb shell wm size "$size"
+  adb shell wm density "$density"
+  adb shell settings put system user_rotation "$orientation"
+  printf '<map><string name="theme">%s</string><string name="selected_audio_package">org.oxycblt.auxio</string><set name="public_audio_approvals"><string>org.oxycblt.auxio|%s</string></set><set name="favorites"><string>%s</string></set><boolean name="road_limit_diagnostics" value="true"/></map>' "$mode" "$CI_AUDIO_SIGNER" "$component" | adb shell "run-as $pkg sh -c 'mkdir -p shared_prefs && cat > shared_prefs/drivehome.xml'"
+  phase=acquisition
+  local hide=false
+  if [[ "$label" == nwd-portrait ]]; then hide=true; fi
+  adb shell am start -W -n "$pkg/.MainActivity" --ez qa_hide_system_bars "$hide"
+  local xml="$evidence/$label.xml"
+  local acquired=0
+  for attempt in 1 2 3 4 5 6; do
+    sleep 5
+    adb shell pidof "$pkg" >/dev/null
+    [[ "$(adb_limit 8s get-state)" == device ]]
+    adb shell rm -f /sdcard/drivehome-ui.xml
+    rm -f "$xml"
+    if adb_limit 35s shell timeout 25 uiautomator dump /sdcard/drivehome-ui.xml > "$evidence/$label-dump.log" 2>&1 &&
+       adb pull /sdcard/drivehome-ui.xml "$xml" >/dev/null 2>&1 &&
+       test -s "$xml"; then
+      # Acquisition must belong to our actual app. Never accept a system
+      # dialog or a launcher screenshot as evidence, and never retry geometry.
+      if python3 -c 'import sys,xml.etree.ElementTree as E; nodes=list(E.parse(sys.argv[1]).getroot().iter("node")); sys.exit(0 if nodes and nodes[0].get("package") == sys.argv[2] else 1)' "$xml" "$pkg"; then
+        acquired=1
+        break
+      fi
+      cp "$xml" "$evidence/$label-foreign-window.xml"
+      python3 -c 'import sys,xml.etree.ElementTree as E; print("Foreign UI package:",next(E.parse(sys.argv[1]).getroot().iter("node")).get("package"))' "$xml"
+      echo "Foreign window captured; checking for stock launcher ANR"
+      # Only dismiss the exact known stock-launcher failure, not DriveHome ANRs.
+      if grep -Fq "Pixel Launcher isn" "$xml" && grep -Fq 'resource-id="android:id/aerr_close"' "$xml"; then
+        adb shell am force-stop --user 0 com.google.android.apps.nexuslauncher
+      elif grep -Fq 'resource-id="android:id/aerr_close"' "$xml"; then
+        echo "::error::Unexpected ANR window; not an accepted visual result"
+        phase=application_anr
+        return 1
+      fi
+      adb shell am start -W -n "$pkg/.MainActivity" --ez qa_hide_system_bars "$hide"
+    fi
+    echo "DriveHome UI tree not ready ($label, attempt $attempt/6)"
+  done
+  adb exec-out screencap -p > "$evidence/$label.png"
+  test -s "$evidence/$label.png"
+  if [[ "$acquired" != 1 ]]; then
+    adb shell dumpsys activity activities > "$evidence/$label-activities.txt"
+    adb shell dumpsys window windows > "$evidence/$label-windows.txt"
+    adb logcat -d -s AndroidRuntime ActivityManager > "$evidence/$label-runtime.txt"
+    echo "::error::Unable to acquire a fresh DriveHome UI tree"
+    exit 1
+  fi
+  phase=geometry
+  local range_file="$evidence/$label-scroll.txt"
+  local app_pid
+  app_pid=$(adb_limit 8s shell pidof "$pkg" | tr -d '\r')
+  [[ "$app_pid" =~ ^[0-9]+$ ]]
+  if [[ "$orientation" == 0 ]]; then
+    adb_limit 10s logcat -d --pid="$app_pid" -s DriveHomeLayout:I > "$range_file"
+  fi
+  adb shell dumpsys window windows > "$evidence/$label-windows.txt"
+  python3 scripts/check_premium_bounds.py "$xml" "$density" "$orientation" "$range_file" "$label"
+  if [[ "$label" == nwd-* ]]; then
+    capture_popup "$label" "$app_pid"
+  fi
+  phase=between_profiles
+}
+# Tap actual accessible controls, never inject a fake door event into the app.
+tap_tag() {
+  local tag="$1" scroll="${2:-0}" coords
+  for ((attempt=0;attempt<=scroll;attempt++)); do
+    adb shell uiautomator dump /sdcard/drivehome-popup-ui.xml >/dev/null
+    adb pull /sdcard/drivehome-popup-ui.xml "$evidence/popup-current.xml" >/dev/null
+    coords=$(python3 - "$evidence/popup-current.xml" "$tag" <<'PY'
+import re,sys,xml.etree.ElementTree as ET
+for n in ET.parse(sys.argv[1]).getroot().iter("node"):
+    if n.get("resource-id","").rsplit("/",1)[-1]==sys.argv[2]:
+        x,y,X,Y=map(int,re.findall(r"-?\d+",n.get("bounds","")))
+        if X>x and Y>y: print((x+X)//2,(y+Y)//2); break
+PY
+)
+    if [[ -n "$coords" ]]; then
+      adb shell input tap $coords
+      sleep 1
+      return 0
+    fi
+    if ((attempt<scroll)); then adb shell input swipe 380 620 380 245 400; sleep 1; fi
+  done
+  echo "::error::Popup simulation control missing: $tag"
+  return 1
+}
+capture_popup() {
+  local label="$1" app_pid="$2"
+  tap_tag dock_2
+  tap_tag v6_door_simulation 20
+  for door in FRONT_LEFT FRONT_RIGHT REAR_LEFT REAR_RIGHT HATCH; do
+    tap_tag "v6_door_$door" 6
+  done
+  tap_tag dock_0
+  sleep 2
+  adb exec-out screencap -p > "$evidence/$label-popup.png"
+  test -s "$evidence/$label-popup.png"
+  adb_limit 10s logcat -d --pid="$app_pid" -s DriveHomePopup:I > "$evidence/$label-popup-size.txt"
+  python3 - "$evidence/$label-popup-size.txt" <<'PY'
+import re,sys,pathlib
+sizes=re.findall(r"imagePx=(\d+)x(\d+) openings=5",pathlib.Path(sys.argv[1]).read_text())
+assert sizes, "No actual five-opening popup size"
+w,h=map(int,sizes[-1])
+assert 320<=w<=432 and 290<=h<=396 and abs(w/h-475/435)<.03, (w,h)
+print("Actual five-opening artwork:",w,h)
+PY
+  adb shell dumpsys window windows > "$evidence/$label-popup-windows.txt"
+}
+
+# Existing five profiles plus the physical freeform viewport surrogate.
+capture DARK 1080x2340 0 480 dark-360
+capture LIGHT 1080x2340 0 440 light-393
+capture DARK 1080x1920 1 320 dark-landscape
+capture DARK 768x1024 0 160 nwd-portrait
+capture LIGHT 768x904 0 160 nwd-compact
+capture DARK 768x816 0 160 nwd-freeform
+adb shell wm size reset
+adb shell wm density reset
+# This sentinel is written only after all five actual UI checks succeeded.
+printf "%s\n" "dark-360 light-393 dark-landscape nwd-portrait nwd-compact nwd-freeform" > "$evidence/complete"

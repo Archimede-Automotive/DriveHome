@@ -43,7 +43,7 @@ import kotlin.math.sin
         .border(1.dp,scheme.outline.copy(alpha=.7f),shape).padding(8.dp),content=content)
 }
 
-@Composable internal fun V6Header(gps:Boolean,simulation:Boolean,dark:Boolean,now:java.time.LocalDateTime,automatic:Boolean=false,toggle:()->Unit){
+@Composable internal fun V6Header(gps:HeaderGpsState,simulation:Boolean,dark:Boolean,now:java.time.LocalDateTime,automatic:Boolean=false,bt:HeaderBluetoothState=HeaderBluetoothState.UNKNOWN,requestBluetooth:()->Unit={},toggle:()->Unit){
  val scheme=MaterialTheme.colorScheme
  BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min=56.dp).testTag("v6_header")){
   val full=maxWidth>=600.dp
@@ -55,10 +55,12 @@ import kotlin.math.sin
     Icon(painterResource(R.drawable.ic_v6_temperature),contentDescription="Temperatura esterna non disponibile",modifier=Modifier.size(22.dp))
     Text("Est. —°C",color=scheme.onSurfaceVariant,fontSize=16.sp,maxLines=1)
     VerticalDivider(Modifier.height(27.dp))
-    // No Bluetooth or network permission: unknown is not disconnected.
-    Icon(painterResource(R.drawable.ic_v6_bluetooth),contentDescription="Bluetooth non disponibile",tint=scheme.onSurfaceVariant.copy(alpha=.48f),modifier=Modifier.size(22.dp))
+    IconButton(onClick=requestBluetooth,enabled=bt==HeaderBluetoothState.PERMISSION_REQUIRED,modifier=Modifier.size(48.dp).testTag("v6_bt_status")){
+     Icon(painterResource(R.drawable.ic_v6_bluetooth),contentDescription=bt.description,tint=if(bt==HeaderBluetoothState.ACTIVE||bt==HeaderBluetoothState.AUDIO_CONNECTED)scheme.primary else scheme.onSurfaceVariant.copy(alpha=.55f),modifier=Modifier.size(22.dp))
+    }
    }
-   Icon(painterResource(R.drawable.ic_gps_power),contentDescription=if(gps)"GPS valido" else "GPS in attesa",tint=if(gps)scheme.primary else scheme.onSurfaceVariant.copy(alpha=.48f),modifier=Modifier.size(25.dp))
+   Icon(painterResource(R.drawable.ic_gps_power),contentDescription=gps.description,tint=if(gps==HeaderGpsState.LIVE)scheme.primary else scheme.onSurfaceVariant.copy(alpha=.55f),modifier=Modifier.size(25.dp).testTag("v6_gps_status"))
+   if(full)Icon(painterResource(R.drawable.ic_v6_obd_off),contentDescription="OBD non collegato a DriveHome; stato adattatore non verificato",tint=scheme.onSurfaceVariant,modifier=Modifier.size(26.dp).testTag("v6_obd_status"))
    if(full)Icon(painterResource(R.drawable.ic_v6_signal),contentDescription="Rete non disponibile",tint=scheme.onSurfaceVariant.copy(alpha=.48f),modifier=Modifier.size(22.dp))
    IconButton(onClick=toggle,modifier=Modifier.size(48.dp)){Icon(painterResource(if(automatic) R.drawable.ic_v6_auto else if(dark)R.drawable.ic_v6_moon else R.drawable.ic_v6_sun),contentDescription=if(automatic)"Tema automatico; cambia tema" else if(dark)"Tema notte; cambia tema" else "Tema giorno; cambia tema",modifier=Modifier.size(29.dp))}
    Column(horizontalAlignment=Alignment.End){Text(now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),fontSize=if(full)30.sp else 24.sp,fontWeight=FontWeight.Black,maxLines=1);Text(now.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM",Locale.ITALIAN)),fontSize=if(full)16.sp else 13.sp,maxLines=1)}
@@ -79,7 +81,7 @@ import kotlin.math.sin
  }
 }
 @Composable internal fun V6SpeedRpm(speed:Int?,odo:Double?,modifier:Modifier=Modifier,rpm:Int?=null){
- val accent=MaterialTheme.colorScheme.primary;val muted=MaterialTheme.colorScheme.onSurfaceVariant
+ val accent=MaterialTheme.colorScheme.primary;val muted=MaterialTheme.colorScheme.onSurfaceVariant;val hubFill=MaterialTheme.colorScheme.surface
  val validRpm=rpm?.takeIf{it in 0..8000}
  val displayedRpm by androidx.compose.animation.core.animateFloatAsState((validRpm?:0).toFloat(),animationSpec=androidx.compose.animation.core.tween(220),label="rpm")
  BoxWithConstraints(modifier.testTag("v6_speed_stage"),contentAlignment=Alignment.Center){
@@ -98,7 +100,7 @@ import kotlin.math.sin
     drawLine(color,Offset(center.x+ux*inner,center.y+uy*inner),Offset(center.x+ux*radius,center.y+uy*radius),if(i%4==0)2.dp.toPx()else 1.dp.toPx())
     if(i%4==0){paint.color=color.toArgb();val r=radius*.81f;drawContext.canvas.nativeCanvas.drawText((i/4).toString(),center.x+ux*r,center.y+uy*r-(paint.ascent()+paint.descent())/2,paint)}
    }
-   if(validRpm!=null){val a=Math.toRadians((start+sweep*displayedRpm/8000f).toDouble());val pin=Offset(center.x+cos(a).toFloat()*radius*.48f,center.y+sin(a).toFloat()*radius*.48f);drawLine(accent,pin,Offset(center.x+cos(a).toFloat()*radius*.89f,center.y+sin(a).toFloat()*radius*.89f),4.dp.toPx(),StrokeCap.Round);drawCircle(muted,6.dp.toPx(),pin);drawCircle(accent,3.dp.toPx(),pin)}
+   if(validRpm!=null){val a=Math.toRadians((start+sweep*displayedRpm/8000f).toDouble());val pin=Offset(center.x-radius*.40f,center.y-radius*.33f);drawLine(accent,pin,Offset(center.x+cos(a).toFloat()*radius*.89f,center.y+sin(a).toFloat()*radius*.89f),4.dp.toPx(),StrokeCap.Round);drawCircle(muted,7.dp.toPx(),pin);drawCircle(hubFill,5.dp.toPx(),pin);drawCircle(accent,2.dp.toPx(),pin)}
   }
   Column(Modifier.align(Alignment.BottomCenter).padding(bottom=3.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy((-2).dp)){
    Text("RPM × 1000",fontSize=if(tall)16.sp else 12.sp,fontWeight=FontWeight.Bold,color=muted)

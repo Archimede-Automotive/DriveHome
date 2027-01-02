@@ -95,7 +95,7 @@ internal data class GpsDiagnosticSnapshot(val status:Int,val accuracyMetres:Int?
     if(location==null)status=R.string.gps_unavailable
    }
   }
-  fun stop() {shadowForeground=false;shadowEpoch++;shadowFloor=SystemClock.elapsedRealtimeNanos();foreground=false;if(listening)runCatching{manager.removeUpdates(listener)};listening=false;location=null;cachedFix=false;clearFix()}
+  fun stop() {shadowForeground=false;shadowEpoch++;shadowFloor=SystemClock.elapsedRealtimeNanos();foreground=false;if(listening)runCatching{manager.removeUpdates(listener)};listening=false;location=null;cachedFix=false;status=if(gpsEnabled)R.string.gps_wait else R.string.gps_off;clearFix()}
   fun start() {
    if(!gpsEnabled || foreground)return
    if(ContextCompat.checkSelfPermission(context,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED) {status=R.string.gps_precise_required;return}

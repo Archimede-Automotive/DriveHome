@@ -120,6 +120,8 @@ class MainActivity : ComponentActivity() {
   dashboardReady=true
   waitingBack.isEnabled=false
   enableEdgeToEdge()
+  // Disposable CI emulator only: test the full viewport without altering OEM settings or release behavior.
+  if(BuildConfig.DEBUG&&intent.getBooleanExtra("qa_hide_system_bars",false))WindowCompat.getInsetsController(window,window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
   startSessions()
   if(resumed)refreshApps()
   setContent{Dashboard()}
@@ -378,7 +380,7 @@ class MainActivity : ComponentActivity() {
   }
   val activeApp=sourceApps.firstOrNull{it.pkg==activeId}
   val openSource:(LaunchApp)->Unit={app->selectSource(app.pkg);launch(app)}
-  val displayMedia=homeMedia&&activeApp!=null
+  val displayMedia=homeMedia&&(activeApp!=null||v6Layout)
   var audioManage by remember { mutableStateOf(false) }
   var audioApps by remember { mutableStateOf(false) }
   var audioBluetooth by remember { mutableStateOf(false) }
@@ -675,15 +677,16 @@ class MainActivity : ComponentActivity() {
          // Use measured available height, not a model-specific screen constant.
          // Keep all action targets and the navigation preview at their existing sizes.
          val compactV6=viewport<830.dp
-         val contentBudget=(viewport.value-56f-100f-24f-(if(displayMedia)122f else 0f)).coerceAtLeast(355f)
+         val contentBudget=(viewport.value-64f-118f-30f-(if(displayMedia)136f else 0f)).coerceAtLeast(331f)
          val v6StageHeight=(contentBudget*.40f).coerceIn(156f,270f).dp
-         val navigationHeight=(contentBudget*.60f).coerceIn(175f,410f).dp
+         val navigationHeight=(contentBudget-v6StageHeight.value).coerceIn(175f,410f).dp
          var premiumLimit by remember{mutableStateOf<Int?>(null)}
          var premiumLimitApproximate by remember{mutableStateOf(false)}
          HomeWithoutOverscroll {
           Column(Modifier.fillMaxSize().homeOverflowScroll(reportPortraitFit=true),verticalArrangement=Arrangement.spacedBy(if(compactV6)4.dp else 6.dp)) {
-           V6Header(gpsDiagnostic?.status==R.string.gps_active&&gpsDiagnostic?.cached==false,
-            doors.source==DoorSource.SIMULATION,dark,now,mode==ThemeMode.AUTOMATIC){mode=when(mode){ThemeMode.DARK->ThemeMode.LIGHT;ThemeMode.LIGHT->ThemeMode.AUTOMATIC;ThemeMode.AUTOMATIC->ThemeMode.DARK};prefs.edit().putString("theme",mode.name).apply()}
+           val bluetoothStatus=rememberHeaderBluetooth()
+           V6Header(headerGpsState(gpsEnabled,gpsDiagnostic),
+            doors.source==DoorSource.SIMULATION,dark,now,mode==ThemeMode.AUTOMATIC,bluetoothStatus.state,bluetoothStatus.requestPermission){mode=when(mode){ThemeMode.DARK->ThemeMode.LIGHT;ThemeMode.LIGHT->ThemeMode.AUTOMATIC;ThemeMode.AUTOMATIC->ThemeMode.DARK};prefs.edit().putString("theme",mode.name).apply()}
            if(tripSession.storageError)Text(stringResource(R.string.trip_storage_error),color=accent)
            V6NavigationCard(Modifier.fillMaxWidth().height(navigationHeight),gpsCourse,dark,premiumLimit,premiumLimitApproximate){
             CockpitPlacesPanel(navigate,addressBook,recent,modifier=Modifier.fillMaxSize().testTag("v6_places"),v6Places=true,currentPosition={currentFix?.takeIf{gpsEnabled}?.let{fix->DestinationLaunchPolicy.position(fix.latitude,fix.longitude,(android.os.SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos)/1_000_000L,fix.accuracy)}})
@@ -862,12 +865,12 @@ class MainActivity : ComponentActivity() {
           Text("Simulatore portiere — solo test a veicolo fermo",fontWeight=FontWeight.Bold)
           Row(verticalAlignment=Alignment.CenterVertically){
            Text("Modalità simulazione",Modifier.weight(1f))
-           Switch(checked=doors.source==DoorSource.SIMULATION,onCheckedChange={if(it)doorProvider.enableSimulation()else doorProvider.disableSimulation();doors=doorProvider.read(android.os.SystemClock.elapsedRealtime())})
+           Switch(modifier=Modifier.testTag("v6_door_simulation"),checked=doors.source==DoorSource.SIMULATION,onCheckedChange={if(it)doorProvider.enableSimulation()else doorProvider.disableSimulation();doors=doorProvider.read(android.os.SystemClock.elapsedRealtime())})
           }
           if(doors.source==DoorSource.SIMULATION)premiumDoors.forEach{door->
            Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
             Text(door.label,Modifier.weight(1f))
-            Switch(checked=door in doors.opened,onCheckedChange={doorProvider.setOpen(door,it);doors=doorProvider.read(android.os.SystemClock.elapsedRealtime())})
+            Switch(modifier=Modifier.testTag("v6_door_"+door.name),checked=door in doors.opened,onCheckedChange={doorProvider.setOpen(door,it);doors=doorProvider.read(android.os.SystemClock.elapsedRealtime())})
            }
           }
          }

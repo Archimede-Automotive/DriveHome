@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -107,11 +108,11 @@ internal fun DoorSnapshot.showAjarPopup(realAlertsSafe:Boolean=false):Boolean=
  val maxWidth=minOf(480,((androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp-96).coerceAtLeast(120)*475/435)).dp
  Popup(alignment=Alignment.Center,properties=PopupProperties(focusable=false,dismissOnBackPress=false,dismissOnClickOutside=false)){
   Surface(modifier=Modifier.widthIn(max=maxWidth).padding(horizontal=16.dp).testTag("door_ajar_popup"),
-   color=scheme.surface,contentColor=scheme.onSurface,shape=RoundedCornerShape(20.dp),
-   border=androidx.compose.foundation.BorderStroke(1.dp,scheme.outline),shadowElevation=12.dp){
+   color=scheme.surface.copy(alpha=.88f),contentColor=scheme.onSurface,shape=RoundedCornerShape(16.dp),
+   shadowElevation=6.dp){
    Column(Modifier.padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally){
-    if(snapshot.source==DoorSource.SIMULATION)Text("SIMULAZIONE",color=scheme.primary,fontSize=14.sp,fontWeight=FontWeight.Bold)
-    TopDownCarView(snapshot,Modifier.fillMaxWidth())
+    if(snapshot.source==DoorSource.SIMULATION)Text("SIMULAZIONE",color=scheme.primary,fontSize=16.sp,fontWeight=FontWeight.Bold,modifier=Modifier.testTag("v6_popup_simulation_title"))
+    TopDownCarView(snapshot,Modifier.fillMaxWidth().onSizeChanged{if(BuildConfig.DEBUG)android.util.Log.i("DriveHomePopup","imagePx="+it.width+"x"+it.height+" openings="+snapshot.premiumOpen().size)})
    }
   }
  }
