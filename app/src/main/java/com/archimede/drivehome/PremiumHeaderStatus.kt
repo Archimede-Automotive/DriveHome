@@ -50,7 +50,7 @@ private fun bluetoothStatus(context:Context):HeaderBluetoothState{
  return runCatching{
   val adapter=context.getSystemService(BluetoothManager::class.java)?.adapter?:return HeaderBluetoothState.UNKNOWN
   val adapterState=adapter.state
-  val connected=adapterState==BluetoothAdapter.STATE_ON&&listOf(BluetoothProfile.A2DP,BluetoothProfile.HEADSET).any{adapter.getProfileConnectionState(it)==BluetoothProfile.STATE_CONNECTED}
+  val connected=adapterState==BluetoothAdapter.STATE_ON&&listOf(BluetoothProfile.A2DP,BluetoothProfile.HEADSET).any{adapter.getProfileConnectionState(it)==BluetoothAdapter.STATE_CONNECTED}
   headerBluetoothState(true,adapterState,connected)
  }.getOrDefault(HeaderBluetoothState.UNKNOWN)
 }
